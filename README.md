@@ -1,0 +1,70 @@
+# Knotdoku
+
+Knotdoku is a minimalist deduction puzzle: place one pin in every row, column, and colored region, with no two pins touching orthogonally or diagonally.
+
+This repository is currently **design + scaffold only**. No game logic is implemented yet.
+
+## Documentation
+
+| Document                             | Contents                                                              |
+| ------------------------------------ | --------------------------------------------------------------------- |
+| [`SPEC.md`](SPEC.md)                 | Game rules, official-level requirements, UX/accessibility principles. |
+| [`MILESTONES.md`](MILESTONES.md)     | Sub-milestones and acceptance criteria.                               |
+| [`RULES.md`](RULES.md)               | Formal solver rules, tiers, rating, maximum difficulty.               |
+| [`FORMAT.md`](FORMAT.md)             | Human-friendly level format and save-state format.                    |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Core/UI split, solver modes, generator architecture, dev stack.       |
+| [`TESTING.md`](TESTING.md)           | Oracles, differential tests, generator tests, CI.                     |
+| [`DECISIONS.md`](DECISIONS.md)       | Locked decisions and open questions.                                  |
+| [`RESEARCH.md`](RESEARCH.md)         | Generation experiments and risks.                                     |
+| [`USER_SPEC_1.md`](USER_SPEC_1.md)   | Archived original design notes.                                       |
+
+## Status
+
+- Specification: drafted.
+- Dev scaffold: TypeScript + Vite + Vitest + ESLint/Prettier.
+- Game code: not started.
+- Solver/generator: design and research only.
+- Reference images: `data/lvl_img_meow/` (not shipped assets).
+
+## Development
+
+Requires Node.js 20+ (the scaffold was created with Node 26).
+
+```bash
+npm install
+npm run dev        # Vite dev server
+npm run build      # typecheck + production build
+npm run test       # Vitest
+npm run typecheck
+npm run lint
+npm run format
+```
+
+The scaffold entry point is intentionally trivial. M1a starts with the core model, level format, validator, and exhaustive uniqueness oracle; see `MILESTONES.md`.
+
+## Repository layout
+
+```text
+SPEC.md                 game specification
+MILESTONES.md           milestones
+RULES.md                solver rules
+FORMAT.md               level/save formats
+ARCHITECTURE.md         core/UI/generator architecture
+TESTING.md              test strategy
+DECISIONS.md            design decisions
+RESEARCH.md             generation research
+USER_SPEC_1.md          archived original spec
+data/lvl_img_meow/      reference screenshots (not shipped)
+levels/                 translated/bundled .kdoku levels (empty for now)
+src/                    TypeScript scaffold (no game logic yet)
+tests/                  tests (none yet)
+```
+
+## Working principles
+
+- Pure core; thin UI.
+- Unique solutions for official levels.
+- Honest difficulty ratings; maximum = requires D6.3+.
+- No guessing below maximum difficulty.
+- Offline-first; no accounts, leaderboards, or social features.
+- Accessibility is part of the design, not a late skin.

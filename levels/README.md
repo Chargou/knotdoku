@@ -1,0 +1,14 @@
+# Levels
+
+Translated and bundled `.kdoku` levels live here.
+
+See [`../FORMAT.md`](../FORMAT.md) for the `knotdoku-level` v1 format.
+
+Guidelines:
+
+- One level per file.
+- Use a stable `id`, e.g. `meow-150` or `knot-0001`.
+- Include `pins` when a validated solution is available.
+- Validate every official level with the exhaustive oracle; it must be unique.
+- Do not ship third-party level assets without permission. The Meowdoku screenshots in `../data/lvl_img_meow/` are reference/test material only.
+- For now, levels are loaded from files or a dev picker. A packaged level manifest is planned but not part of v1.

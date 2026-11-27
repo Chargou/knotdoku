@@ -1,0 +1,20 @@
+# knotdoku level
+format knotdoku-level
+version 1
+id knot-example-5
+size 5
+regions connected4
+
+colors
+AAAAA
+DDBCC
+DCCCC
+DDDDD
+EEEEE
+
+pins
+*....
+..*..
+....*
+.*...
+...*.

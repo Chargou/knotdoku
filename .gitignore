@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+.vitest/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+*.local
+
+# Third-party reference screenshots: keep local unless redistribution rights are confirmed.
+data/lvl_img_meow/

@@ -1,0 +1,181 @@
+# Testing Strategy
+
+The solver/generator is the highest-risk part of the project; testing is organized around a fast exhaustive oracle and differential checks against the human solver.
+
+## 1. Test layers
+
+### 1.1 Unit tests
+
+- Level parser and validator.
+- Save-state parser and validator.
+- Cell/unit model and derived invariants.
+- Win/conflict checks.
+- Each solver rule: preconditions, action, soundness, no-op/termination.
+- Rating/ordering.
+
+### 1.2 Property tests
+
+For random boards and reachable states:
+
+- **Soundness**: any cell crossed by a technique is not a pin in any solution consistent with the state.
+- **Forced placement soundness**: any cell placed by a forced rule is a pin in every solution consistent with the state.
+- **Termination**: the escalating solver reaches a fixed point or a defined result in finite steps.
+- **No-op immunity**: a technique that produces no state change is not counted as progress.
+- **Uniqueness equivalence**: for generated levels, a complete sound solve implies uniqueness; a multi-solution level cannot be fully solved.
+
+Small sizes make exhaustive solution enumeration practical:
+
+| n   | valid placements |
+| --- | ---------------: |
+| 4   |                2 |
+| 5   |               14 |
+| 6   |               90 |
+| 7   |              646 |
+| 8   |            5,242 |
+| 9   |           47,622 |
+| 10  |          479,306 |
+| 11  |        5,296,790 |
+| 12  |       63,779,034 |
+
+A valid placement is a permutation `σ` with `|σ(r+1) − σ(r)| > 1`. The table is the pre-color solution space; color uniqueness reduces it further.
+
+### 1.3 Differential tests
+
+Run the human solver and the exhaustive oracle on the same levels and states:
+
+- If the human solver fully solves, the oracle must report `unique`.
+- If the oracle reports `multiple`, the human solver must not fully solve without an unsound step.
+- Any disagreement is a soundness/completeness bug.
+
+Differential tests are required for D0–D3 first, then D4/D4.5/D5, then D6.
+
+### 1.4 Golden tests
+
+Store small, curated fixtures for:
+
+- each rule's minimal positive case;
+- each rule's non-applicable/no-op case;
+- each contradiction type;
+- D3.2 with a completed line (must not fire);
+- D4 vs D4.5 vs D5 differences;
+- D6.1/D6.2 boundary and D6.3+ classification;
+- format parsing/validation errors.
+
+### 1.5 Generator tests
+
+For many seeds and options:
+
+- output is unique (oracle);
+- output has the requested size and connectivity;
+- output rating matches the target policy;
+- determinism for a fixed seed + version;
+- cancellation/continue behavior;
+- no UI blocking (worker);
+- region-size/quality metrics;
+- explicit failure when no level is found within budget.
+
+### 1.6 UI tests (after M1b)
+
+- place/cross/undo/redo/restart;
+- primary/secondary mode switch;
+- keyboard-only completion;
+- conflict highlighting and win detection;
+- hint display and invalid-state handling;
+- level loading errors;
+- save/resume and migrations;
+- colorblind labels/patterns;
+- reduced motion, focus, touch targets.
+
+## 2. Oracles
+
+### 2.1 Exhaustive oracle
+
+The primary oracle counts solutions over row permutations with adjacency/color pruning. It returns:
+
+- `unique`;
+- `none`;
+- `multiple`;
+- `unknown` if a cap is reached.
+
+Use it for:
+
+- M1 level validation;
+- generation pre-filtering;
+- differential tests;
+- maximum-difficulty work.
+
+It is not a player-facing difficulty or hint mechanism.
+
+### 2.2 Brute-force reference
+
+For small `n`, an independent brute-force enumerator can verify the oracle and the rule engine. This is test-only code; it may be less optimized.
+
+### 2.3 Human solver
+
+The human solver is the source of truth for difficulty and hints. Its full solve is also a uniqueness certificate when it is sound and never accepts a hypothesis-found solution.
+
+## 3. Rule-specific checks
+
+- **D0.1**: only one candidate; placement; no false placements.
+- **D0.2/D0.3**: crossings only; no candidate/pin conflict.
+- **D1.1/D1.2**: do not cross the color's own candidates; line/color completion conditions.
+- **D1.3**: `x` adjacent to every candidate and not itself a candidate; no-op when `C(U)` empty.
+- **D2**: empty; no tests until the pattern language exists.
+- **D3.1/D3.2**: only incomplete lines/colors; D3.2 must not count completed lines; X≥2 per application (X=1 degenerates to D1).
+- **D4**: no forced placements in the temporary closure.
+- **D4.5**: full D0 closure; forced placements allowed.
+- **D5**: crossing-only D0–D3; no forced placements.
+- **D6.X**: at most X guessed placements per branch, including the root hypothesis; forced placements excluded; all branches must contradict; a solution-found branch is not a contradiction; a capped result is `unknown`.
+- **D6.∞**: exhaustive; reports `unique/none/multiple/unknown`.
+
+## 4. Rating tests
+
+- Fixed solver version + fixed level -> fixed rating.
+- Capped solver at `k` solves a rating-`k` level; capped solver at `k−1` does not, for test fixtures.
+- `D6.2` failure + unique => maximum (requires D6.3+).
+- `unknown` is never labeled maximum or multiple.
+- Changing the technique set changes the rating version; old ratings are not silently reused.
+
+## 5. Format tests
+
+- Valid levels with/without `pins`.
+- Wrong row/column count.
+- Wrong number of colors.
+- Color characters outside base36.
+- Disconnected regions with `connected4` vs `any`.
+- Pins: wrong count, duplicate unit, adjacency, wrong color, invalid shape.
+- `n=1` trivial, `n=2/3` unsolvable, `n=4` allowed-but-not-official, `n=5` official, large `n` warning.
+- Comments/blank lines/whitespace tolerance.
+- Save-state: invalid characters, wrong dimensions, level-hash mismatch, invalid pins.
+- Fuzzing the text parser; no crashes, no `eval`.
+
+## 6. Reference corpus
+
+The Meowdoku images in `data/lvl_img_meow/` are reference/test material:
+
+- file names are level IDs plus `S`/`N`;
+- at least one 8×8 and several 10×10;
+- translate to `.kdoku` for testing;
+- do not ship third-party assets;
+- use the `S` images for pins/solutions where available.
+
+## 7. CI commands
+
+```text
+npm run typecheck
+npm run lint
+npm run test
+npm run build
+```
+
+The scaffold currently has no tests; Vitest is configured with `passWithNoTests` until M1a begins.
+
+## 8. Definition of done for solver work
+
+- All rules documented in `RULES.md`.
+- Every rule has soundness and no-op tests.
+- Differential tests pass against the oracle.
+- Rating is deterministic and versioned.
+- Maximum classification is correct.
+- No false eliminations/placements in property tests.
+- Hints use the human solver and never the exhaustive oracle at lower difficulties.
