@@ -1,0 +1,32 @@
+# knotdoku level
+format knotdoku-level
+version 1
+id meow7correct
+size 11
+regions connected4
+
+colors
+AAAABBCCCCC
+AAAABCCDEEC
+AAAABBGDEEE
+AAAABFGDDEE
+AAAABFGGGHH
+IAAABFFFHHB
+IAAJBBFHHHB
+IIAJJBBHHBB
+IIJJKKBHHBB
+KJJJKKBHHBB
+KKKKKKBBBBB
+
+pins
+......*....
+....*......
+.......*...
+..........*
+........*..
+.....*.....
+.........*.
+..*........
+*..........
+...*.......
+.*.........

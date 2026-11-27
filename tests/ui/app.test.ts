@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mountApp } from '../../src/ui/app';
+import { bundledLevels } from '../../src/data/bundledLevels';
 
 const exampleText = readFileSync('levels/example-5.kdoku', 'utf8');
 
@@ -70,5 +71,21 @@ describe('mountApp', () => {
     const status = root.querySelector('.status');
     expect(status?.textContent).toBe('Solved.');
     expect(status?.classList.contains('solved')).toBe(true);
+  });
+
+  it('loads a translated 10×10 level from the level picker', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, bundledLevels);
+
+    const select = root.querySelector<HTMLSelectElement>('select');
+    if (select === null) {
+      throw new Error('level select not found');
+    }
+    select.value = 'meow1';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(root.querySelectorAll('button.cell')).toHaveLength(100);
+    expect(root.querySelector('.status')?.textContent).toContain('meow1');
   });
 });

@@ -23,7 +23,7 @@ Acceptance:
 
 ## M1a — Core model, format, validator
 
-**Status:** in progress (core implemented; translated test corpus pending).
+**Status:** in progress (core done; translated corpus covers 9×9/10×10/11×11; an 8×8 reference fixture is still pending).
 
 Deliverables:
 
@@ -34,7 +34,7 @@ Deliverables:
 - Exhaustive uniqueness oracle (`unique | none | multiple | unknown`), sufficient for validation at supported sizes. ✅
 - CLI/dev script to validate a level file. ✅ (`npm run validate:level -- <file>`)
 - Unit tests for parser, validator, win/conflict, and oracle. ✅
-- Translated test levels from the Meowdoku reference images, including at least one 8×8 and one 10×10. ⏳ (waiting on manual translation)
+- Translated test levels from the Meowdoku reference images, including at least one 8×8 and one 10×10. ⏳ (9×9, 10×10, and 11×11 are present; 8×8 pending)
 
 Acceptance:
 
@@ -46,7 +46,7 @@ Acceptance:
 
 ## M1b — Playable test UI
 
-**Status:** in progress (basic UI implemented; 10×10 fixture pending).
+**Status:** done.
 
 Deliverables:
 
@@ -58,7 +58,7 @@ Deliverables:
 - Temporary file loader and a minimal dev level picker. ✅ (bundled select + file input)
 - Conflict highlighting for duplicate units and touching pins. ✅
 - Win state. ✅
-- At least one 10×10 level playable end-to-end. ⏳ (waiting on translation)
+- At least one 10×10 level playable end-to-end. ✅ (translated Meowdoku levels are bundled)
 
 Acceptance:
 

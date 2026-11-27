@@ -13,6 +13,10 @@ Guidelines:
 - Do not ship third-party level assets without permission. The Meowdoku screenshots in `../data/lvl_img_meow/` are reference/test material only.
 - For now, levels are loaded from files or a dev picker. A packaged level manifest is planned but not part of v1.
 
+## Known-invalid fixture
+
+`meow7.kdoku` is intentionally kept as a **multi-solution test fixture** (the original translation error). It is not bundled and must not be treated as an official level. `meow7correct.kdoku` is the corrected, unique version and is the one bundled in the UI. The corpus test asserts that the old file reports `multiple`.
+
 ## GUI editor
 
 For translating reference images, run:

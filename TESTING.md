@@ -157,7 +157,9 @@ The Meowdoku images in `data/lvl_img_meow/` are reference/test material:
 
 - file names are level IDs plus `S`/`N`;
 - at least one 8×8 and several 10×10;
-- translate to `.kdoku` for testing;
+- translated `.kdoku` levels are under `levels/`;
+- `tests/core/corpus.test.ts` validates every bundled level as unique;
+- `levels/meow7.kdoku` is an intentionally multi-solution fixture and is excluded from the official list;
 - do not ship third-party assets;
 - use the `S` images for pins/solutions where available.
 
