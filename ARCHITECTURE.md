@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** design only. The repository currently contains documentation, reference images, and a minimal TypeScript/Vite scaffold. No game logic is implemented yet.
+**Status:** M1a core is implemented (model, parser, validation, exhaustive oracle). No game UI or solver techniques yet. The repository also contains documentation, reference images, and the TypeScript/Vite scaffold.
 
 ## 1. Principles
 
@@ -32,13 +32,15 @@ The scaffold uses a vanilla TypeScript entry point so the UI framework decision 
 ```text
 src/
   core/
-    model.ts          # Puzzle, CellState, coordinates, units
-    rules/            # D0–D6 technique implementations
-    solver.ts         # human escalating solver + step results
-    exhaustive.ts     # uniqueness / none / multiple oracle
-    rating.ts         # tier rating and maximum-difficulty classification
-    generator/        # generation search and region repair
-    validation.ts     # level/state validation
+    model.ts          # Puzzle, CellState, coordinates, units (implemented)
+    level.ts          # knotdoku-level parser (implemented)
+    save.ts           # knotdoku-save parser (implemented)
+    validation.ts     # level/state validation, conflicts, win (implemented)
+    exhaustive.ts     # uniqueness / none / multiple oracle (implemented)
+    rules/            # D0–D6 technique implementations (planned)
+    solver.ts         # human escalating solver + step results (planned)
+    rating.ts         # tier rating and maximum-difficulty classification (planned)
+    generator/        # generation search and region repair (planned)
   data/
     palette.ts        # colors, region labels/patterns
     levels.ts         # bundled level loading
@@ -50,12 +52,12 @@ src/
     solver.worker.ts
     generator.worker.ts
   main.ts             # placeholder entry point only
+scripts/
+  validate-level.ts   # dev CLI (implemented)
 tests/
-  unit/
-  property/
-  golden/
+  core/
 levels/               # translated/bundled .kdoku levels
-data/lvl_img_meow/    # reference images; not shipped assets
+data/lvl_img_meow/    # reference images; local/git-ignored, not shipped
 ```
 
 Exact file names may change. The core/UI boundary must not.

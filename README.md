@@ -22,9 +22,11 @@ This repository is currently **design + scaffold only**. No game logic is implem
 
 - Specification: drafted.
 - Dev scaffold: TypeScript + Vite + Vitest + ESLint/Prettier.
-- Game code: not started.
+- M1a core: model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — implemented.
+- Test corpus: example 5×5 level; translated 8×8/10×10 reference levels pending.
+- Game UI: not started.
 - Solver/generator: design and research only.
-- Reference images: `data/lvl_img_meow/` (not shipped assets).
+- Reference images: `data/lvl_img_meow/` (local, git-ignored, not shipped assets).
 
 ## Development
 
@@ -38,9 +40,10 @@ npm run test       # Vitest
 npm run typecheck
 npm run lint
 npm run format
+npm run validate:level -- levels/example-5.kdoku
 ```
 
-The scaffold entry point is intentionally trivial. M1a starts with the core model, level format, validator, and exhaustive uniqueness oracle; see `MILESTONES.md`.
+The scaffold entry point is intentionally trivial. M1a core is implemented: model, level/save parsers, validation, conflict/win checks, the exhaustive uniqueness oracle, and a validator CLI. The test UI has not started; see `MILESTONES.md`.
 
 ## Repository layout
 
@@ -55,9 +58,10 @@ DECISIONS.md            design decisions
 RESEARCH.md             generation research
 USER_SPEC_1.md          archived original spec
 data/lvl_img_meow/      reference screenshots (not shipped)
-levels/                 translated/bundled .kdoku levels (empty for now)
-src/                    TypeScript scaffold (no game logic yet)
-tests/                  tests (none yet)
+levels/                 translated/bundled .kdoku levels
+src/                    core model/parser/validator/oracle (no UI yet)
+scripts/                dev tools (level validator)
+tests/                  core tests
 ```
 
 ## Working principles

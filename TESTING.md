@@ -168,7 +168,7 @@ npm run test
 npm run build
 ```
 
-The scaffold currently has no tests; Vitest is configured with `passWithNoTests` until M1a begins.
+M1a core tests exist under `tests/core/`. Vitest remains configured with `passWithNoTests` so partial milestones do not fail solely because a new test folder is empty.
 
 ## 8. Definition of done for solver work
 

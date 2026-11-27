@@ -23,18 +23,18 @@ Acceptance:
 
 ## M1a — Core model, format, validator
 
-**Status:** planned.
+**Status:** in progress (core implemented; translated test corpus pending).
 
 Deliverables:
 
-- Puzzle/state model in `src/core/`.
-- Level parser/validator for `knotdoku-level` v1.
-- Save-state parser/validator for `knotdoku-save` v1.
-- Win/conflict checks.
-- Exhaustive uniqueness oracle (`unique | none | multiple | unknown`), sufficient for validation at supported sizes.
-- CLI/dev script to validate a level file.
-- Unit tests for parser, validator, win/conflict, and oracle.
-- Translated test levels from the Meowdoku reference images, including at least one 8×8 and one 10×10.
+- Puzzle/state model in `src/core/`. ✅
+- Level parser/validator for `knotdoku-level` v1. ✅
+- Save-state parser/validator for `knotdoku-save` v1. ✅
+- Win/conflict checks. ✅
+- Exhaustive uniqueness oracle (`unique | none | multiple | unknown`), sufficient for validation at supported sizes. ✅
+- CLI/dev script to validate a level file. ✅ (`npm run validate:level -- <file>`)
+- Unit tests for parser, validator, win/conflict, and oracle. ✅
+- Translated test levels from the Meowdoku reference images, including at least one 8×8 and one 10×10. ⏳ (waiting on manual translation)
 
 Acceptance:
 
