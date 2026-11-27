@@ -490,6 +490,10 @@ class LevelEditor(tk.Tk):
         self.canvas.bind("<KeyPress-V>", self._on_validate_key)
         self.canvas.bind("<KeyPress-u>", self._on_uniqueness_key)
         self.canvas.bind("<KeyPress-U>", self._on_uniqueness_key)
+        self.bind("<KeyPress-v>", self._on_global_validate)
+        self.bind("<KeyPress-V>", self._on_global_validate)
+        self.bind("<KeyPress-u>", self._on_global_uniqueness)
+        self.bind("<KeyPress-U>", self._on_global_uniqueness)
         self.canvas.bind("<Left>", lambda _event: self._on_arrow(0, -1))
         self.canvas.bind("<Right>", lambda _event: self._on_arrow(0, 1))
         self.canvas.bind("<Up>", lambda _event: self._on_arrow(-1, 0))
@@ -579,6 +583,22 @@ class LevelEditor(tk.Tk):
         return "break"
 
     def _on_uniqueness_key(self, _event: tk.Event) -> str:
+        self._check_uniqueness()
+        return "break"
+
+    def _typing_target(self) -> bool:
+        focus = self.focus_get()
+        return isinstance(focus, (tk.Entry, tk.Spinbox, tk.Text))
+
+    def _on_global_validate(self, _event: tk.Event) -> str | None:
+        if self._typing_target():
+            return None
+        self._validate()
+        return "break"
+
+    def _on_global_uniqueness(self, _event: tk.Event) -> str | None:
+        if self._typing_target():
+            return None
         self._check_uniqueness()
         return "break"
 
