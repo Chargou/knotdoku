@@ -315,6 +315,9 @@ class LevelEditor(tk.Tk):
         self.undo_stack: list[Snapshot] = []
         self.redo_stack: list[Snapshot] = []
         self._last_paint: tuple[int, int] | None = None
+        self._space_held = False
+        self._space_stroke_started = False
+        self._space_release_job: str | None = None
 
         self.size_var = tk.StringVar(value=str(self.size))
         self.id_var = tk.StringVar(value="")
@@ -427,8 +430,8 @@ class LevelEditor(tk.Tk):
         help_text = (
             "Left click paints the active color or toggles a pin.\n"
             "Drag to paint regions. Right-click picks a color or removes a pin.\n"
-            "Arrows move the cursor. Space paints. Enter toggles a pin. "
-            "Tab cycles the active color.\n"
+            "Arrows move the cursor. Space paints; hold Space while moving to paint a stroke. "
+            "Enter toggles a pin. Tab cycles the active color.\n"
             "P / C switch modes. Ctrl+S saves. Ctrl+O opens.\n"
             "Pins are a solution grid; uncheck 'Include pins' to export only colors."
         )
@@ -483,28 +486,67 @@ class LevelEditor(tk.Tk):
         self.canvas.bind("<Right>", lambda _event: self._on_arrow(0, 1))
         self.canvas.bind("<Up>", lambda _event: self._on_arrow(-1, 0))
         self.canvas.bind("<Down>", lambda _event: self._on_arrow(1, 0))
-        self.canvas.bind("<space>", self._on_space)
+        self.canvas.bind("<KeyPress-space>", self._on_space_press)
+        self.canvas.bind("<KeyRelease-space>", self._on_space_release)
         self.canvas.bind("<Return>", self._on_enter)
         self.canvas.bind("<KP_Enter>", self._on_enter)
         self.canvas.bind("<Tab>", lambda _event: self._on_tab(1))
         self.canvas.bind("<Shift-Tab>", lambda _event: self._on_tab(-1))
         self.canvas.bind("<ISO_Left_Tab>", lambda _event: self._on_tab(-1))
+        self.canvas.bind("<FocusOut>", self._on_focus_out)
 
     def _on_arrow(self, row_delta: int, column_delta: int) -> str:
         self.cursor_row = max(0, min(self.size - 1, self.cursor_row + row_delta))
         self.cursor_column = max(0, min(self.size - 1, self.cursor_column + column_delta))
+        if self._space_held:
+            self._paint_cursor_from_space()
         self._draw()
         return "break"
 
-    def _on_space(self, _event: tk.Event) -> str:
+    def _paint_cursor_from_space(self) -> bool:
         row, column = self.cursor_row, self.cursor_column
-        self.mode_var.set("color")
-        if self.colors[row][column] != self.active_color:
+        if self.colors[row][column] == self.active_color:
+            return False
+        if not self._space_stroke_started:
             self._push_undo()
-            self.colors[row][column] = self.active_color
-            self._mark_dirty()
+            self._space_stroke_started = True
+        self.colors[row][column] = self.active_color
+        self.mode_var.set("color")
+        self._mark_dirty()
+        return True
+
+    def _on_space_press(self, _event: tk.Event) -> str:
+        if self._space_release_job is not None:
+            self.after_cancel(self._space_release_job)
+            self._space_release_job = None
+        self._space_held = True
+        self.mode_var.set("color")
+        self._paint_cursor_from_space()
         self._draw()
         return "break"
+
+    def _on_space_release(self, _event: tk.Event) -> str:
+        if self._space_release_job is not None:
+            self.after_cancel(self._space_release_job)
+        # X11 auto-repeat can emit transient release events while a key is held.
+        self._space_release_job = self.after(50, self._end_space_hold)
+        return "break"
+
+    def _end_space_hold(self) -> None:
+        self._space_release_job = None
+        self._space_held = False
+        self._space_stroke_started = False
+        if self.winfo_exists():
+            self._draw()
+
+    def _on_focus_out(self, _event: tk.Event) -> None:
+        if self._space_release_job is not None:
+            self.after_cancel(self._space_release_job)
+            self._space_release_job = None
+        self._space_held = False
+        self._space_stroke_started = False
+        if self.winfo_exists():
+            self._draw()
 
     def _on_enter(self, _event: tk.Event) -> str:
         row, column = self.cursor_row, self.cursor_column
@@ -762,10 +804,11 @@ class LevelEditor(tk.Tk):
             )
 
         mode = "Pins" if self.mode_var.get() == "pin" else "Color"
+        painting = " · painting" if self._space_held else ""
         self.status_var.set(
             f"Mode: {mode} · Active: {LETTERS[self.active_color]} · "
             f"R{self.cursor_row + 1} C{self.cursor_column + 1} · "
-            f"{self.size}×{self.size} · {len(self.pins)} pin(s)"
+            f"{self.size}×{self.size} · {len(self.pins)} pin(s){painting}"
         )
         self._update_title()
 
