@@ -12,3 +12,19 @@ Guidelines:
 - Validate every official level with the exhaustive oracle; it must be unique.
 - Do not ship third-party level assets without permission. The Meowdoku screenshots in `../data/lvl_img_meow/` are reference/test material only.
 - For now, levels are loaded from files or a dev picker. A packaged level manifest is planned but not part of v1.
+
+## GUI editor
+
+For translating reference images, run:
+
+```bash
+python3 scripts/level_editor.py
+```
+
+The editor is Tkinter-only (no third-party packages). Paint colors, place solution pins, uncheck "Include pins" for color-only levels, and save as `.kdoku`. It performs basic shape/color/pin/connectivity checks, but **not** uniqueness; run:
+
+```bash
+npm run validate:level -- levels/your-level.kdoku
+```
+
+after saving.

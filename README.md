@@ -44,7 +44,17 @@ npm run format
 npm run validate:level -- levels/example-5.kdoku
 ```
 
-The scaffold entry point is intentionally trivial. M1a core is implemented: model, level/save parsers, validation, conflict/win checks, the exhaustive uniqueness oracle, and a validator CLI. The test UI has not started; see `MILESTONES.md`.
+The scaffold entry point is intentionally trivial. M1a core is implemented: model, level/save parsers, validation, conflict/win checks, the exhaustive uniqueness oracle, and a validator CLI. A basic vanilla TypeScript test UI is also implemented; see `MILESTONES.md`.
+
+## Level editor
+
+A small Tkinter editor is available for translating reference images into `.kdoku` files:
+
+```bash
+python3 scripts/level_editor.py
+```
+
+It needs no third-party Python packages. It supports color painting, pin placement, optional pins export, undo/redo, basic validation, and opening reference images in the system image viewer. Uniqueness is still checked with `npm run validate:level -- <file>`.
 
 ## Repository layout
 

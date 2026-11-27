@@ -8,6 +8,8 @@ coverage/
 .env.*
 !.env.example
 *.local
+__pycache__/
+*.pyc
 
 # Third-party reference screenshots: keep local unless redistribution rights are confirmed.
 data/lvl_img_meow/
