@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** M1a core is implemented (model, parser, validation, exhaustive oracle). No game UI or solver techniques yet. The repository also contains documentation, reference images, and the TypeScript/Vite scaffold.
+**Status:** M1a core and a basic M1b test UI are implemented. No solver techniques or generator yet. The UI is vanilla TypeScript for testing; the final framework decision remains open.
 
 ## 1. Principles
 
@@ -42,12 +42,15 @@ src/
     rating.ts         # tier rating and maximum-difficulty classification (planned)
     generator/        # generation search and region repair (planned)
   data/
-    palette.ts        # colors, region labels/patterns
-    levels.ts         # bundled level loading
+    bundledLevels.ts # bundled raw `.kdoku` levels (implemented)
+    palette.ts        # colors, region labels/patterns (planned)
+    levels.ts         # bundled level loading (later)
   ui/
-    board/            # rendering, input, focus, mode switch
-    dialogs/          # help, hint, level picker, save/resume
-    app.ts            # UI composition; framework-specific later
+    app.ts            # vanilla test UI composition (implemented)
+    session.ts        # mode, moves, undo/redo, win/conflict (implemented)
+    styles.css        # test UI styles (implemented)
+    board/            # rendering/input modules (future split)
+    dialogs/          # help, hint, level picker, save/resume (planned)
   workers/
     solver.worker.ts
     generator.worker.ts

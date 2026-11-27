@@ -49,7 +49,7 @@ The board is `n × n` with exactly `n` colors. Each row, column, and color conta
 - UI framework: open; do not let it leak into the core.
 - Tauri: later. Mobile/offline packaging: later.
 
-**Consequences:** The scaffold is minimal; no game code yet. Porting is deliberately deferred.
+**Consequences:** The scaffold is minimal. The current test UI is vanilla TypeScript (`src/ui/app.ts`); a framework decision can still be made later. Porting is deliberately deferred.
 
 ## D005 — Region connectivity and sizes
 

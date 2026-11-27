@@ -74,17 +74,19 @@ For many seeds and options:
 - region-size/quality metrics;
 - explicit failure when no level is found within budget.
 
-### 1.6 UI tests (after M1b)
+### 1.6 UI tests (M1b)
 
 - place/cross/undo/redo/restart;
 - primary/secondary mode switch;
 - keyboard-only completion;
 - conflict highlighting and win detection;
-- hint display and invalid-state handling;
-- level loading errors;
-- save/resume and migrations;
-- colorblind labels/patterns;
-- reduced motion, focus, touch targets.
+- file loading and parse errors (later);
+- hint display and invalid-state handling (later);
+- save/resume and migrations (later);
+- colorblind labels/patterns (later);
+- reduced motion, focus, touch targets (later).
+
+Current tests use `jsdom` for the mounted test UI and pure session tests for move/undo/win logic.
 
 ## 2. Oracles
 

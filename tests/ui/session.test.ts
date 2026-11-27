@@ -1,0 +1,94 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parseLevel } from '../../src/core/level';
+import { GameSession, targetStatus } from '../../src/ui/session';
+
+const exampleText = readFileSync(new URL('../../levels/example-5.kdoku', import.meta.url), 'utf8');
+
+function exampleSession(): GameSession {
+  return new GameSession(parseLevel(exampleText));
+}
+
+describe('targetStatus', () => {
+  it('toggles the primary and secondary actions', () => {
+    expect(targetStatus('unknown', 'place')).toBe('pin');
+    expect(targetStatus('pin', 'place')).toBe('unknown');
+    expect(targetStatus('crossed', 'place')).toBe('pin');
+    expect(targetStatus('unknown', 'cross')).toBe('crossed');
+    expect(targetStatus('crossed', 'cross')).toBe('unknown');
+    expect(targetStatus('pin', 'cross')).toBe('crossed');
+  });
+});
+
+describe('GameSession', () => {
+  it('starts empty and unsolved', () => {
+    const session = exampleSession();
+    expect(session.solved).toBe(false);
+    expect(session.canUndo).toBe(false);
+    expect(session.canRedo).toBe(false);
+    expect(session.state.cells.every((status) => status === 'unknown')).toBe(true);
+  });
+
+  it('places, crosses, and toggles cells', () => {
+    const session = exampleSession();
+
+    expect(session.apply(0, 0)).toBe(true);
+    expect(session.state.cells[0]).toBe('pin');
+    expect(session.apply(0, 0)).toBe(true);
+    expect(session.state.cells[0]).toBe('unknown');
+
+    session.setMode('cross');
+    expect(session.apply(0, 0)).toBe(true);
+    expect(session.state.cells[0]).toBe('crossed');
+
+    expect(session.apply(0, 1, true)).toBe(true);
+    expect(session.state.cells[1]).toBe('pin');
+  });
+
+  it('undoes, redoes, and restarts', () => {
+    const session = exampleSession();
+    session.apply(0, 0);
+    session.apply(1, 2);
+
+    expect(session.canUndo).toBe(true);
+    expect(session.undo()).toBe(true);
+    expect(session.state.cells[7]).toBe('unknown');
+    expect(session.canRedo).toBe(true);
+    expect(session.redo()).toBe(true);
+    expect(session.state.cells[7]).toBe('pin');
+
+    session.restart();
+    expect(session.state.cells.every((status) => status === 'unknown')).toBe(true);
+    expect(session.canUndo).toBe(false);
+    expect(session.canRedo).toBe(false);
+  });
+
+  it('solves the example', () => {
+    const session = exampleSession();
+    const level = session.level;
+    if (level.solution === undefined) {
+      throw new Error('example should contain pins');
+    }
+    for (let row = 0; row < level.puzzle.size; row += 1) {
+      const column = level.solution[row];
+      if (column === undefined) {
+        throw new Error('missing solution column');
+      }
+      session.apply(row, column);
+    }
+
+    expect(session.conflicts).toEqual([]);
+    expect(session.solved).toBe(true);
+  });
+
+  it('reports conflicts for duplicate and touching pins', () => {
+    const session = exampleSession();
+    session.apply(0, 0);
+    session.apply(1, 0);
+
+    const types = new Set(session.conflicts.map((conflict) => conflict.type));
+    expect(types.has('column')).toBe(true);
+    expect(types.has('touch')).toBe(true);
+    expect(session.solved).toBe(false);
+  });
+});

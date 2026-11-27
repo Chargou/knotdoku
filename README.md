@@ -23,8 +23,9 @@ This repository is currently **design + scaffold only**. No game logic is implem
 - Specification: drafted.
 - Dev scaffold: TypeScript + Vite + Vitest + ESLint/Prettier.
 - M1a core: model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — implemented.
+- M1b test UI: board, pin/cross, mode switch, keyboard, undo/redo/restart, file loader, conflicts, win — implemented (5×5 example).
 - Test corpus: example 5×5 level; translated 8×8/10×10 reference levels pending.
-- Game UI: not started.
+- Game UI polish (help screen, save/resume, colorblind patterns): not started.
 - Solver/generator: design and research only.
 - Reference images: `data/lvl_img_meow/` (local, git-ignored, not shipped assets).
 
@@ -59,9 +60,9 @@ RESEARCH.md             generation research
 USER_SPEC_1.md          archived original spec
 data/lvl_img_meow/      reference screenshots (not shipped)
 levels/                 translated/bundled .kdoku levels
-src/                    core model/parser/validator/oracle (no UI yet)
+src/                    core (parser/validator/oracle) + vanilla test UI
 scripts/                dev tools (level validator)
-tests/                  core tests
+tests/                  core and UI tests
 ```
 
 ## Working principles

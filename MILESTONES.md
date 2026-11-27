@@ -46,23 +46,23 @@ Acceptance:
 
 ## M1b — Playable test UI
 
-**Status:** planned.
+**Status:** in progress (basic UI implemented; 10×10 fixture pending).
 
 Deliverables:
 
-- Board rendering with colors and visible region borders.
-- Pin/cross cell states.
-- Primary/secondary action switch.
-- Keyboard-only input: cursor, focus, movement, place, cross, undo, restart.
-- Undo/redo and restart.
-- Temporary launch-arg/file loader and a minimal dev level picker.
-- Conflict highlighting for duplicate units and touching pins.
-- Win state.
-- At least one 10×10 level playable end-to-end.
+- Board rendering with colors and visible region borders. ✅
+- Pin/cross cell states. ✅
+- Primary/secondary action switch. ✅
+- Keyboard-only input: cursor, focus, movement, place, cross, undo, restart. ✅
+- Undo/redo and restart. ✅
+- Temporary file loader and a minimal dev level picker. ✅ (bundled select + file input)
+- Conflict highlighting for duplicate units and touching pins. ✅
+- Win state. ✅
+- At least one 10×10 level playable end-to-end. ⏳ (waiting on translation)
 
 Acceptance:
 
-- A player can load a level from a file/CLI and solve it without touching a mouse.
+- A player can load a level from a file and solve it without touching a mouse.
 - Conflicts are visible and cannot produce a win.
 - Undo/redo/restart work across all cell states.
 - No solver technique engine is required; win/conflict checks use M1a.
