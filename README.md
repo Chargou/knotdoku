@@ -16,6 +16,7 @@ This repository is currently **design + scaffold only**. No game logic is implem
 | [`TESTING.md`](TESTING.md)           | Oracles, differential tests, generator tests, CI.                     |
 | [`DECISIONS.md`](DECISIONS.md)       | Locked decisions and open questions.                                  |
 | [`RESEARCH.md`](RESEARCH.md)         | Generation experiments and risks.                                     |
+| [`HANDOVER.md`](HANDOVER.md)         | Fork handover notes and current state.                                |
 | [`USER_SPEC_1.md`](USER_SPEC_1.md)   | Archived original design notes.                                       |
 
 ## Status
