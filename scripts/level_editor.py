@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import colorsys
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import tkinter as tk
 from dataclasses import dataclass
 from pathlib import Path
@@ -341,7 +343,8 @@ class LevelEditor(tk.Tk):
             ("Open…", self._open_level),
             ("Save", self._save_level),
             ("Save As…", self._save_level_as),
-            ("Validate", self._validate),
+            ("Validate (V)", self._validate),
+            ("Uniqueness (U)", self._check_uniqueness),
             ("Open reference image…", self._open_reference),
         ):
             tk.Button(toolbar, text=text, command=command).pack(side=tk.LEFT, padx=(0, 6))
@@ -432,7 +435,8 @@ class LevelEditor(tk.Tk):
             "Drag to paint regions. Right-click picks a color or removes a pin.\n"
             "Arrows move the cursor. Space paints; hold Space while moving to paint a stroke. "
             "Enter toggles a pin. Tab cycles the active color.\n"
-            "P / C switch modes. Ctrl+S saves. Ctrl+O opens.\n"
+            "P / C switch modes. V validates basic structure. U runs the uniqueness oracle.\n"
+            "Ctrl+S saves. Ctrl+O opens.\n"
             "Pins are a solution grid; uncheck 'Include pins' to export only colors."
         )
         tk.Label(
@@ -482,6 +486,10 @@ class LevelEditor(tk.Tk):
         self.canvas.bind("<KeyPress-P>", lambda _event: self._set_mode("pin"))
         self.canvas.bind("<KeyPress-c>", lambda _event: self._set_mode("color"))
         self.canvas.bind("<KeyPress-C>", lambda _event: self._set_mode("color"))
+        self.canvas.bind("<KeyPress-v>", self._on_validate_key)
+        self.canvas.bind("<KeyPress-V>", self._on_validate_key)
+        self.canvas.bind("<KeyPress-u>", self._on_uniqueness_key)
+        self.canvas.bind("<KeyPress-U>", self._on_uniqueness_key)
         self.canvas.bind("<Left>", lambda _event: self._on_arrow(0, -1))
         self.canvas.bind("<Right>", lambda _event: self._on_arrow(0, 1))
         self.canvas.bind("<Up>", lambda _event: self._on_arrow(-1, 0))
@@ -564,6 +572,14 @@ class LevelEditor(tk.Tk):
         self.active_color = (self.active_color + step) % self.size
         self.mode_var.set("color")
         self._draw()
+        return "break"
+
+    def _on_validate_key(self, _event: tk.Event) -> str:
+        self._validate()
+        return "break"
+
+    def _on_uniqueness_key(self, _event: tk.Event) -> str:
+        self._check_uniqueness()
         return "break"
 
     def _event_cell(self, event: tk.Event) -> tuple[int, int] | None:
@@ -988,9 +1004,90 @@ class LevelEditor(tk.Tk):
             "Basic validation passed",
             "Colors and pin-grid structure look valid."
             + note
-            + "\n\nUniqueness is not checked here. Run:\n"
-            + f"npm run validate:level -- {self.current_path or '<file>'}",
+            + "\n\nUniqueness is not checked here. Press U or click 'Uniqueness (U)'.",
         )
+
+    def _run_uniqueness_oracle(self) -> tuple[int, str]:
+        errors = validate_basic(
+            self.size,
+            self.colors,
+            set(),
+            self.regions_var.get(),
+            False,
+        )
+        if errors:
+            raise ValueError(
+                "Basic validation failed:\n" + "\n".join(f"• {error}" for error in errors[:20])
+            )
+
+        text = format_level(
+            self.size,
+            self.colors,
+            set(),
+            self.id_var.get(),
+            self.regions_var.get(),
+            False,
+        )
+        npm = shutil.which("npm")
+        if npm is None:
+            raise RuntimeError("npm was not found on PATH; the uniqueness oracle needs the project toolchain.")
+
+        temp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                "w", suffix=".kdoku", delete=False, encoding="utf-8"
+            ) as handle:
+                handle.write(text)
+                temp_path = Path(handle.name)
+            result = subprocess.run(
+                [npm, "run", "validate:level", "--", str(temp_path)],
+                cwd=str(BASE_DIR),
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            output = "\n".join(
+                part for part in (result.stdout.strip(), result.stderr.strip()) if part
+            )
+            return result.returncode, output
+        finally:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
+
+    def _check_uniqueness(self) -> None:
+        self.status_var.set("Running uniqueness oracle…")
+        self.update_idletasks()
+        try:
+            returncode, output = self._run_uniqueness_oracle()
+        except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+            self.status_var.set("Uniqueness check failed.")
+            messagebox.showerror("Uniqueness check failed", str(error))
+            return
+
+        if returncode == 0:
+            self.status_var.set("Uniqueness: unique.")
+        else:
+            self.status_var.set("Uniqueness: check failed (see output).")
+        self._show_text_dialog("Uniqueness oracle (colors only)", output or "(no output)")
+
+    def _show_text_dialog(self, title: str, content: str) -> None:
+        window = tk.Toplevel(self)
+        window.title(title)
+        window.geometry("760x420")
+        window.transient(self)
+        frame = tk.Frame(window, bg=BG)
+        frame.pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
+        text = tk.Text(frame, wrap=tk.WORD, padx=8, pady=8)
+        scrollbar = tk.Scrollbar(frame, command=text.yview)
+        text.configure(yscrollcommand=scrollbar.set)
+        text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        text.insert("1.0", content)
+        text.configure(state=tk.DISABLED)
+        close = tk.Button(window, text="Close", command=window.destroy)
+        close.pack(pady=(0, 8))
+        window.grab_set()
 
     def _clear_pins(self) -> None:
         if not self.pins:
