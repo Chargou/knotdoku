@@ -3,3 +3,4 @@ export * from './level';
 export * from './exhaustive';
 export * from './validation';
 export * from './save';
+export * from './solver';

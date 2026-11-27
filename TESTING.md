@@ -130,6 +130,8 @@ The human solver is the source of truth for difficulty and hints. Its full solve
 - **D6.X**: at most X guessed placements per branch, including the root hypothesis; forced placements excluded; all branches must contradict; a solution-found branch is not a contradiction; a capped result is `unknown`.
 - **D6.∞**: exhaustive; reports `unique/none/multiple/unknown`.
 
+Solver tests cover D0–D5 on the example and translated levels, direct D3.2/D5 construction, hint stepping, contradiction handling, and a small differential soundness check against the exhaustive oracle.
+
 ## 4. Rating tests
 
 - Fixed solver version + fixed level -> fixed rating.

@@ -42,6 +42,10 @@ describe('mountApp', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' }));
     expect(cellAt(root, 0, 1).querySelector('.cross-icon')).toBeNull();
 
+    buttonByText(root, 'Hint').click();
+    expect(root.querySelectorAll('button.cell.hint').length).toBeGreaterThan(0);
+    expect(root.querySelector('.status')?.textContent).toContain('only one candidate');
+
     cellAt(root, 0, 0).click();
     expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
 

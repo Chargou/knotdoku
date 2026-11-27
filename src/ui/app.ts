@@ -1,6 +1,8 @@
 import { colorAt } from '../core/model';
 import type { CellRef, CellStatus } from '../core/model';
 import { parseLevel } from '../core/level';
+import { findNextStep } from '../core/solver';
+import type { Step } from '../core/solver';
 import type { BundledLevel } from '../data/bundledLevels';
 import { GameSession } from './session';
 import type { ActionMode } from './session';
@@ -102,7 +104,9 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
   redoButton.type = 'button';
   const restartButton = createElement('button', undefined, 'Restart');
   restartButton.type = 'button';
-  historyGroup.append(undoButton, redoButton, restartButton);
+  const hintButton = createElement('button', undefined, 'Hint');
+  hintButton.type = 'button';
+  historyGroup.append(undoButton, redoButton, restartButton, hintButton);
 
   const levelGroup = createElement('div', 'control-group');
   const levelSelect = createElement('select');
@@ -145,11 +149,13 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
   let cursor: CellRef = { row: 0, column: 0 };
   let errorMessage: string | null = null;
   let noticeMessage: string | null = null;
+  let hintStep: Step | null = null;
   let currentLevelId: string | undefined;
 
   const clearTransient = (): void => {
     errorMessage = null;
     noticeMessage = null;
+    hintStep = null;
   };
 
   const loadText = (text: string, levelId?: string): void => {
@@ -199,6 +205,32 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     render(false);
   };
 
+  const showHint = (): void => {
+    if (session === undefined) {
+      return;
+    }
+    const next = findNextStep(session.level.puzzle, session.state);
+    clearTransient();
+    if (next.kind === 'step') {
+      hintStep = next.step;
+      noticeMessage = next.step.explanation;
+      const target = next.step.placements[0] ?? next.step.crossings[0];
+      if (target !== undefined) {
+        cursor = target;
+      }
+      render(true);
+    } else if (next.kind === 'solved') {
+      noticeMessage = 'Already solved.';
+      render(false);
+    } else if (next.kind === 'contradiction') {
+      errorMessage = next.issues.map((issue) => issue.message).join('; ');
+      render(false);
+    } else {
+      noticeMessage = 'No D0–D3 hint is available; this level needs a higher technique tier.';
+      render(false);
+    }
+  };
+
   const renderBoard = (focusBoard: boolean): void => {
     boardHost.replaceChildren();
     if (session === undefined) {
@@ -206,6 +238,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
       status.textContent = errorMessage ?? 'No level loaded.';
       undoButton.disabled = true;
       redoButton.disabled = true;
+      hintButton.disabled = true;
       placeButton.setAttribute('aria-pressed', 'false');
       crossButton.setAttribute('aria-pressed', 'false');
       return;
@@ -218,6 +251,12 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     for (const conflict of conflicts) {
       for (const cell of conflict.cells) {
         conflictCells.add(cellKey(cell.row, cell.column));
+      }
+    }
+    const hintCells = new Set<string>();
+    if (hintStep !== null) {
+      for (const cell of [...hintStep.placements, ...hintStep.crossings]) {
+        hintCells.add(cellKey(cell.row, cell.column));
       }
     }
 
@@ -242,6 +281,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     crossButton.setAttribute('aria-pressed', String(session.mode === 'cross'));
     undoButton.disabled = !session.canUndo;
     redoButton.disabled = !session.canRedo;
+    hintButton.disabled = false;
 
     const board = createElement('div', 'board');
     board.setAttribute('role', 'grid');
@@ -275,6 +315,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
         cell.style.borderBottom = '0';
         cell.tabIndex = cursor.row === row && cursor.column === column ? 0 : -1;
         cell.classList.toggle('conflict', isConflict);
+        cell.classList.toggle('hint', hintCells.has(cellKey(row, column)));
 
         if (cellStatus === 'pin') {
           const icon = createElement('span', 'pin-icon');
@@ -345,6 +386,9 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     cursor = { row: 0, column: 0 };
     clearTransient();
     render(true);
+  });
+  hintButton.addEventListener('click', () => {
+    showHint();
   });
   fileButton.addEventListener('click', () => {
     fileInput.click();
@@ -436,9 +480,8 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
       event.preventDefault();
       setMode('cross');
     } else if (lower === 'h') {
-      noticeMessage = 'Hints will arrive with the solver milestone.';
-      errorMessage = null;
-      render(false);
+      event.preventDefault();
+      showHint();
     }
   });
 

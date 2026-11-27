@@ -24,10 +24,13 @@ This repository is currently **design + scaffold only**. No game logic is implem
 - Specification: drafted.
 - Dev scaffold: TypeScript + Vite + Vitest + ESLint/Prettier.
 - M1a core: model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — implemented.
-- M1b test UI: board, pin/cross, mode switch, keyboard, undo/redo/restart, file loader, conflicts, win — done.
+- M1b test UI: board, pin/cross, mode switch, keyboard, undo/redo/restart, file loader, conflicts, win, hint button — done.
+- M2a human solver: D0–D3, deterministic escalating solver, `Step` output, hint API — done.
+- M2b contradiction tiers: D4, D4.5, D5 — done.
 - Translated Meowdoku corpus: 9×9, 10×10, and 11×11 levels bundled; one known multi-solution fixture kept for solver tests.
 - M1c polish (help screen, save/resume, colorblind patterns): not started.
-- Solver/generator: design and research only.
+- M2c (D6, rating, maximum difficulty): not started.
+- Generator research: design only.
 - Reference images: `data/lvl_img_meow/` (local, git-ignored, not shipped assets).
 
 ## Development

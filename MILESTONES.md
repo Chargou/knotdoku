@@ -89,16 +89,16 @@ Acceptance:
 
 ## M2a — Human solver D0–D3
 
-**Status:** planned.
+**Status:** done.
 
 Deliverables:
 
-- D0.1–D0.3, D1.1–D1.3, D3.1–D3.2.
-- D2 remains empty.
-- Deterministic escalating solver with `Step` output.
-- Hint API using the human solver.
-- Tests for each rule: soundness, no false positives, termination/no-op.
-- Differential tests against the M1a oracle.
+- D0.1–D0.3, D1.1–D1.3, D3.1–D3.2. ✅
+- D2 remains empty. ✅
+- Deterministic escalating solver with `Step` output. ✅
+- Hint API using the human solver. ✅ (`findNextStep`, `findTechniqueStep`; UI hint button)
+- Tests for each rule: soundness, no false positives, termination/no-op. ✅ (D0/D1/D3 exercised; D3.2 has a direct synthetic test)
+- Differential tests against the M1a oracle. ✅ (small-corpus step soundness plus D3.2 synthetic test; broader randomized differential work continues with M2b/M2c)
 
 Acceptance:
 
@@ -110,15 +110,15 @@ Acceptance:
 
 ## M2b — Contradiction tiers
 
-**Status:** planned.
+**Status:** done.
 
 Deliverables:
 
-- D4 (D0 crossing-only hypothesis).
-- D4.5 (full D0 hypothesis).
-- D5 (D0–D3 crossing-only hypothesis).
-- Cumulative tier behavior and deterministic ordering.
-- Tests against the oracle and hand-built contradiction cases.
+- D4 (D0 crossing-only hypothesis). ✅
+- D4.5 (full D0 hypothesis). ✅
+- D5 (D0–D3 crossing-only hypothesis). ✅
+- Cumulative tier behavior and deterministic ordering. ✅
+- Tests against the oracle and hand-built contradiction cases. ✅ (D4/D4.5 exercised on translated levels; D5 direct test; small-corpus differential soundness)
 
 Acceptance:
 

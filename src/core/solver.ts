@@ -1,0 +1,895 @@
+import { cellRefFromIndex, colorAt, withCell } from './model';
+import type { BoardState, CellRef, Puzzle } from './model';
+import { isSolved } from './validation';
+
+export type SolverTier = 0 | 1 | 2 | 3 | 4 | 4.5 | 5 | 6;
+
+export type TechniqueId =
+  'D0.1' | 'D0.2' | 'D0.3' | 'D1.1' | 'D1.2' | 'D1.3' | 'D3.1' | 'D3.2' | 'D4' | 'D4.5' | 'D5';
+
+export type UnitType = 'row' | 'column' | 'color';
+
+export interface UnitRef {
+  readonly type: UnitType;
+  readonly index: number;
+}
+
+export interface Step {
+  readonly technique: TechniqueId;
+  readonly name: string;
+  readonly tier: SolverTier;
+  readonly placements: readonly CellRef[];
+  readonly crossings: readonly CellRef[];
+  readonly units: readonly UnitRef[];
+  readonly explanation: string;
+}
+
+export interface StateIssue {
+  readonly message: string;
+  readonly cells: readonly CellRef[];
+}
+
+export type NextStep =
+  | { readonly kind: 'step'; readonly step: Step }
+  | { readonly kind: 'solved' }
+  | { readonly kind: 'contradiction'; readonly issues: readonly StateIssue[] }
+  | { readonly kind: 'stuck' };
+
+export type SolveStatus = 'solved' | 'stuck' | 'contradiction' | 'unknown';
+
+export interface SolveResult {
+  readonly status: SolveStatus;
+  readonly tier: SolverTier;
+  readonly steps: readonly Step[];
+  readonly state: BoardState;
+  readonly issues: readonly StateIssue[];
+}
+
+export interface SolveOptions {
+  readonly maxSteps?: number;
+}
+
+interface UnitState {
+  readonly ref: UnitRef;
+  cells: number[];
+  candidates: number[];
+  pins: number[];
+}
+
+interface Analysis {
+  readonly units: readonly UnitState[];
+  readonly rows: readonly UnitState[];
+  readonly columns: readonly UnitState[];
+  readonly colors: readonly UnitState[];
+  readonly issues: readonly StateIssue[];
+}
+
+function indexToRef(puzzle: Puzzle, index: number): CellRef {
+  return cellRefFromIndex(puzzle.size, index);
+}
+
+function unitLabel(unit: UnitRef): string {
+  if (unit.type === 'row') {
+    return `row ${unit.index + 1}`;
+  }
+  if (unit.type === 'column') {
+    return `column ${unit.index + 1}`;
+  }
+  return `color ${unit.index + 1}`;
+}
+
+function makeStep(
+  puzzle: Puzzle,
+  technique: TechniqueId,
+  name: string,
+  tier: SolverTier,
+  placements: readonly number[],
+  crossings: readonly number[],
+  units: readonly UnitRef[],
+  explanation: string,
+): Step {
+  return {
+    technique,
+    name,
+    tier,
+    placements: placements.map((index) => indexToRef(puzzle, index)),
+    crossings: crossings.map((index) => indexToRef(puzzle, index)),
+    units,
+    explanation,
+  };
+}
+
+function popcount(value: number): number {
+  let count = 0;
+  let remaining = value;
+  while (remaining > 0) {
+    count += remaining & 1;
+    remaining >>>= 1;
+  }
+  return count;
+}
+
+function adjacent(size: number, left: number, right: number): boolean {
+  if (left === right) {
+    return false;
+  }
+  const leftRow = Math.floor(left / size);
+  const leftColumn = left % size;
+  const rightRow = Math.floor(right / size);
+  const rightColumn = right % size;
+  return Math.abs(leftRow - rightRow) <= 1 && Math.abs(leftColumn - rightColumn) <= 1;
+}
+
+function neighbours8(size: number, index: number): number[] {
+  const row = Math.floor(index / size);
+  const column = index % size;
+  const result: number[] = [];
+  for (let rowDelta = -1; rowDelta <= 1; rowDelta += 1) {
+    for (let columnDelta = -1; columnDelta <= 1; columnDelta += 1) {
+      if (rowDelta === 0 && columnDelta === 0) {
+        continue;
+      }
+      const nextRow = row + rowDelta;
+      const nextColumn = column + columnDelta;
+      if (nextRow >= 0 && nextRow < size && nextColumn >= 0 && nextColumn < size) {
+        result.push(nextRow * size + nextColumn);
+      }
+    }
+  }
+  return result;
+}
+
+function makeUnit(ref: UnitRef): UnitState {
+  return { ref, cells: [], candidates: [], pins: [] };
+}
+
+function buildAnalysis(puzzle: Puzzle, state: BoardState): Analysis {
+  const size = puzzle.size;
+  if (state.size !== size) {
+    throw new RangeError(`State size ${state.size} does not match puzzle size ${size}`);
+  }
+
+  const rows = Array.from({ length: size }, (_, index) => makeUnit({ type: 'row', index }));
+  const columns = Array.from({ length: size }, (_, index) => makeUnit({ type: 'column', index }));
+  const colors = Array.from({ length: size }, (_, index) => makeUnit({ type: 'color', index }));
+  const issues: StateIssue[] = [];
+
+  for (let row = 0; row < size; row += 1) {
+    for (let column = 0; column < size; column += 1) {
+      const index = row * size + column;
+      const status = state.cells[index];
+      if (status === undefined) {
+        throw new RangeError(`Missing cell status at index ${index}`);
+      }
+      const color = colorAt(puzzle, row, column);
+      const units = [rows[row], columns[column], colors[color]];
+      for (const unit of units) {
+        if (unit === undefined) {
+          throw new RangeError(`Missing unit for cell (${row}, ${column})`);
+        }
+        unit.cells.push(index);
+        if (status === 'pin') {
+          unit.pins.push(index);
+        } else if (status === 'unknown') {
+          unit.candidates.push(index);
+        }
+      }
+    }
+  }
+
+  const units = [...rows, ...columns, ...colors];
+  for (const unit of units) {
+    if (unit.pins.length > 1) {
+      issues.push({
+        message: `${unitLabel(unit.ref)} has more than one pin`,
+        cells: unit.pins.map((index) => indexToRef(puzzle, index)),
+      });
+    }
+    if (unit.pins.length === 0 && unit.candidates.length === 0) {
+      issues.push({
+        message: `${unitLabel(unit.ref)} has no candidates and no pin`,
+        cells: unit.cells.map((index) => indexToRef(puzzle, index)),
+      });
+    }
+  }
+
+  const allPins = new Set<number>();
+  for (const unit of units) {
+    for (const pin of unit.pins) {
+      allPins.add(pin);
+    }
+  }
+  const pinList = [...allPins];
+  for (let left = 0; left < pinList.length; left += 1) {
+    const first = pinList[left];
+    if (first === undefined) {
+      continue;
+    }
+    for (let right = left + 1; right < pinList.length; right += 1) {
+      const second = pinList[right];
+      if (second !== undefined && adjacent(size, first, second)) {
+        issues.push({
+          message: 'Pins may not touch',
+          cells: [indexToRef(puzzle, first), indexToRef(puzzle, second)],
+        });
+      }
+    }
+  }
+
+  return { units, rows, columns, colors, issues };
+}
+
+function findD02(puzzle: Puzzle, analysis: Analysis): NextStep | undefined {
+  for (const unit of analysis.units) {
+    if (unit.pins.length === 1 && unit.candidates.length > 0) {
+      return {
+        kind: 'step',
+        step: makeStep(
+          puzzle,
+          'D0.2',
+          'Occupied Unit',
+          0,
+          [],
+          unit.candidates,
+          [unit.ref],
+          `${unitLabel(unit.ref)} already has a pin; cross out its other cells.`,
+        ),
+      };
+    }
+  }
+  return undefined;
+}
+
+function findD03(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextStep | undefined {
+  const pinIndices = new Set<number>();
+  for (const unit of analysis.units) {
+    for (const pin of unit.pins) {
+      pinIndices.add(pin);
+    }
+  }
+  const crossings = new Set<number>();
+  for (const pin of pinIndices) {
+    for (const neighbour of neighbours8(puzzle.size, pin)) {
+      if (state.cells[neighbour] === 'unknown') {
+        crossings.add(neighbour);
+      }
+    }
+  }
+  if (crossings.size === 0) {
+    return undefined;
+  }
+  return {
+    kind: 'step',
+    step: makeStep(
+      puzzle,
+      'D0.3',
+      'Touching',
+      0,
+      [],
+      [...crossings],
+      [],
+      'Cells touching a pin cannot contain another pin.',
+    ),
+  };
+}
+
+function findD01(puzzle: Puzzle, analysis: Analysis): NextStep | undefined {
+  for (const unit of analysis.units) {
+    if (unit.pins.length === 0 && unit.candidates.length === 1) {
+      const candidate = unit.candidates[0];
+      if (candidate === undefined) {
+        continue;
+      }
+      return {
+        kind: 'step',
+        step: makeStep(
+          puzzle,
+          'D0.1',
+          'Last Candidate',
+          0,
+          [candidate],
+          [],
+          [unit.ref],
+          `${unitLabel(unit.ref)} has only one candidate; place a pin there.`,
+        ),
+      };
+    }
+  }
+  return undefined;
+}
+
+function findD11(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextStep | undefined {
+  const size = puzzle.size;
+  for (const colorUnit of analysis.colors) {
+    if (colorUnit.pins.length > 0 || colorUnit.candidates.length < 2) {
+      continue;
+    }
+    const refs = colorUnit.candidates.map((index) => indexToRef(puzzle, index));
+    const first = refs[0];
+    if (first === undefined) {
+      continue;
+    }
+    const sameRow = refs.every((cell) => cell.row === first.row);
+    const sameColumn = refs.every((cell) => cell.column === first.column);
+    if (sameRow === sameColumn) {
+      continue;
+    }
+
+    const crossings: number[] = [];
+    if (sameRow) {
+      for (let column = 0; column < size; column += 1) {
+        const index = first.row * size + column;
+        if (
+          state.cells[index] === 'unknown' &&
+          colorAt(puzzle, first.row, column) !== colorUnit.ref.index
+        ) {
+          crossings.push(index);
+        }
+      }
+    } else {
+      for (let row = 0; row < size; row += 1) {
+        const index = row * size + first.column;
+        if (
+          state.cells[index] === 'unknown' &&
+          colorAt(puzzle, row, first.column) !== colorUnit.ref.index
+        ) {
+          crossings.push(index);
+        }
+      }
+    }
+
+    if (crossings.length > 0) {
+      const line: UnitRef = sameRow
+        ? { type: 'row', index: first.row }
+        : { type: 'column', index: first.column };
+      return {
+        kind: 'step',
+        step: makeStep(
+          puzzle,
+          'D1.1',
+          'Line Lock',
+          1,
+          [],
+          crossings,
+          [colorUnit.ref, line],
+          `${unitLabel(colorUnit.ref)}'s candidates all lie in ${unitLabel(line)}; cross other colors there.`,
+        ),
+      };
+    }
+  }
+  return undefined;
+}
+
+function findD12(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextStep | undefined {
+  for (const orientation of ['row', 'column'] as const) {
+    const lineUnits = orientation === 'row' ? analysis.rows : analysis.columns;
+    for (const lineUnit of lineUnits) {
+      if (lineUnit.pins.length > 0 || lineUnit.candidates.length === 0) {
+        continue;
+      }
+      const lineColors = new Set<number>();
+      for (const index of lineUnit.candidates) {
+        const cell = indexToRef(puzzle, index);
+        lineColors.add(colorAt(puzzle, cell.row, cell.column));
+      }
+      if (lineColors.size !== 1) {
+        continue;
+      }
+      const colorIndex = [...lineColors][0];
+      if (colorIndex === undefined) {
+        continue;
+      }
+      const colorUnit = analysis.colors[colorIndex];
+      if (colorUnit === undefined) {
+        continue;
+      }
+
+      const crossings: number[] = [];
+      for (const index of colorUnit.candidates) {
+        const cell = indexToRef(puzzle, index);
+        const inLine =
+          orientation === 'row'
+            ? cell.row === lineUnit.ref.index
+            : cell.column === lineUnit.ref.index;
+        if (!inLine && state.cells[index] === 'unknown') {
+          crossings.push(index);
+        }
+      }
+
+      if (crossings.length > 0) {
+        return {
+          kind: 'step',
+          step: makeStep(
+            puzzle,
+            'D1.2',
+            'Color Lock',
+            1,
+            [],
+            crossings,
+            [lineUnit.ref, colorUnit.ref],
+            `${unitLabel(lineUnit.ref)}'s candidates all belong to ${unitLabel(colorUnit.ref)}; cross that color outside the line.`,
+          ),
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
+function findD13(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextStep | undefined {
+  const size = puzzle.size;
+  for (const unit of analysis.units) {
+    if (unit.candidates.length === 0) {
+      continue;
+    }
+    const candidateSet = new Set(unit.candidates);
+    const crossings: number[] = [];
+    for (let index = 0; index < state.cells.length; index += 1) {
+      if (state.cells[index] !== 'unknown' || candidateSet.has(index)) {
+        continue;
+      }
+      if (unit.candidates.every((candidate) => adjacent(size, index, candidate))) {
+        crossings.push(index);
+      }
+    }
+
+    if (crossings.length > 0) {
+      return {
+        kind: 'step',
+        step: makeStep(
+          puzzle,
+          'D1.3',
+          'Common Neighbour',
+          1,
+          [],
+          crossings,
+          [unit.ref],
+          `Cells touching every candidate of ${unitLabel(unit.ref)} cannot be pins.`,
+        ),
+      };
+    }
+  }
+  return undefined;
+}
+
+function findD31(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextStep | undefined {
+  const size = puzzle.size;
+
+  for (const orientation of ['row', 'column'] as const) {
+    const colorUnits = analysis.colors.filter(
+      (unit) => unit.pins.length === 0 && unit.candidates.length > 0,
+    );
+    const colorCount = colorUnits.length;
+    if (colorCount < 2 || colorCount >= 31) {
+      continue;
+    }
+
+    const candidateLines = new Map<number, Set<number>>();
+    for (const unit of colorUnits) {
+      const lines = new Set<number>();
+      for (const index of unit.candidates) {
+        const cell = indexToRef(puzzle, index);
+        lines.add(orientation === 'row' ? cell.row : cell.column);
+      }
+      candidateLines.set(unit.ref.index, lines);
+    }
+
+    const colorIndices = colorUnits.map((unit) => unit.ref.index);
+    const limit = 1 << colorCount;
+
+    for (let mask = 1; mask < limit; mask += 1) {
+      const selectedCount = popcount(mask);
+      if (selectedCount < 2) {
+        continue;
+      }
+      const selectedColors = new Set<number>();
+      const lineSet = new Set<number>();
+      for (let bit = 0; bit < colorCount; bit += 1) {
+        if ((mask & (1 << bit)) === 0) {
+          continue;
+        }
+        const colorIndex = colorIndices[bit];
+        if (colorIndex === undefined) {
+          continue;
+        }
+        selectedColors.add(colorIndex);
+        const lines = candidateLines.get(colorIndex);
+        if (lines !== undefined) {
+          for (const line of lines) {
+            lineSet.add(line);
+          }
+        }
+      }
+      if (selectedColors.size !== selectedCount || lineSet.size !== selectedCount) {
+        continue;
+      }
+
+      const crossings: number[] = [];
+      for (const line of lineSet) {
+        if (orientation === 'row') {
+          for (let column = 0; column < size; column += 1) {
+            const index = line * size + column;
+            const color = colorAt(puzzle, line, column);
+            if (state.cells[index] === 'unknown' && !selectedColors.has(color)) {
+              crossings.push(index);
+            }
+          }
+        } else {
+          for (let row = 0; row < size; row += 1) {
+            const index = row * size + line;
+            const color = colorAt(puzzle, row, line);
+            if (state.cells[index] === 'unknown' && !selectedColors.has(color)) {
+              crossings.push(index);
+            }
+          }
+        }
+      }
+
+      if (crossings.length > 0) {
+        const units: UnitRef[] = [];
+        for (const colorIndex of selectedColors) {
+          const unit = analysis.colors[colorIndex];
+          if (unit !== undefined) {
+            units.push(unit.ref);
+          }
+        }
+        for (const line of lineSet) {
+          units.push({ type: orientation, index: line });
+        }
+        return {
+          kind: 'step',
+          step: makeStep(
+            puzzle,
+            'D3.1',
+            'Color Cluster',
+            3,
+            [],
+            crossings,
+            units,
+            `${selectedCount} colors are confined to ${selectedCount} ${orientation} lines; cross other colors there.`,
+          ),
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
+function findD32(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextStep | undefined {
+  for (const orientation of ['row', 'column'] as const) {
+    const lineUnits = (orientation === 'row' ? analysis.rows : analysis.columns).filter(
+      (unit) => unit.pins.length === 0 && unit.candidates.length > 0,
+    );
+    const lineCount = lineUnits.length;
+    if (lineCount < 2 || lineCount >= 31) {
+      continue;
+    }
+
+    const limit = 1 << lineCount;
+    for (let mask = 1; mask < limit; mask += 1) {
+      const selectedCount = popcount(mask);
+      if (selectedCount < 2) {
+        continue;
+      }
+
+      const selectedLines: UnitState[] = [];
+      const selectedLineIndices = new Set<number>();
+      for (let bit = 0; bit < lineCount; bit += 1) {
+        if ((mask & (1 << bit)) === 0) {
+          continue;
+        }
+        const unit = lineUnits[bit];
+        if (unit !== undefined) {
+          selectedLines.push(unit);
+          selectedLineIndices.add(unit.ref.index);
+        }
+      }
+      if (selectedLines.length !== selectedCount) {
+        continue;
+      }
+
+      const selectedColors = new Set<number>();
+      for (const line of selectedLines) {
+        for (const index of line.candidates) {
+          const cell = indexToRef(puzzle, index);
+          selectedColors.add(colorAt(puzzle, cell.row, cell.column));
+        }
+      }
+      if (selectedColors.size !== selectedCount) {
+        continue;
+      }
+
+      const crossings: number[] = [];
+      for (const colorIndex of selectedColors) {
+        const colorUnit = analysis.colors[colorIndex];
+        if (colorUnit === undefined) {
+          continue;
+        }
+        for (const index of colorUnit.candidates) {
+          const cell = indexToRef(puzzle, index);
+          const line = orientation === 'row' ? cell.row : cell.column;
+          if (!selectedLineIndices.has(line) && state.cells[index] === 'unknown') {
+            crossings.push(index);
+          }
+        }
+      }
+
+      if (crossings.length > 0) {
+        const units: UnitRef[] = selectedLines.map((unit) => unit.ref);
+        for (const colorIndex of selectedColors) {
+          const unit = analysis.colors[colorIndex];
+          if (unit !== undefined) {
+            units.push(unit.ref);
+          }
+        }
+        return {
+          kind: 'step',
+          step: makeStep(
+            puzzle,
+            'D3.2',
+            'Line Cluster',
+            3,
+            [],
+            crossings,
+            units,
+            `${selectedCount} ${orientation} lines contain only ${selectedCount} colors; cross those colors outside the lines.`,
+          ),
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
+type ClosureMode = 'd0-cross' | 'd0-full' | 'd0-d3-cross';
+
+interface ClosureResult {
+  readonly state: BoardState;
+  readonly issues: readonly StateIssue[];
+}
+
+function nextClosureStep(
+  puzzle: Puzzle,
+  state: BoardState,
+  analysis: Analysis,
+  mode: ClosureMode,
+): Step | undefined {
+  const finders: (() => NextStep | undefined)[] = [
+    () => findD02(puzzle, analysis),
+    () => findD03(puzzle, state, analysis),
+  ];
+
+  if (mode === 'd0-full') {
+    finders.push(() => findD01(puzzle, analysis));
+  } else if (mode === 'd0-d3-cross') {
+    finders.push(
+      () => findD11(puzzle, state, analysis),
+      () => findD12(puzzle, state, analysis),
+      () => findD13(puzzle, state, analysis),
+      () => findD31(puzzle, state, analysis),
+      () => findD32(puzzle, state, analysis),
+    );
+  }
+
+  for (const finder of finders) {
+    const result = finder();
+    if (result !== undefined && result.kind === 'step') {
+      return result.step;
+    }
+  }
+  return undefined;
+}
+
+function propagate(puzzle: Puzzle, initial: BoardState, mode: ClosureMode): ClosureResult {
+  let current = initial;
+  for (let count = 0; count < 10_000; count += 1) {
+    const analysis = buildAnalysis(puzzle, current);
+    if (analysis.issues.length > 0) {
+      return { state: current, issues: analysis.issues };
+    }
+    if (isSolved(puzzle, current)) {
+      return { state: current, issues: [] };
+    }
+    const step = nextClosureStep(puzzle, current, analysis, mode);
+    if (step === undefined) {
+      return { state: current, issues: [] };
+    }
+    current = applyStep(current, step);
+  }
+  throw new Error('Contradiction closure did not terminate');
+}
+
+function findContradiction(
+  puzzle: Puzzle,
+  state: BoardState,
+  technique: TechniqueId,
+  name: string,
+  tier: SolverTier,
+  mode: ClosureMode,
+): NextStep | undefined {
+  const size = puzzle.size;
+  for (let index = 0; index < state.cells.length; index += 1) {
+    if (state.cells[index] !== 'unknown') {
+      continue;
+    }
+    const row = Math.floor(index / size);
+    const column = index % size;
+    const hypothesis = withCell(state, row, column, 'pin');
+    const outcome = propagate(puzzle, hypothesis, mode);
+    if (outcome.issues.length > 0) {
+      return {
+        kind: 'step',
+        step: makeStep(
+          puzzle,
+          technique,
+          name,
+          tier,
+          [],
+          [index],
+          [],
+          `Assuming a pin at (${row + 1}, ${column + 1}) leads to a contradiction; cross it out.`,
+        ),
+      };
+    }
+  }
+  return undefined;
+}
+
+function findD4(puzzle: Puzzle, state: BoardState): NextStep | undefined {
+  return findContradiction(puzzle, state, 'D4', 'Blind Contradiction', 4, 'd0-cross');
+}
+
+function findD45(puzzle: Puzzle, state: BoardState): NextStep | undefined {
+  return findContradiction(puzzle, state, 'D4.5', 'Forced Contradiction', 4.5, 'd0-full');
+}
+
+function findD5(puzzle: Puzzle, state: BoardState): NextStep | undefined {
+  return findContradiction(puzzle, state, 'D5', 'Deep Contradiction', 5, 'd0-d3-cross');
+}
+
+export function findTechniqueStep(
+  puzzle: Puzzle,
+  state: BoardState,
+  technique: TechniqueId,
+): Step | undefined {
+  const analysis = buildAnalysis(puzzle, state);
+  if (analysis.issues.length > 0) {
+    return undefined;
+  }
+
+  let next: NextStep | undefined;
+  switch (technique) {
+    case 'D0.1':
+      next = findD01(puzzle, analysis);
+      break;
+    case 'D0.2':
+      next = findD02(puzzle, analysis);
+      break;
+    case 'D0.3':
+      next = findD03(puzzle, state, analysis);
+      break;
+    case 'D1.1':
+      next = findD11(puzzle, state, analysis);
+      break;
+    case 'D1.2':
+      next = findD12(puzzle, state, analysis);
+      break;
+    case 'D1.3':
+      next = findD13(puzzle, state, analysis);
+      break;
+    case 'D3.1':
+      next = findD31(puzzle, state, analysis);
+      break;
+    case 'D3.2':
+      next = findD32(puzzle, state, analysis);
+      break;
+    case 'D4':
+      next = findD4(puzzle, state);
+      break;
+    case 'D4.5':
+      next = findD45(puzzle, state);
+      break;
+    case 'D5':
+      next = findD5(puzzle, state);
+      break;
+  }
+  return next?.kind === 'step' ? next.step : undefined;
+}
+
+export function findNextStep(puzzle: Puzzle, state: BoardState): NextStep {
+  const analysis = buildAnalysis(puzzle, state);
+  if (analysis.issues.length > 0) {
+    return { kind: 'contradiction', issues: analysis.issues };
+  }
+  if (isSolved(puzzle, state)) {
+    return { kind: 'solved' };
+  }
+
+  for (const finder of [
+    () => findD02(puzzle, analysis),
+    () => findD03(puzzle, state, analysis),
+    () => findD01(puzzle, analysis),
+    () => findD11(puzzle, state, analysis),
+    () => findD12(puzzle, state, analysis),
+    () => findD13(puzzle, state, analysis),
+    () => findD31(puzzle, state, analysis),
+    () => findD32(puzzle, state, analysis),
+    () => findD4(puzzle, state),
+    () => findD45(puzzle, state),
+    () => findD5(puzzle, state),
+  ]) {
+    const result = finder();
+    if (result !== undefined) {
+      return result;
+    }
+  }
+
+  return { kind: 'stuck' };
+}
+
+export function applyStep(state: BoardState, step: Step): BoardState {
+  let next = state;
+  const touched = new Set<string>();
+  for (const cell of step.placements) {
+    const key = `${cell.row},${cell.column}`;
+    if (touched.has(key)) {
+      throw new Error(`Step touches cell ${key} twice`);
+    }
+    touched.add(key);
+    const index = cell.row * state.size + cell.column;
+    if (next.cells[index] !== 'unknown') {
+      throw new Error(`Cannot place a pin on a non-unknown cell ${key}`);
+    }
+    next = withCell(next, cell.row, cell.column, 'pin');
+  }
+  for (const cell of step.crossings) {
+    const key = `${cell.row},${cell.column}`;
+    if (touched.has(key)) {
+      throw new Error(`Step touches cell ${key} twice`);
+    }
+    touched.add(key);
+    const index = cell.row * state.size + cell.column;
+    if (next.cells[index] !== 'unknown') {
+      throw new Error(`Cannot cross a non-unknown cell ${key}`);
+    }
+    next = withCell(next, cell.row, cell.column, 'crossed');
+  }
+  return next;
+}
+
+export function solve(puzzle: Puzzle, state: BoardState, options: SolveOptions = {}): SolveResult {
+  const maxSteps = options.maxSteps ?? 10_000;
+  if (!Number.isInteger(maxSteps) || maxSteps < 1) {
+    throw new RangeError('maxSteps must be a positive integer');
+  }
+
+  let current = state;
+  let tier: SolverTier = 0;
+  const steps: Step[] = [];
+
+  for (let stepCount = 0; stepCount < maxSteps; stepCount += 1) {
+    const next = findNextStep(puzzle, current);
+    if (next.kind === 'solved') {
+      return { status: 'solved', tier, steps, state: current, issues: [] };
+    }
+    if (next.kind === 'contradiction') {
+      return {
+        status: 'contradiction',
+        tier,
+        steps,
+        state: current,
+        issues: next.issues,
+      };
+    }
+    if (next.kind === 'stuck') {
+      return { status: 'stuck', tier, steps, state: current, issues: [] };
+    }
+    steps.push(next.step);
+    if (next.step.tier > tier) {
+      tier = next.step.tier;
+    }
+    current = applyStep(current, next.step);
+  }
+
+  return { status: 'unknown', tier, steps, state: current, issues: [] };
+}

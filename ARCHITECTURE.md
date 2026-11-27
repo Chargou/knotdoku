@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** M1a core and a basic M1b test UI are implemented. No solver techniques or generator yet. The UI is vanilla TypeScript for testing; the final framework decision remains open.
+**Status:** M1a core and the M1b test UI are implemented. The human solver now covers D0–D5 with Step/hint output; D6 and formal rating are next. The UI is vanilla TypeScript for testing; the final framework decision remains open.
 
 ## 1. Principles
 
@@ -37,8 +37,8 @@ src/
     save.ts           # knotdoku-save parser (implemented)
     validation.ts     # level/state validation, conflicts, win (implemented)
     exhaustive.ts     # uniqueness / none / multiple oracle (implemented)
-    rules/            # D0–D6 technique implementations (planned)
-    solver.ts         # human escalating solver + step results (planned)
+    solver.ts         # D0–D5 human solver, steps, hints (implemented)
+    rules/            # future split of D6 search/rating techniques
     rating.ts         # tier rating and maximum-difficulty classification (planned)
     generator/        # generation search and region repair (planned)
   data/
