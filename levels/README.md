@@ -21,7 +21,7 @@ For translating reference images, run:
 python3 scripts/level_editor.py
 ```
 
-The editor is Tkinter-only (no third-party packages). Paint colors, place solution pins, uncheck "Include pins" for color-only levels, and save as `.kdoku`. It performs basic shape/color/pin/connectivity checks, but **not** uniqueness; run:
+The editor is Tkinter-only (no third-party packages). Paint colors, place solution pins, uncheck "Include pins" for color-only levels, and save as `.kdoku`. Keyboard: arrows move the cursor, Space paints the current cell, Enter toggles a pin, and Tab / Shift+Tab cycle the active color. It performs basic shape/color/pin/connectivity checks, but **not** uniqueness; run:
 
 ```bash
 npm run validate:level -- levels/your-level.kdoku

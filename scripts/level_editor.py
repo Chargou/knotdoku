@@ -308,6 +308,8 @@ class LevelEditor(tk.Tk):
         self.colors = empty_colors(self.size)
         self.pins: set[tuple[int, int]] = set()
         self.active_color = 0
+        self.cursor_row = 0
+        self.cursor_column = 0
         self.current_path: Path | None = None
         self.dirty = False
         self.undo_stack: list[Snapshot] = []
@@ -325,6 +327,7 @@ class LevelEditor(tk.Tk):
         self._build_palette()
         self._bind_keys()
         self._draw()
+        self.after_idle(self.canvas.focus_set)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _build_ui(self) -> None:
@@ -399,7 +402,7 @@ class LevelEditor(tk.Tk):
             variable=self.mode_var,
             bg=BG,
             activebackground=BG,
-            command=self._draw,
+            command=lambda: self._set_mode("color"),
         ).pack(anchor="w")
         tk.Radiobutton(
             sidebar,
@@ -408,7 +411,7 @@ class LevelEditor(tk.Tk):
             variable=self.mode_var,
             bg=BG,
             activebackground=BG,
-            command=self._draw,
+            command=lambda: self._set_mode("pin"),
         ).pack(anchor="w")
 
         tk.Label(sidebar, text="Palette", bg=BG, anchor="w").pack(fill=tk.X, pady=(12, 4))
@@ -424,6 +427,8 @@ class LevelEditor(tk.Tk):
         help_text = (
             "Left click paints the active color or toggles a pin.\n"
             "Drag to paint regions. Right-click picks a color or removes a pin.\n"
+            "Arrows move the cursor. Space paints. Enter toggles a pin. "
+            "Tab cycles the active color.\n"
             "P / C switch modes. Ctrl+S saves. Ctrl+O opens.\n"
             "Pins are a solution grid; uncheck 'Include pins' to export only colors."
         )
@@ -474,7 +479,50 @@ class LevelEditor(tk.Tk):
         self.canvas.bind("<KeyPress-P>", lambda _event: self._set_mode("pin"))
         self.canvas.bind("<KeyPress-c>", lambda _event: self._set_mode("color"))
         self.canvas.bind("<KeyPress-C>", lambda _event: self._set_mode("color"))
-        self.canvas.bind("<KeyPress-1>", lambda _event: self._select_color(0))
+        self.canvas.bind("<Left>", lambda _event: self._on_arrow(0, -1))
+        self.canvas.bind("<Right>", lambda _event: self._on_arrow(0, 1))
+        self.canvas.bind("<Up>", lambda _event: self._on_arrow(-1, 0))
+        self.canvas.bind("<Down>", lambda _event: self._on_arrow(1, 0))
+        self.canvas.bind("<space>", self._on_space)
+        self.canvas.bind("<Return>", self._on_enter)
+        self.canvas.bind("<KP_Enter>", self._on_enter)
+        self.canvas.bind("<Tab>", lambda _event: self._on_tab(1))
+        self.canvas.bind("<Shift-Tab>", lambda _event: self._on_tab(-1))
+        self.canvas.bind("<ISO_Left_Tab>", lambda _event: self._on_tab(-1))
+
+    def _on_arrow(self, row_delta: int, column_delta: int) -> str:
+        self.cursor_row = max(0, min(self.size - 1, self.cursor_row + row_delta))
+        self.cursor_column = max(0, min(self.size - 1, self.cursor_column + column_delta))
+        self._draw()
+        return "break"
+
+    def _on_space(self, _event: tk.Event) -> str:
+        row, column = self.cursor_row, self.cursor_column
+        self.mode_var.set("color")
+        if self.colors[row][column] != self.active_color:
+            self._push_undo()
+            self.colors[row][column] = self.active_color
+            self._mark_dirty()
+        self._draw()
+        return "break"
+
+    def _on_enter(self, _event: tk.Event) -> str:
+        row, column = self.cursor_row, self.cursor_column
+        self._push_undo()
+        if (row, column) in self.pins:
+            self.pins.remove((row, column))
+        else:
+            self.pins.add((row, column))
+        self.mode_var.set("pin")
+        self._mark_dirty()
+        self._draw()
+        return "break"
+
+    def _on_tab(self, step: int) -> str:
+        self.active_color = (self.active_color + step) % self.size
+        self.mode_var.set("color")
+        self._draw()
+        return "break"
 
     def _event_cell(self, event: tk.Event) -> tuple[int, int] | None:
         width = self.canvas.winfo_width()
@@ -494,6 +542,7 @@ class LevelEditor(tk.Tk):
         if cell is None:
             return
         row, column = cell
+        self.cursor_row, self.cursor_column = row, column
         self._push_undo()
         self._last_paint = cell
         if self.mode_var.get() == "pin":
@@ -513,6 +562,7 @@ class LevelEditor(tk.Tk):
         if cell is None or cell == self._last_paint:
             return
         row, column = cell
+        self.cursor_row, self.cursor_column = row, column
         self.colors[row][column] = self.active_color
         self._last_paint = cell
         self._mark_dirty()
@@ -526,6 +576,7 @@ class LevelEditor(tk.Tk):
         if cell is None:
             return
         row, column = cell
+        self.cursor_row, self.cursor_column = row, column
         if self.mode_var.get() == "pin":
             self._push_undo()
             self.pins.discard((row, column))
@@ -537,6 +588,8 @@ class LevelEditor(tk.Tk):
     def _select_color(self, index: int) -> None:
         if 0 <= index < self.size:
             self.active_color = index
+            self.mode_var.set("color")
+            self.canvas.focus_set()
             self.status_var.set(f"Active color: {LETTERS[index]}")
             self._draw()
 
@@ -582,6 +635,8 @@ class LevelEditor(tk.Tk):
         self.pins = set(snapshot.pins)
         if self.active_color >= self.size:
             self.active_color = 0
+        self.cursor_row = min(self.cursor_row, self.size - 1)
+        self.cursor_column = min(self.cursor_column, self.size - 1)
 
     def _mark_dirty(self) -> None:
         self.dirty = True
@@ -684,6 +739,18 @@ class LevelEditor(tk.Tk):
                 outline="",
             )
 
+        if 0 <= self.cursor_row < self.size and 0 <= self.cursor_column < self.size:
+            x1 = self.cursor_column * cell
+            y1 = self.cursor_row * cell
+            self.canvas.create_rectangle(
+                x1 + 2,
+                y1 + 2,
+                x1 + cell - 2,
+                y1 + cell - 2,
+                outline="#0b5fff",
+                width=3,
+            )
+
         counts = [0] * self.size
         for row in self.colors:
             for color in row:
@@ -697,6 +764,7 @@ class LevelEditor(tk.Tk):
         mode = "Pins" if self.mode_var.get() == "pin" else "Color"
         self.status_var.set(
             f"Mode: {mode} · Active: {LETTERS[self.active_color]} · "
+            f"R{self.cursor_row + 1} C{self.cursor_column + 1} · "
             f"{self.size}×{self.size} · {len(self.pins)} pin(s)"
         )
         self._update_title()
@@ -725,6 +793,8 @@ class LevelEditor(tk.Tk):
         self.colors = empty_colors(size)
         self.pins = set()
         self.active_color = 0
+        self.cursor_row = 0
+        self.cursor_column = 0
         self.current_path = None
         self.id_var.set("")
         self.regions_var.set("connected4")
@@ -734,6 +804,7 @@ class LevelEditor(tk.Tk):
         self.dirty = False
         self._build_palette()
         self._draw()
+        self.canvas.focus_set()
         self.status_var.set(f"New {size}×{size} level.")
 
     def _apply_doc(self, doc: LevelDoc, path: Path) -> None:
@@ -741,6 +812,8 @@ class LevelEditor(tk.Tk):
         self.colors = [list(row) for row in doc.colors]
         self.pins = set(doc.pins)
         self.active_color = 0
+        self.cursor_row = 0
+        self.cursor_column = 0
         self.current_path = path
         self.size_var.set(str(doc.size))
         self.id_var.set(doc.level_id)
@@ -751,6 +824,7 @@ class LevelEditor(tk.Tk):
         self.dirty = False
         self._build_palette()
         self._draw()
+        self.canvas.focus_set()
         self.status_var.set(f"Loaded {path.name}.")
 
     def _open_level(self) -> None:

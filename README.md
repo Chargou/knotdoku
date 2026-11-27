@@ -54,7 +54,7 @@ A small Tkinter editor is available for translating reference images into `.kdok
 python3 scripts/level_editor.py
 ```
 
-It needs no third-party Python packages. It supports color painting, pin placement, optional pins export, undo/redo, basic validation, and opening reference images in the system image viewer. Uniqueness is still checked with `npm run validate:level -- <file>`.
+It needs no third-party Python packages. It supports color painting, pin placement, optional pins export, undo/redo, basic validation, and opening reference images in the system image viewer. Keyboard: arrows move the cursor, Space paints, Enter toggles a pin, Tab / Shift+Tab cycle the active color. Uniqueness is still checked with `npm run validate:level -- <file>`.
 
 ## Repository layout
 
