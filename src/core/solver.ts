@@ -22,11 +22,18 @@ export interface Step {
   readonly crossings: readonly CellRef[];
   readonly units: readonly UnitRef[];
   readonly explanation: string;
+  readonly contradiction?: ContradictionInfo;
 }
 
 export interface StateIssue {
   readonly message: string;
   readonly cells: readonly CellRef[];
+}
+
+export interface ContradictionInfo {
+  readonly hypothesis: CellRef;
+  readonly state: BoardState;
+  readonly issues: readonly StateIssue[];
 }
 
 export type NextStep =
@@ -87,6 +94,7 @@ function makeStep(
   crossings: readonly number[],
   units: readonly UnitRef[],
   explanation: string,
+  contradiction?: ContradictionInfo,
 ): Step {
   return {
     technique,
@@ -96,6 +104,7 @@ function makeStep(
     crossings: crossings.map((index) => indexToRef(puzzle, index)),
     units,
     explanation,
+    ...(contradiction === undefined ? {} : { contradiction }),
   };
 }
 
@@ -728,6 +737,11 @@ function findContradiction(
           [index],
           [],
           `Assuming a pin at (${row + 1}, ${column + 1}) leads to a contradiction; cross it out.`,
+          {
+            hypothesis: { row, column },
+            state: outcome.state,
+            issues: outcome.issues,
+          },
         ),
       };
     }

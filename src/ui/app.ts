@@ -1,8 +1,8 @@
 import { colorAt } from '../core/model';
-import type { CellRef, CellStatus } from '../core/model';
+import type { BoardState, CellRef, CellStatus, Puzzle } from '../core/model';
 import { parseLevel } from '../core/level';
 import { findNextStep } from '../core/solver';
-import type { Step } from '../core/solver';
+import type { ContradictionInfo, Step } from '../core/solver';
 import type { BundledLevel } from '../data/bundledLevels';
 import { GameSession } from './session';
 import type { ActionMode } from './session';
@@ -69,6 +69,56 @@ function cellKey(row: number, column: number): string {
   return `${row},${column}`;
 }
 
+function createGhostBoard(
+  puzzle: Puzzle,
+  current: BoardState,
+  contradiction: ContradictionInfo,
+): HTMLElement {
+  const size = puzzle.size;
+  const ghost = createElement('div', 'ghost-board');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.style.setProperty('--size', String(size));
+
+  const issueCells = new Set<string>();
+  for (const issue of contradiction.issues) {
+    for (const cell of issue.cells) {
+      issueCells.add(cellKey(cell.row, cell.column));
+    }
+  }
+  const hypothesisKey = cellKey(contradiction.hypothesis.row, contradiction.hypothesis.column);
+
+  for (let row = 0; row < size; row += 1) {
+    for (let column = 0; column < size; column += 1) {
+      const index = row * size + column;
+      const trial = contradiction.state.cells[index] ?? 'unknown';
+      const currentStatus = current.cells[index] ?? 'unknown';
+      const key = cellKey(row, column);
+      const cell = createElement('div', 'ghost-cell');
+
+      if (trial !== currentStatus) {
+        if (trial === 'pin') {
+          const pin = createElement('span', 'ghost-pin');
+          if (key === hypothesisKey) {
+            pin.classList.add('root');
+          } else {
+            pin.classList.add('forced');
+          }
+          cell.append(pin);
+        } else if (trial === 'crossed') {
+          const cross = createElement('span', 'ghost-cross', '×');
+          cell.append(cross);
+        }
+      }
+      if (issueCells.has(key)) {
+        cell.classList.add('ghost-issue');
+      }
+      ghost.append(cell);
+    }
+  }
+
+  return ghost;
+}
+
 function conflictSummary(
   conflicts: readonly { readonly type: keyof typeof CONFLICT_LABELS }[],
 ): string {
@@ -131,6 +181,9 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
 
+  const hintDetail = createElement('p', 'hint-detail');
+  hintDetail.hidden = true;
+
   const boardHost = createElement('div', 'board-host');
 
   const rules = createElement('details', 'rules');
@@ -142,7 +195,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
   );
   rules.append(rulesSummary, rulesText);
 
-  app.append(header, status, boardHost, rules);
+  app.append(header, status, hintDetail, boardHost, rules);
   root.replaceChildren(app);
 
   let session: GameSession | undefined;
@@ -236,6 +289,8 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     if (session === undefined) {
       status.className = 'status error';
       status.textContent = errorMessage ?? 'No level loaded.';
+      hintDetail.hidden = true;
+      hintDetail.textContent = '';
       undoButton.disabled = true;
       redoButton.disabled = true;
       hintButton.disabled = true;
@@ -258,6 +313,19 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
       for (const cell of [...hintStep.placements, ...hintStep.crossings]) {
         hintCells.add(cellKey(cell.row, cell.column));
       }
+    }
+
+    const contradiction = hintStep?.contradiction;
+    if (contradiction === undefined) {
+      hintDetail.hidden = true;
+      hintDetail.textContent = '';
+    } else {
+      const currentPins = session.state.cells.filter((status) => status === 'pin').length;
+      const trialPins = contradiction.state.cells.filter((status) => status === 'pin').length;
+      const addedPins = trialPins - currentPins;
+      const issueText = contradiction.issues.map((issue) => issue.message).join('; ');
+      hintDetail.hidden = false;
+      hintDetail.textContent = `Trial adds ${addedPins} pin${addedPins === 1 ? '' : 's'} before the contradiction: ${issueText} (cyan = hypothesis, amber = forced pins, pink = contradiction)`;
     }
 
     status.className = 'status';
@@ -350,7 +418,12 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
       }
     }
 
-    boardHost.append(board);
+    const boardWrap = createElement('div', 'board-wrap');
+    boardWrap.append(board);
+    if (contradiction !== undefined) {
+      boardWrap.append(createGhostBoard(level.puzzle, session.state, contradiction));
+    }
+    boardHost.append(boardWrap);
     if (focusBoard) {
       focusTarget?.focus();
     }

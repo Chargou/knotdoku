@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mountApp } from '../../src/ui/app';
 import { bundledLevels } from '../../src/data/bundledLevels';
+import { parseLevel } from '../../src/core/level';
+import { createEmptyState } from '../../src/core/model';
+import { solve } from '../../src/core/solver';
+import type { Step } from '../../src/core/solver';
 
 const exampleText = readFileSync('levels/example-5.kdoku', 'utf8');
 
@@ -25,6 +29,21 @@ function buttonByText(root: HTMLElement, text: string): HTMLButtonElement {
   return button;
 }
 
+function applyStepViaUi(root: HTMLElement, step: Step): void {
+  if (step.placements.length > 0) {
+    buttonByText(root, 'Place pin').click();
+  }
+  for (const placement of step.placements) {
+    cellAt(root, placement.row, placement.column).click();
+  }
+  if (step.crossings.length > 0) {
+    buttonByText(root, 'Cross out').click();
+  }
+  for (const crossing of step.crossings) {
+    cellAt(root, crossing.row, crossing.column).click();
+  }
+}
+
 describe('mountApp', () => {
   it('renders the board, supports place/cross, undo/redo, and winning', () => {
     const root = document.createElement('div');
@@ -45,6 +64,8 @@ describe('mountApp', () => {
     buttonByText(root, 'Hint').click();
     expect(root.querySelectorAll('button.cell.hint').length).toBeGreaterThan(0);
     expect(root.querySelector('.status')?.textContent).toContain('only one candidate');
+    expect(root.querySelector<HTMLElement>('.hint-detail')?.hidden).toBe(true);
+    expect(root.querySelector('.ghost-board')).toBeNull();
 
     cellAt(root, 0, 0).click();
     expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
@@ -91,5 +112,40 @@ describe('mountApp', () => {
 
     expect(root.querySelectorAll('button.cell')).toHaveLength(100);
     expect(root.querySelector('.status')?.textContent).toContain('meow1');
+  });
+
+  it('shows a ghost contradiction overlay for a D4.5 hint', () => {
+    const meow7 = bundledLevels.find((level) => level.id === 'meow7correct');
+    if (meow7 === undefined) {
+      throw new Error('meow7correct level is not bundled');
+    }
+    const level = parseLevel(meow7.text);
+    const result = solve(level.puzzle, createEmptyState(level.puzzle.size));
+    const contradictionStep = result.steps.find(
+      (step) => step.technique === 'D4.5' && step.contradiction !== undefined,
+    );
+    if (contradictionStep === undefined) {
+      throw new Error('expected a D4.5 contradiction step');
+    }
+
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [meow7]);
+
+    for (const step of result.steps) {
+      if (step === contradictionStep) {
+        buttonByText(root, 'Hint').click();
+        expect(root.querySelector('.ghost-board')).not.toBeNull();
+        expect(root.querySelector('.ghost-pin.root')).not.toBeNull();
+        expect(root.querySelectorAll('.ghost-pin.forced').length).toBeGreaterThan(0);
+        const detail = root.querySelector<HTMLElement>('.hint-detail');
+        expect(detail?.hidden).toBe(false);
+        expect(detail?.textContent?.toLowerCase()).toContain('contradiction');
+        return;
+      }
+      applyStepViaUi(root, step);
+    }
+
+    throw new Error('did not reach the contradiction step');
   });
 });

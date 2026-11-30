@@ -127,8 +127,9 @@ The hint button returns the human solver’s next step with a short explanation 
 - Lower difficulties: no D6.
 - Maximum difficulty: a D6 step may be shown, labelled as trial/backtracking.
 - Invalid player state: report the conflict; do not return a misleading hint.
+- For D4/D4.5/D5 contradictions, the `Step` carries the trial state and the contradiction issues. The UI shows a translucent/neon ghost board of the trial state (hypothesis vs forced pins) and a written contradiction as sub-text.
 
-**Consequences:** The solver must produce structured `Step` data, not just a final board. Hints should be implemented after M2a.
+**Consequences:** The solver must produce structured `Step` data, not just a final board. Hints are implemented through M2a; the contradiction preview is part of the D4+ hint UX.
 
 ## D011 — Input and accessibility
 

@@ -80,8 +80,8 @@ For many seeds and options:
 - primary/secondary mode switch;
 - keyboard-only completion;
 - conflict highlighting and win detection;
+- hint display, including the D4+ ghost contradiction overlay;
 - file loading and parse errors (later);
-- hint display and invalid-state handling (later);
 - save/resume and migrations (later);
 - colorblind labels/patterns (later);
 - reduced motion, focus, touch targets (later).

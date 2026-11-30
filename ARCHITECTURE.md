@@ -144,7 +144,7 @@ The UI layer owns:
 - primary/secondary input mode and keyboard/touch handling;
 - undo/redo/restart;
 - conflict highlighting;
-- hint presentation;
+- hint presentation, including the ghost trial overlay for contradiction steps;
 - level picker and help/rules;
 - save/resume UI;
 - accessibility semantics and focus management.

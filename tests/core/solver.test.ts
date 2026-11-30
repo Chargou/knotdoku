@@ -236,6 +236,7 @@ describe('human solver D0-D3', () => {
     expect(step).toBeDefined();
     expect(step?.technique).toBe('D5');
     expect(step?.crossings.length).toBeGreaterThan(0);
+    expect(step?.contradiction?.issues.length).toBeGreaterThan(0);
   });
 
   it('uses D4 and D4.5 on levels that need them', () => {
@@ -249,11 +250,19 @@ describe('human solver D0-D3', () => {
     const d45Result = solve(d45Level.puzzle, createEmptyState(d45Level.puzzle.size));
     const d4Techniques = new Set(d4Result.steps.map((step) => step.technique));
     const d45Techniques = new Set(d45Result.steps.map((step) => step.technique));
+    const d4Step = d4Result.steps.find((step) => step.technique === 'D4');
+    const d45Step = d45Result.steps.find((step) => step.technique === 'D4.5');
 
     expect(d4Result.status).toBe('solved');
     expect(d4Techniques.has('D4')).toBe(true);
+    expect(d4Step?.contradiction).toBeDefined();
+    expect(d4Step?.contradiction?.issues.length).toBeGreaterThan(0);
+    expect(d4Step?.contradiction?.state.size).toBe(d4Level.puzzle.size);
     expect(d45Result.status).toBe('solved');
     expect(d45Techniques.has('D4.5')).toBe(true);
+    expect(d45Step?.contradiction).toBeDefined();
+    expect(d45Step?.contradiction?.issues.length).toBeGreaterThan(0);
+    expect(d45Step?.contradiction?.state.size).toBe(d45Level.puzzle.size);
   });
 
   it('can solve a prepared solved state without steps', () => {
