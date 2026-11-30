@@ -158,14 +158,14 @@ Deliverables:
 - Solution-first construction and boundary-repair search. ✅
 - Metrics: uniqueness acceptance rate, time, size, region-size distribution, difficulty distribution, connectivity. ✅ (core metrics; region distribution still TODO)
 - Measurements at 5×5 through 10×10; exploratory beyond 10. ✅
-- Comparison of seed strategies and repair strategies. ⏳ (current prototype uses one strategy)
+- Comparison of seed strategies and repair strategies. ⏳ (row-band only so far; fully random non-contiguous baseline measured)
 - A documented recommendation for M3b. ⏳
 
 Acceptance:
 
 - The prototype can produce at least one unique 8×8 level. ✅
 - 10×10 is attempted; its feasibility, time, and failure modes are documented in `RESEARCH.md`. ✅
-- Metrics are recorded in `RESEARCH.md`. ✅
+- Metrics are recorded in `RESEARCH.md`, including the fully random non-contiguous baseline. ✅
 - Generation time and failure modes are understood well enough to design the production path. ⏳
 - The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.
 

@@ -30,7 +30,7 @@ This repository is currently **design + scaffold only**. No game logic is implem
 - Translated Meowdoku corpus: 8×8, 9×9, 10×10, and 11×11 levels bundled; one known multi-solution fixture kept for solver tests.
 - M1c polish (help screen, save/resume, colorblind patterns): not started.
 - M2c: D8 bounded search, rating, and maximum-difficulty classification — done.
-- M3a generator prototype: row-band repair produces unique 5×5–8×8 levels; 9×9/10×10 are not yet solved. See `RESEARCH.md`.
+- M3a generator prototype: row-band repair produces unique 5×5–8×8 levels; 9×9/10×10 are not yet solved. Random non-contiguous stats are in `RESEARCH.md`.
 - Reference images: `data/lvl_img_meow/` (local, git-ignored, not shipped assets).
 
 ## Development
@@ -47,6 +47,7 @@ npm run lint
 npm run format
 npm run validate:level -- levels/example-5.kdoku
 npm run generate:level -- 8 2 10 /tmp/generated-8.kdoku
+npm run stats:random -- 8 uniform 5000 309
 ```
 
 The scaffold entry point is intentionally trivial. M1a core is implemented: model, level/save parsers, validation, conflict/win checks, the exhaustive uniqueness oracle, and a validator CLI. A basic vanilla TypeScript test UI is also implemented; see `MILESTONES.md`.

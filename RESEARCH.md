@@ -132,7 +132,47 @@ Interpretation:
 - The successful levels rate D0/D1, not medium/hard. Difficulty targeting is a separate problem.
 - Tiny regions and local minima remain; region-size penalties and a stronger search are needed.
 
-### 4.5 Conclusion
+### 4.5 Fully random non-contiguous partitions
+
+To test whether the row-band method itself biases levels toward triviality, random color partitions were sampled with no connectivity constraint. Two distributions were used:
+
+- **uniform** — each cell gets an i.i.d. random color, retrying if any color is missing;
+- **balanced** — a shuffled multiset with exactly `n` cells per color.
+
+Every sample was checked with the exhaustive oracle. Unique samples were rated with `src/core/rating.ts`.
+
+Key results:
+
+|   n | mode     | samples | unique | unique rate | rating distribution of unique levels      |
+| --: | -------- | ------: | -----: | ----------: | ----------------------------------------- |
+|   5 | uniform  |   5,000 |  1,577 |       31.5% | D0:32, D1:167, D2:16, D3:907, D6:455      |
+|   5 | balanced |   5,000 |  1,826 |       36.5% | D2:1, D3:644, D6:1,181                    |
+|   6 | uniform  |   5,000 |  1,534 |       30.7% | D0:2, D1:20, D2:5, D3:127, D4:3, D6:1,377 |
+|   6 | balanced |   5,000 |  1,242 |       24.8% | D6:1,224, D7:18                           |
+|   7 | uniform  |   1,000 |    115 |       11.5% | D1:1, D3:1, D6:91, D7:21, D8.2:1          |
+|   7 | balanced |   1,000 |     36 |        3.6% | D7:25, D8.2:11                            |
+|   8 | uniform  |   5,000 |     22 |       0.44% | D3:1, D6:14, D7:6, D8.2:1                 |
+|   8 | balanced |   5,000 |      0 |          0% | —                                         |
+|   9 | uniform  |   5,000 |      1 |       0.02% | D6:1                                      |
+|   9 | balanced |   5,000 |      0 |          0% | —                                         |
+|  10 | uniform  |   1,000 |      0 |          0% | —                                         |
+|  10 | balanced |   1,000 |      0 |          0% | —                                         |
+
+Interpretation:
+
+- Random non-contiguous partition uniqueness collapses after 7×7: 11.5% at 7×7, 0.44% at 8×8, effectively 0 at 9×9/10×10.
+- Random unique levels are **not trivial**: most rate D6 or D7, some D3/D4/D8.2. This is very different from the row-band prototype, which produced D0/D1 levels.
+- The row-band triviality is therefore substantially a **generation-method bias**, not simply the statistical baseline for all color partitions.
+- Pure random generation is not a viable path to 10×10 unique levels. It is useful for small-size/hard seeds and as evidence for what a stronger search must avoid: it must force uniqueness without collapsing into near-row-like partitions.
+
+Reproduce with:
+
+```bash
+npm run stats:random -- 8 uniform 5000 309
+npm run stats:random
+```
+
+### 4.6 Conclusion
 
 Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
 
@@ -140,6 +180,7 @@ Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
 - simple greedy does not reach unique 9×9/10×10 in small attempt budgets;
 - add region-size/balance penalties and difficulty objectives;
 - test restarts/annealing/local search and alternative seeds;
+- pure random partitions collapse in uniqueness after 7×7, but their unique samples are hard (mostly D6/D7), so the row-band method’s D0/D1 bias is a method effect;
 - do not assume the 10×10 target is solved by the greedy prototype.
 
 ## 5. Search-strategy candidates
