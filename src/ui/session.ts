@@ -1,5 +1,7 @@
 import { createEmptyState, getCell, withCell } from '../core/model';
 import type { BoardState, CellStatus, Level } from '../core/model';
+import { applyStep } from '../core/solver';
+import type { Step } from '../core/solver';
 import { findConflicts, isSolved } from '../core/validation';
 import type { Conflict } from '../core/validation';
 
@@ -67,6 +69,17 @@ export class GameSession {
     this.undoStack.push(this.current);
     this.redoStack = [];
     this.current = withCell(this.current, row, column, next);
+    return true;
+  }
+
+  applyHint(step: Step): boolean {
+    if (step.placements.length + step.crossings.length === 0) {
+      return false;
+    }
+    const next = applyStep(this.current, step);
+    this.undoStack.push(this.current);
+    this.redoStack = [];
+    this.current = next;
     return true;
   }
 

@@ -191,7 +191,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
   const rulesText = createElement(
     'p',
     undefined,
-    'Place exactly one pin in every row, every column, and every colored region. Pins may not touch each other, including diagonally. Use the mode switch or right-click for the alternate action.',
+    'Place exactly one pin in every row, every column, and every colored region. Pins may not touch each other, including diagonally. Use the mode switch or right-click for the alternate action. Hint once to preview; click Hint again to apply it.',
   );
   rules.append(rulesSummary, rulesText);
 
@@ -258,15 +258,43 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     render(false);
   };
 
+  const applyCurrentHint = (): void => {
+    if (session === undefined || hintStep === null) {
+      return;
+    }
+    const step = hintStep;
+    try {
+      const changed = session.applyHint(step);
+      clearTransient();
+      if (changed && !session.solved) {
+        noticeMessage = `Applied ${step.technique} · ${step.name}.`;
+      }
+      const target =
+        step.crossings[step.crossings.length - 1] ?? step.placements[step.placements.length - 1];
+      if (target !== undefined) {
+        cursor = target;
+      }
+      render(true);
+    } catch (error) {
+      clearTransient();
+      errorMessage = error instanceof Error ? error.message : String(error);
+      render(false);
+    }
+  };
+
   const showHint = (): void => {
     if (session === undefined) {
+      return;
+    }
+    if (hintStep !== null) {
+      applyCurrentHint();
       return;
     }
     const next = findNextStep(session.level.puzzle, session.state);
     clearTransient();
     if (next.kind === 'step') {
       hintStep = next.step;
-      noticeMessage = next.step.explanation;
+      noticeMessage = `${next.step.explanation} Click Hint again to apply.`;
       const target = next.step.placements[0] ?? next.step.crossings[0];
       if (target !== undefined) {
         cursor = target;
@@ -279,7 +307,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
       errorMessage = next.issues.map((issue) => issue.message).join('; ');
       render(false);
     } else {
-      noticeMessage = 'No D0–D3 hint is available; this level needs a higher technique tier.';
+      noticeMessage = 'No D0–D5 hint is available at the current technique set.';
       render(false);
     }
   };

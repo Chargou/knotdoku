@@ -67,6 +67,14 @@ describe('mountApp', () => {
     expect(root.querySelector<HTMLElement>('.hint-detail')?.hidden).toBe(true);
     expect(root.querySelector('.ghost-board')).toBeNull();
 
+    buttonByText(root, 'Hint').click();
+    expect(cellAt(root, 1, 2).querySelector('.pin-icon')).not.toBeNull();
+    expect(root.querySelectorAll('button.cell.hint')).toHaveLength(0);
+    expect(root.querySelector('.ghost-board')).toBeNull();
+    expect(root.querySelector<HTMLElement>('.hint-detail')?.hidden).toBe(true);
+    expect(root.querySelector('.status')?.textContent).toContain('Applied D0.1');
+
+    buttonByText(root, 'Restart').click();
     cellAt(root, 0, 0).click();
     expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
 
@@ -141,6 +149,14 @@ describe('mountApp', () => {
         const detail = root.querySelector<HTMLElement>('.hint-detail');
         expect(detail?.hidden).toBe(false);
         expect(detail?.textContent?.toLowerCase()).toContain('contradiction');
+
+        const target = contradictionStep.crossings[0];
+        if (target === undefined) {
+          throw new Error('expected a contradiction crossing');
+        }
+        buttonByText(root, 'Hint').click();
+        expect(root.querySelector('.ghost-board')).toBeNull();
+        expect(cellAt(root, target.row, target.column).querySelector('.cross-icon')).not.toBeNull();
         return;
       }
       applyStepViaUi(root, step);
