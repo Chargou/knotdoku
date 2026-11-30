@@ -44,7 +44,7 @@ Under D0 propagation, two pins in one unit cannot normally be produced: once a u
 - **Marking / crossing closure**: repeatedly apply only rules that cross cells.
 - **Full propagation**: repeatedly apply both crossing and forced-placement rules.
 - **Hypothesis**: a temporary place action, followed by a specified closure. The temporary state is discarded afterward.
-- **Guessed placement**: a placement made during a bounded search (D6.X), as opposed to a forced placement produced by propagation.
+- **Guessed placement**: a placement made during a bounded search (D8.X), as opposed to a forced placement produced by propagation.
 
 Every accepted rule application must change the state. A rule that matches but produces no new crossing or placement is a no-op and must not count as progress. This is required for termination of the escalating solver.
 
@@ -56,14 +56,17 @@ Tiers are **cumulative technique sets**. A solver running at tier `k` may use ev
 | ---- | ------------------------------------ | ------------------------------------------------------------------ |
 | D0   | Basic singles and crossings          | Last candidate, occupied unit, touching.                           |
 | D1   | Alignment and common-neighbour rules | Color/line locks; common-neighbour crossing.                       |
-| D2   | Local patterns                       | Intentionally empty until the pattern language is specified.       |
-| D3   | Hall-style clusters                  | X colors in X lines; X lines with X colors.                        |
-| D4   | Blind contradiction                  | Hypothesis + D0 crossing-only closure.                             |
-| D4.5 | Forced contradiction                 | Hypothesis + full D0 closure (cross + forced placement).           |
-| D5   | Deep contradiction                   | Hypothesis + D0–D3 crossing-only closure (no forced placements).   |
-| D6.X | Bounded search                       | Contradiction search with at most X guessed placements per branch. |
+| D2   | Two-line clusters                    | 2 colors in 2 lines; 2 lines with 2 colors.                        |
+| D3   | Blind contradiction                  | Hypothesis + D0 crossing-only closure.                             |
+| D4   | Three-line clusters                  | 3 colors in 3 lines; 3 lines with 3 colors.                        |
+| D5   | Four-or-more-line clusters           | 4+ colors in 4+ lines; 4+ lines with 4+ colors.                    |
+| D6   | Forced contradiction                 | Hypothesis + full D0 closure (cross + forced placement).           |
+| D7   | Deep contradiction                   | Hypothesis + D0–D5 crossing-only closure (no forced placements).   |
+| D8.X | Bounded search                       | Contradiction search with at most X guessed placements per branch. |
 
-`D6.3+` is maximum difficulty. See §10.
+`D8.3+` is maximum difficulty. See §10.
+
+There is no pattern tier. The former D2 pattern slot is removed; cluster rules now occupy D2/D4/D5 by line count.
 
 ## 5. Rule cards
 
@@ -144,54 +147,54 @@ Unit `U` is incomplete and `C(U) ≠ ∅`. Cell `x` is unknown, `x ∉ C(U)`, an
 - `x` must not be a candidate of `U`; otherwise it could be the pin itself.
 - The rule covers the old P1 pattern as the special case where `|C(U)| = 2` and the two candidates are adjacent.
 - It also covers, for example, three consecutive candidates in a row: the cell above or below the middle candidate is adjacent to all three.
-- The rule applies to any unit, not only colors.
+- The rule applies to any unit: row, column, or color.
 
 ---
 
-### D2 — Patterns (reserved)
+## 5.1 Cluster rules
 
-No patterns are implemented yet. The tier exists as an extension point. A pattern may only be added after:
+Both cluster rules quantify over rows **or** columns in a single application, never a mixture.
 
-1. its coordinate representation and rotation/reflection semantics are defined;
-2. its exact match condition is defined (including whether `U` cells must be exactly `C(U)`);
-3. its soundness is proven or exhaustively verified on small boards;
-4. a no-op/termination test exists.
-
-Until then, D2 is empty. Do not add ad-hoc patterns to the solver.
-
----
-
-### D3.1 — Color Cluster (X colors in X lines)
+### D2.1 / D4.1 / D5.1 — Color Cluster
 
 **Precondition.**
-Let `S` be a set of `X ≥ 2` incomplete colors. Let `L` be the set of lines containing at least one candidate of a color in `S`. Suppose:
+Let `S` be a set of incomplete colors, `X = |S|`. Let `L` be the set of lines containing at least one candidate of a color in `S`. Suppose:
 
 - every candidate of every color in `S` lies in a line of `L`;
-- all lines in `L` are rows, or all lines in `L` are columns (no mixed orientation in a single application);
-- `|S| = |L| = X`.
+- all lines in `L` are rows, or all lines in `L` are columns;
+- `X = |S| = |L|`;
+- `X ≥ 2`.
 
 **Action.** For every unknown cell in a line of `L` whose color is not in `S`, cross it.
 
+**Tier by line count.**
+
+- `X = 2` → **D2.1**
+- `X = 3` → **D4.1**
+- `X ≥ 4` → **D5.1**
+
 **Soundness.** Each color in `S` must place its pin in one of the `X` lines. The `X` colors must use distinct lines because each line has exactly one pin. With `X` colors and `X` lines, the colors occupy every line in `L`; therefore no color outside `S` can place a pin in any line of `L`.
 
-**Preconditions in practice.** Colors with no candidates are completed and do not belong in `S`. Lines in `L` necessarily have candidates and are therefore incomplete.
-
----
-
-### D3.2 — Line Cluster (X lines with X colors)
+### D2.2 / D4.2 / D5.2 — Line Cluster
 
 **Precondition.**
 Let `L` be a set of `X ≥ 2` incomplete lines, all rows or all columns in a single application. Every line in `L` has at least one candidate. Let `S` be the set of colors that have at least one candidate in a line of `L`. Suppose `|S| = |L| = X`.
 
 **Action.** For every color in `S`, cross its unknown cells outside `L`.
 
+**Tier by line count.**
+
+- `X = 2` → **D2.2**
+- `X = 3` → **D4.2**
+- `X ≥ 4` → **D5.2**
+
 **Soundness.** Each of the `X` lines needs a pin. Its pin must be a candidate in that line, so its color belongs to `S`. The `X` lines therefore require `X` distinct colors from `S`, and `|S| = X`, so every color in `S` places its pin in `L`. No color in `S` can have a pin outside `L`.
 
-**Critical precondition.** The chosen lines must be incomplete. A completed line has no candidates by D0.2 and must not be counted as one of the `X` lines. Without this precondition the rule is unsound: a completed line can make the count look tight while one of the colors in `S` is actually free to place elsewhere.
+**Critical precondition.** The chosen lines must be incomplete. A completed line has no candidates by D0.2 and must not be counted as one of the `X` lines. Without this precondition the rule is unsound.
 
 ---
 
-### D4 — Blind Contradiction (cross)
+### D3 — Blind Contradiction (cross)
 
 **Precondition.**
 `x` is an unknown candidate. Place a temporary pin at `x`, then apply the **D0 crossing-only closure**:
@@ -209,7 +212,7 @@ Do **not** apply D0.1, and do not place any further pins.
 
 ---
 
-### D4.5 — Forced Contradiction (cross)
+### D6 — Forced Contradiction (cross)
 
 **Precondition.**
 `x` is an unknown candidate. Place a temporary pin at `x`, then apply the **full D0 closure**:
@@ -222,37 +225,37 @@ Do **not** apply D0.1, and do not place any further pins.
 
 **Soundness.** If assuming `x` as the pin, together with every forced D0 placement, leads to a contradiction, `x` cannot be the pin.
 
-**Note.** D4.5 is stronger than D4 because it allows forced placements to trigger further crossings. It is a distinct technique; the tier is cumulative, so D4.5 includes D4.
+**Note.** D6 is stronger than D3 because it allows forced placements to trigger further crossings. The tier is cumulative, so D6 includes D3.
 
 ---
 
-### D5 — Deep Contradiction (cross)
+### D7 — Deep Contradiction (cross)
 
 **Precondition.**
-`x` is an unknown candidate. Place a temporary pin at `x`, then apply the **D0–D3 crossing-only closure**:
+`x` is an unknown candidate. Place a temporary pin at `x`, then apply the **D0–D5 crossing-only closure**:
 
 - D0.2 and D0.3;
 - D1.1, D1.2, D1.3;
-- D3.1 and D3.2.
+- D2.1/D2.2, D4.1/D4.2, D5.1/D5.2.
 
 Do **not** apply D0.1, and do not place any further pins.
 
 **Action.** If the temporary state is contradictory, cross `x` in the real state. Otherwise discard the temporary state.
 
-**Soundness.** If assuming `x` as the pin, together with all crossing deductions available from D0–D3, leads to a contradiction, `x` cannot be the pin.
+**Soundness.** If assuming `x` as the pin, together with all crossing deductions available from D0–D5, leads to a contradiction, `x` cannot be the pin.
 
-**Note.** D5's new technique is crossing-only. Lower tiers, including D4 and D4.5, remain available to the solver at tier D5 as separate techniques. D5 is not a replacement for their forced-placement propagation.
+**Note.** D7's new technique is crossing-only. Lower tiers, including D3 and D6, remain available to the solver at tier D7 as separate techniques.
 
 ---
 
-### D6.X — Bounded Search
+### D8.X — Bounded Search
 
 **Definition.**
-D6.X is a contradiction search with at most `X` **guessed placements** per branch, **including the root hypothesis**. Forced placements produced by propagation do not count toward `X`.
+D8.X is a contradiction search with at most `X` **guessed placements** per branch, **including the root hypothesis**. Forced placements produced by propagation do not count toward `X`.
 
 At each search node:
 
-1. apply full deterministic D0–D3 propagation (crossings and forced placements);
+1. apply full deterministic D0–D5 propagation (crossings and forced placements);
 2. if a contradiction is found, close the branch;
 3. if a solution is found, mark the branch as “solution found” and do **not** use it as a contradiction;
 4. otherwise, choose a candidate and branch by placing it as a guess; increment the guess count.
@@ -265,22 +268,22 @@ To cross a root candidate `x`:
 - if any branch finds a solution, do not cross `x`;
 - if the budget is exhausted without a contradiction, do not cross `x`.
 
-**Convention for this project.** `D6.X` counts all guessed placements along a branch, including the root hypothesis; forced placements never count. Thus:
+**Convention for this project.** `D8.X` counts all guessed placements along a branch, including the root hypothesis; forced placements never count. Thus:
 
-- `D6.1` = root hypothesis only;
-- `D6.2` = root hypothesis plus one further guess;
-- `D6.3` = root hypothesis plus two further guesses;
-- `D6.3+` is maximum difficulty.
+- `D8.1` = root hypothesis only;
+- `D8.2` = root hypothesis plus one further guess;
+- `D8.3` = root hypothesis plus two further guesses;
+- `D8.3+` is maximum difficulty.
 
 **Soundness.** A candidate is eliminated only when every branch within the bounded search contradicts. A branch that finds a solution is not a contradiction and must not be used to eliminate the candidate.
 
-**Completeness.** D6.X is incomplete for finite `X`: failure to find a contradiction does not prove that the candidate is possible. D6.∞ / the exhaustive mode is the complete version used for validation.
+**Completeness.** D8.X is incomplete for finite `X`: failure to find a contradiction does not prove that the candidate is possible. D8.∞ / the exhaustive mode is the complete version used for validation.
 
 ---
 
-### D6.∞ — Exhaustive Mode
+### D8.∞ — Exhaustive Mode
 
-This is the same decision problem as D6 with no guessed-depth limit. It is used by:
+This is the same decision problem as D8 with no guessed-depth limit. It is used by:
 
 - the level validator;
 - generation pre-filtering;
@@ -311,10 +314,10 @@ A rule that matches but produces no change is skipped and never counts as progre
 
 The **rating** of a solved level is the highest tier that was actually required under this restart-at-D0 algorithm. Equivalently, it is the smallest tier cap that solves the level.
 
-- A solved level rated at `D5` or below is not maximum.
-- A level that `D6.2` cannot solve but that is unique requires at least `D6.3`; it is maximum.
+- A solved level rated at `D7` or below is not maximum.
+- A level that `D8.2` cannot solve but that is unique requires at least `D8.3`; it is maximum.
 - A level whose search hits a cap before deciding is `unknown`, not maximum and not “multiple.”
-- A unique level that the solver cannot finish at a given cap is still eligible for a maximum label if the lower-bound condition (`D6.2` fails and the level is unique) is established.
+- A unique level that the solver cannot finish at a given cap is still eligible for a maximum label if the lower-bound condition (`D8.2` fails and the level is unique) is established.
 
 Rating metadata must include a **solver/rating version**, because adding or changing a technique changes ratings.
 
@@ -345,18 +348,19 @@ A solver must never accept a solution found by a hypothesis as a deduction. Doin
 
 The hint button asks the human-technique solver for the next step at the current player state.
 
-- At non-maximum difficulty, the hint must not use D6.
-- At maximum difficulty, a D6 hint may present a trial step; it must be labelled as a trial.
+- At non-maximum difficulty, the hint must not use D8.
+- At maximum difficulty, a D8 hint may present a trial step; it must be labelled as a trial.
+- D3, D6, and D7 contradiction hints include the hypothesis, trial state, and contradiction issues; the UI shows a ghost overlay and written contradiction.
 - If the player's state is contradictory, the hint engine reports the conflict and asks the player to undo/fix it rather than returning a misleading step.
 - A step result contains: technique ID/name, tier, placements, crossings, highlighted cells/units, and a short explanation.
 
 ## 10. Maximum difficulty
 
-**Maximum difficulty = a unique level that requires `D6.3` or deeper.**
+**Maximum difficulty = a unique level that requires `D8.3` or deeper.**
 
-- `D6.1` and `D6.2` are below maximum.
-- `D6.3`, `D6.4`, …, `D6.∞` are all maximum; the label is a floor.
-- A unique level that `D6.2` cannot solve requires at least `D6.3` and is maximum, even if the implementation does not finish the deeper search within its budget.
+- `D8.1` and `D8.2` are below maximum.
+- `D8.3`, `D8.4`, …, `D8.∞` are all maximum; the label is a floor.
+- A unique level that `D8.2` cannot solve requires at least `D8.3` and is maximum, even if the implementation does not finish the deeper search within its budget.
 - An `unknown` result from a capped search is not a difficulty label.
 
 ## 11. Naming notes
@@ -369,11 +373,15 @@ The IDs are stable; display names may change. The current names are:
 - D1.1 Line Lock
 - D1.2 Color Lock
 - D1.3 Common Neighbour
-- D3.1 Color Cluster
-- D3.2 Line Cluster
-- D4 Blind Contradiction
-- D4.5 Forced Contradiction
-- D5 Deep Contradiction
-- D6.X Bounded Search
+- D2.1 Color Cluster (2 colors)
+- D2.2 Line Cluster (2 lines)
+- D3 Blind Contradiction
+- D4.1 Color Cluster (3 colors)
+- D4.2 Line Cluster (3 lines)
+- D5.1 Color Cluster (4+ colors)
+- D5.2 Line Cluster (4+ lines)
+- D6 Forced Contradiction
+- D7 Deep Contradiction
+- D8.X Bounded Search
 
-D2 remains intentionally empty until the pattern language is specified.
+There is no pattern tier. Cluster tiers are defined solely by line count.

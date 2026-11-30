@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** M1a core and the M1b test UI are implemented. The human solver now covers D0–D5 with Step/hint output; D6 and formal rating are next. The UI is vanilla TypeScript for testing; the final framework decision remains open.
+**Status:** M1a core and the M1b test UI are implemented. The human solver now covers D0–D7 with Step/hint output; D8 search and formal rating are next. The UI is vanilla TypeScript for testing; the final framework decision remains open.
 
 ## 1. Principles
 
@@ -37,8 +37,8 @@ src/
     save.ts           # knotdoku-save parser (implemented)
     validation.ts     # level/state validation, conflicts, win (implemented)
     exhaustive.ts     # uniqueness / none / multiple oracle (implemented)
-    solver.ts         # D0–D5 human solver, steps, hints (implemented)
-    rules/            # future split of D6 search/rating techniques
+    solver.ts         # D0–D7 human solver, steps, hints (implemented)
+    rules/            # future split of D8 search/rating techniques
     rating.ts         # tier rating and maximum-difficulty classification (planned)
     generator/        # generation search and region repair (planned)
   data/
@@ -108,7 +108,7 @@ Undo/redo should be implemented as an append-only move log or snapshots in the U
 
 - Tiers are cumulative; see `RULES.md`.
 - The rating is the highest tier required by the deterministic escalating solver, or the smallest tier cap that solves.
-- Maximum difficulty is a floor: a unique level that cannot be solved by `D6.2` requires `D6.3+` and is maximum.
+- Maximum difficulty is a floor: a unique level that cannot be solved by `D8.2` requires `D8.3+` and is maximum.
 - Rating metadata must be versioned. Changing the technique set or rule implementation changes ratings.
 - A capped search returns `unknown`, never `multiple` or a difficulty label.
 

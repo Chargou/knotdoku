@@ -2,10 +2,24 @@ import { cellRefFromIndex, colorAt, withCell } from './model';
 import type { BoardState, CellRef, Puzzle } from './model';
 import { isSolved } from './validation';
 
-export type SolverTier = 0 | 1 | 2 | 3 | 4 | 4.5 | 5 | 6;
+export type SolverTier = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export type TechniqueId =
-  'D0.1' | 'D0.2' | 'D0.3' | 'D1.1' | 'D1.2' | 'D1.3' | 'D3.1' | 'D3.2' | 'D4' | 'D4.5' | 'D5';
+  | 'D0.1'
+  | 'D0.2'
+  | 'D0.3'
+  | 'D1.1'
+  | 'D1.2'
+  | 'D1.3'
+  | 'D2.1'
+  | 'D2.2'
+  | 'D3'
+  | 'D4.1'
+  | 'D4.2'
+  | 'D5.1'
+  | 'D5.2'
+  | 'D6'
+  | 'D7';
 
 export type UnitType = 'row' | 'column' | 'color';
 
@@ -466,7 +480,28 @@ function findD13(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
   return undefined;
 }
 
-function findD31(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextStep | undefined {
+interface ClusterTechnique {
+  readonly technique: TechniqueId;
+  readonly tier: SolverTier;
+}
+
+function clusterTechnique(kind: 'color' | 'line', count: number): ClusterTechnique {
+  if (count === 2) {
+    return kind === 'color' ? { technique: 'D2.1', tier: 2 } : { technique: 'D2.2', tier: 2 };
+  }
+  if (count === 3) {
+    return kind === 'color' ? { technique: 'D4.1', tier: 4 } : { technique: 'D4.2', tier: 4 };
+  }
+  return kind === 'color' ? { technique: 'D5.1', tier: 5 } : { technique: 'D5.2', tier: 5 };
+}
+
+function findColorCluster(
+  puzzle: Puzzle,
+  state: BoardState,
+  analysis: Analysis,
+  minCount: number,
+  maxCount: number,
+): NextStep | undefined {
   const size = puzzle.size;
 
   for (const orientation of ['row', 'column'] as const) {
@@ -493,7 +528,7 @@ function findD31(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
 
     for (let mask = 1; mask < limit; mask += 1) {
       const selectedCount = popcount(mask);
-      if (selectedCount < 2) {
+      if (selectedCount < minCount || selectedCount > maxCount) {
         continue;
       }
       const selectedColors = new Set<number>();
@@ -550,13 +585,14 @@ function findD31(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
         for (const line of lineSet) {
           units.push({ type: orientation, index: line });
         }
+        const cluster = clusterTechnique('color', selectedCount);
         return {
           kind: 'step',
           step: makeStep(
             puzzle,
-            'D3.1',
+            cluster.technique,
             'Color Cluster',
-            3,
+            cluster.tier,
             [],
             crossings,
             units,
@@ -569,7 +605,13 @@ function findD31(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
   return undefined;
 }
 
-function findD32(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextStep | undefined {
+function findLineCluster(
+  puzzle: Puzzle,
+  state: BoardState,
+  analysis: Analysis,
+  minCount: number,
+  maxCount: number,
+): NextStep | undefined {
   for (const orientation of ['row', 'column'] as const) {
     const lineUnits = (orientation === 'row' ? analysis.rows : analysis.columns).filter(
       (unit) => unit.pins.length === 0 && unit.candidates.length > 0,
@@ -582,7 +624,7 @@ function findD32(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
     const limit = 1 << lineCount;
     for (let mask = 1; mask < limit; mask += 1) {
       const selectedCount = popcount(mask);
-      if (selectedCount < 2) {
+      if (selectedCount < minCount || selectedCount > maxCount) {
         continue;
       }
 
@@ -636,13 +678,14 @@ function findD32(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
             units.push(unit.ref);
           }
         }
+        const cluster = clusterTechnique('line', selectedCount);
         return {
           kind: 'step',
           step: makeStep(
             puzzle,
-            'D3.2',
+            cluster.technique,
             'Line Cluster',
-            3,
+            cluster.tier,
             [],
             crossings,
             units,
@@ -655,7 +698,7 @@ function findD32(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
   return undefined;
 }
 
-type ClosureMode = 'd0-cross' | 'd0-full' | 'd0-d3-cross';
+type ClosureMode = 'd0-cross' | 'd0-full' | 'd0-d5-cross';
 
 interface ClosureResult {
   readonly state: BoardState;
@@ -675,13 +718,13 @@ function nextClosureStep(
 
   if (mode === 'd0-full') {
     finders.push(() => findD01(puzzle, analysis));
-  } else if (mode === 'd0-d3-cross') {
+  } else if (mode === 'd0-d5-cross') {
     finders.push(
       () => findD11(puzzle, state, analysis),
       () => findD12(puzzle, state, analysis),
       () => findD13(puzzle, state, analysis),
-      () => findD31(puzzle, state, analysis),
-      () => findD32(puzzle, state, analysis),
+      () => findColorCluster(puzzle, state, analysis, 2, Number.POSITIVE_INFINITY),
+      () => findLineCluster(puzzle, state, analysis, 2, Number.POSITIVE_INFINITY),
     );
   }
 
@@ -754,16 +797,16 @@ function findContradiction(
   return undefined;
 }
 
-function findD4(puzzle: Puzzle, state: BoardState): NextStep | undefined {
-  return findContradiction(puzzle, state, 'D4', 'Blind Contradiction', 4, 'd0-cross');
+function findBlindContradiction(puzzle: Puzzle, state: BoardState): NextStep | undefined {
+  return findContradiction(puzzle, state, 'D3', 'Blind Contradiction', 3, 'd0-cross');
 }
 
-function findD45(puzzle: Puzzle, state: BoardState): NextStep | undefined {
-  return findContradiction(puzzle, state, 'D4.5', 'Forced Contradiction', 4.5, 'd0-full');
+function findForcedContradiction(puzzle: Puzzle, state: BoardState): NextStep | undefined {
+  return findContradiction(puzzle, state, 'D6', 'Forced Contradiction', 6, 'd0-full');
 }
 
-function findD5(puzzle: Puzzle, state: BoardState): NextStep | undefined {
-  return findContradiction(puzzle, state, 'D5', 'Deep Contradiction', 5, 'd0-d3-cross');
+function findDeepContradiction(puzzle: Puzzle, state: BoardState): NextStep | undefined {
+  return findContradiction(puzzle, state, 'D7', 'Deep Contradiction', 7, 'd0-d5-cross');
 }
 
 export function findTechniqueStep(
@@ -796,20 +839,32 @@ export function findTechniqueStep(
     case 'D1.3':
       next = findD13(puzzle, state, analysis);
       break;
-    case 'D3.1':
-      next = findD31(puzzle, state, analysis);
+    case 'D2.1':
+      next = findColorCluster(puzzle, state, analysis, 2, 2);
       break;
-    case 'D3.2':
-      next = findD32(puzzle, state, analysis);
+    case 'D2.2':
+      next = findLineCluster(puzzle, state, analysis, 2, 2);
       break;
-    case 'D4':
-      next = findD4(puzzle, state);
+    case 'D3':
+      next = findBlindContradiction(puzzle, state);
       break;
-    case 'D4.5':
-      next = findD45(puzzle, state);
+    case 'D4.1':
+      next = findColorCluster(puzzle, state, analysis, 3, 3);
       break;
-    case 'D5':
-      next = findD5(puzzle, state);
+    case 'D4.2':
+      next = findLineCluster(puzzle, state, analysis, 3, 3);
+      break;
+    case 'D5.1':
+      next = findColorCluster(puzzle, state, analysis, 4, Number.POSITIVE_INFINITY);
+      break;
+    case 'D5.2':
+      next = findLineCluster(puzzle, state, analysis, 4, Number.POSITIVE_INFINITY);
+      break;
+    case 'D6':
+      next = findForcedContradiction(puzzle, state);
+      break;
+    case 'D7':
+      next = findDeepContradiction(puzzle, state);
       break;
   }
   return next?.kind === 'step' ? next.step : undefined;
@@ -828,7 +883,7 @@ export function findNextStep(
     return { kind: 'solved' };
   }
 
-  const maxTier = options.maxTier ?? 6;
+  const maxTier = options.maxTier ?? 8;
   const finders: (() => NextStep | undefined)[] = [
     () => findD02(puzzle, analysis),
     () => findD03(puzzle, state, analysis),
@@ -841,20 +896,32 @@ export function findNextStep(
       () => findD13(puzzle, state, analysis),
     );
   }
-  if (maxTier >= 3) {
+  if (maxTier >= 2) {
     finders.push(
-      () => findD31(puzzle, state, analysis),
-      () => findD32(puzzle, state, analysis),
+      () => findColorCluster(puzzle, state, analysis, 2, 2),
+      () => findLineCluster(puzzle, state, analysis, 2, 2),
     );
   }
-  if (maxTier >= 4) {
-    finders.push(() => findD4(puzzle, state));
+  if (maxTier >= 3) {
+    finders.push(() => findBlindContradiction(puzzle, state));
   }
-  if (maxTier >= 4.5) {
-    finders.push(() => findD45(puzzle, state));
+  if (maxTier >= 4) {
+    finders.push(
+      () => findColorCluster(puzzle, state, analysis, 3, 3),
+      () => findLineCluster(puzzle, state, analysis, 3, 3),
+    );
   }
   if (maxTier >= 5) {
-    finders.push(() => findD5(puzzle, state));
+    finders.push(
+      () => findColorCluster(puzzle, state, analysis, 4, Number.POSITIVE_INFINITY),
+      () => findLineCluster(puzzle, state, analysis, 4, Number.POSITIVE_INFINITY),
+    );
+  }
+  if (maxTier >= 6) {
+    finders.push(() => findForcedContradiction(puzzle, state));
+  }
+  if (maxTier >= 7) {
+    finders.push(() => findDeepContradiction(puzzle, state));
   }
 
   for (const finder of finders) {

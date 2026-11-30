@@ -20,7 +20,7 @@ const DEFAULT_MAX_NODES = 10_000_000;
 
 /**
  * Enumerates solutions by assigning one column per row. This is the same
- * decision problem as the human D6.∞ mode, specialized for exact counting.
+ * decision problem as the human D8.∞ mode, specialized for exact counting.
  */
 export function solveExhaustive(puzzle: Puzzle, options: ExhaustiveOptions = {}): UniquenessResult {
   const size = puzzle.size;

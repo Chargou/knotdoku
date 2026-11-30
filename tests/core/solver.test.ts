@@ -85,7 +85,7 @@ describe('human solver D0-D3', () => {
     expect(findNextStep(level.puzzle, state).kind).toBe('solved');
   });
 
-  it('uses D1 and D3 techniques on a harder unique level', () => {
+  it('uses D1 and cluster techniques on a harder unique level', () => {
     const level = parseLevel(
       readFileSync(new URL('../../levels/meow225.kdoku', import.meta.url), 'utf8'),
     );
@@ -95,7 +95,7 @@ describe('human solver D0-D3', () => {
     expect(result.status).toBe('solved');
     expect(result.tier).toBeGreaterThanOrEqual(1);
     expect([...techniques].some((technique) => technique.startsWith('D1'))).toBe(true);
-    expect(techniques.has('D3.1') || techniques.has('D3.2')).toBe(true);
+    expect([...techniques].some((technique) => /^D[245]\./.test(technique))).toBe(true);
   });
 
   it('does not pretend to solve a multi-solution level', () => {
@@ -158,7 +158,7 @@ describe('human solver D0-D3', () => {
     }
   });
 
-  it('keeps D4/D4.5 steps sound against the known unique solutions', () => {
+  it('keeps D3/D6 steps sound against the known unique solutions', () => {
     const files = ['meow1.kdoku', 'meow5.kdoku', 'meow7correct.kdoku'];
     for (const file of files) {
       const level = parseLevel(
@@ -210,7 +210,7 @@ describe('human solver D0-D3', () => {
     }
   });
 
-  it('finds a D3.2 line-cluster step', () => {
+  it('finds a D2.2 line-cluster step', () => {
     const puzzle: Puzzle = {
       size: 5,
       connectivity: 'any',
@@ -223,46 +223,81 @@ describe('human solver D0-D3', () => {
       ],
     };
 
-    const step = findTechniqueStep(puzzle, createEmptyState(5), 'D3.2');
+    const step = findTechniqueStep(puzzle, createEmptyState(5), 'D2.2');
     expect(step).toBeDefined();
-    expect(step?.technique).toBe('D3.2');
+    expect(step?.technique).toBe('D2.2');
     expect(step?.crossings.length).toBeGreaterThan(0);
   });
 
-  it('finds a D5 contradiction on the example', () => {
+  it('assigns 3-line and 4+-line clusters to D4/D5', () => {
+    const threeLinePuzzle: Puzzle = {
+      size: 6,
+      connectivity: 'any',
+      colors: [
+        [0, 1, 2, 0, 1, 2],
+        [0, 1, 2, 0, 1, 2],
+        [0, 1, 2, 0, 1, 2],
+        [0, 1, 2, 3, 4, 5],
+        [3, 4, 5, 0, 1, 2],
+        [2, 3, 4, 5, 0, 1],
+      ],
+    };
+    const fourLinePuzzle: Puzzle = {
+      size: 6,
+      connectivity: 'any',
+      colors: [
+        [0, 1, 2, 3, 0, 1],
+        [0, 1, 2, 3, 0, 1],
+        [0, 1, 2, 3, 0, 1],
+        [0, 1, 2, 3, 0, 1],
+        [0, 1, 2, 3, 4, 5],
+        [4, 5, 0, 1, 2, 3],
+      ],
+    };
+
+    const d42 = findTechniqueStep(threeLinePuzzle, createEmptyState(6), 'D4.2');
+    const d52 = findTechniqueStep(fourLinePuzzle, createEmptyState(6), 'D5.2');
+
+    expect(d42?.technique).toBe('D4.2');
+    expect(d42?.tier).toBe(4);
+    expect(d52?.technique).toBe('D5.2');
+    expect(d52?.tier).toBe(5);
+  });
+
+  it('finds a D7 contradiction on the example', () => {
     const level = parseLevel(exampleText);
-    const step = findTechniqueStep(level.puzzle, createEmptyState(level.puzzle.size), 'D5');
+    const step = findTechniqueStep(level.puzzle, createEmptyState(level.puzzle.size), 'D7');
 
     expect(step).toBeDefined();
-    expect(step?.technique).toBe('D5');
+    expect(step?.technique).toBe('D7');
     expect(step?.crossings.length).toBeGreaterThan(0);
     expect(step?.contradiction?.issues.length).toBeGreaterThan(0);
   });
 
-  it('uses D4 and D4.5 on levels that need them', () => {
-    const d4Level = parseLevel(
+  it('uses D3 and D6 on levels that need them', () => {
+    const d3Level = parseLevel(
       readFileSync(new URL('../../levels/meow1.kdoku', import.meta.url), 'utf8'),
     );
-    const d45Level = parseLevel(
+    const d6Level = parseLevel(
       readFileSync(new URL('../../levels/meow7correct.kdoku', import.meta.url), 'utf8'),
     );
-    const d4Result = solve(d4Level.puzzle, createEmptyState(d4Level.puzzle.size));
-    const d45Result = solve(d45Level.puzzle, createEmptyState(d45Level.puzzle.size));
-    const d4Techniques = new Set(d4Result.steps.map((step) => step.technique));
-    const d45Techniques = new Set(d45Result.steps.map((step) => step.technique));
-    const d4Step = d4Result.steps.find((step) => step.technique === 'D4');
-    const d45Step = d45Result.steps.find((step) => step.technique === 'D4.5');
+    const d3Result = solve(d3Level.puzzle, createEmptyState(d3Level.puzzle.size));
+    const d6Result = solve(d6Level.puzzle, createEmptyState(d6Level.puzzle.size));
+    const d3Techniques = new Set(d3Result.steps.map((step) => step.technique));
+    const d6Techniques = new Set(d6Result.steps.map((step) => step.technique));
+    const d3Step = d3Result.steps.find((step) => step.technique === 'D3');
+    const d6Step = d6Result.steps.find((step) => step.technique === 'D6');
 
-    expect(d4Result.status).toBe('solved');
-    expect(d4Techniques.has('D4')).toBe(true);
-    expect(d4Step?.contradiction).toBeDefined();
-    expect(d4Step?.contradiction?.issues.length).toBeGreaterThan(0);
-    expect(d4Step?.contradiction?.state.size).toBe(d4Level.puzzle.size);
-    expect(d45Result.status).toBe('solved');
-    expect(d45Techniques.has('D4.5')).toBe(true);
-    expect(d45Step?.contradiction).toBeDefined();
-    expect(d45Step?.contradiction?.issues.length).toBeGreaterThan(0);
-    expect(d45Step?.contradiction?.state.size).toBe(d45Level.puzzle.size);
+    expect(d3Result.status).toBe('solved');
+    expect(d3Techniques.has('D3')).toBe(true);
+    expect(d3Step?.contradiction).toBeDefined();
+    expect(d3Step?.contradiction?.issues.length).toBeGreaterThan(0);
+    expect(d3Step?.contradiction?.state.size).toBe(d3Level.puzzle.size);
+    expect(d6Result.status).toBe('solved');
+    expect(d6Techniques.has('D6')).toBe(true);
+    expect(d6Step?.contradiction).toBeDefined();
+    expect(d6Step?.contradiction?.issues.length).toBeGreaterThan(0);
+    expect(d6Step?.contradiction?.state.size).toBe(d6Level.puzzle.size);
   });
 
   it('honors a technique-tier cap', () => {

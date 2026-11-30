@@ -25,12 +25,11 @@ This repository is currently **design + scaffold only**. No game logic is implem
 - Dev scaffold: TypeScript + Vite + Vitest + ESLint/Prettier.
 - M1a core: model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — done.
 - M1b test UI: board, pin/cross, mode switch, keyboard, undo/redo/restart, file loader, conflicts, win, hint button — done.
-- M2a human solver: D0–D3, deterministic escalating solver, `Step` output, hint API — done.
-- M2b contradiction tiers: D4, D4.5, D5 — done.
-- Auto-apply selector: D0–D5, grouped undo for the move plus auto deductions — implemented.
+- Human solver: D0–D7, including 2/3/4+-line cluster tiers, blind/forced/deep contradictions, `Step` output, and hint API — done.
+- Auto-apply selector: D0–D7, grouped undo for the move plus auto deductions — implemented.
 - Translated Meowdoku corpus: 8×8, 9×9, 10×10, and 11×11 levels bundled; one known multi-solution fixture kept for solver tests.
 - M1c polish (help screen, save/resume, colorblind patterns): not started.
-- M2c (D6, rating, maximum difficulty): not started.
+- M2c (D8 bounded search, rating, maximum difficulty): not started.
 - Generator research: design only.
 - Reference images: `data/lvl_img_meow/` (local, git-ignored, not shipped assets).
 
@@ -84,7 +83,7 @@ tests/                  core and UI tests
 
 - Pure core; thin UI.
 - Unique solutions for official levels.
-- Honest difficulty ratings; maximum = requires D6.3+.
+- Honest difficulty ratings; maximum = requires D8.3+.
 - No guessing below maximum difficulty.
 - Offline-first; no accounts, leaderboards, or social features.
 - Accessibility is part of the design, not a late skin.

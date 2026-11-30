@@ -134,14 +134,18 @@ function parseAutoTier(value: string): SolverTier | null {
       return 0;
     case '1':
       return 1;
+    case '2':
+      return 2;
     case '3':
       return 3;
     case '4':
       return 4;
-    case '4.5':
-      return 4.5;
     case '5':
       return 5;
+    case '6':
+      return 6;
+    case '7':
+      return 7;
     default:
       return null;
   }
@@ -186,10 +190,12 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     ['', 'Auto: Off'],
     ['0', 'Auto: D0 trivial'],
     ['1', 'Auto: D1 easy'],
-    ['3', 'Auto: D3 advanced'],
-    ['4', 'Auto: D4 blind'],
-    ['4.5', 'Auto: D4.5 forced'],
-    ['5', 'Auto: D5 deep'],
+    ['2', 'Auto: D2 clusters (2-line)'],
+    ['3', 'Auto: D3 blind'],
+    ['4', 'Auto: D4 clusters (3-line)'],
+    ['5', 'Auto: D5 clusters (4+)'],
+    ['6', 'Auto: D6 forced'],
+    ['7', 'Auto: D7 deep'],
   ] as const) {
     const option = createElement('option', undefined, label);
     option.value = value;
@@ -359,7 +365,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
       errorMessage = next.issues.map((issue) => issue.message).join('; ');
       render(false);
     } else {
-      noticeMessage = 'No D0–D5 hint is available at the current technique set.';
+      noticeMessage = 'No D0–D7 hint is available at the current technique set.';
       render(false);
     }
   };

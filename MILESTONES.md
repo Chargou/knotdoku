@@ -87,18 +87,18 @@ Acceptance:
 - A player who cannot distinguish the palette can still identify regions and pins.
 - Invalid files produce actionable errors, not crashes.
 
-## M2a — Human solver D0–D3
+## M2a — Human solver basics and clusters
 
 **Status:** done.
 
 Deliverables:
 
-- D0.1–D0.3, D1.1–D1.3, D3.1–D3.2. ✅
-- D2 remains empty. ✅
+- D0.1–D0.3; D1.1–D1.3. ✅
+- Cluster rules split by line count: D2.1/D2.2 (2 lines), D4.1/D4.2 (3 lines), D5.1/D5.2 (4+ lines). ✅
 - Deterministic escalating solver with `Step` output. ✅
 - Hint API using the human solver. ✅ (`findNextStep`, `findTechniqueStep`; UI hint button)
-- Tests for each rule: soundness, no false positives, termination/no-op. ✅ (D0/D1/D3 exercised; D3.2 has a direct synthetic test)
-- Differential tests against the M1a oracle. ✅ (small-corpus step soundness plus D3.2 synthetic test; broader randomized differential work continues with M2b/M2c)
+- Tests for rule soundness, no false positives, termination/no-op. ✅ (D0/D1/cluster rules exercised; direct D2.2 and 3-/4+-line cluster tests)
+- Differential tests against the M1a oracle. ✅ (small-corpus step soundness plus direct cluster tests; broader randomized differential work continues with M2b/M2c)
 
 Acceptance:
 
@@ -106,7 +106,7 @@ Acceptance:
 - The solver never crosses a cell that is a pin in a valid completion of the same state.
 - The solver terminates on all test states.
 - A hint identifies a valid next step and explains it.
-- D3.2 uses only incomplete lines (see `RULES.md`).
+- D2.2/D4.2/D5.2 use only incomplete lines (see `RULES.md`).
 
 ## M2b — Contradiction tiers
 
@@ -114,11 +114,11 @@ Acceptance:
 
 Deliverables:
 
-- D4 (D0 crossing-only hypothesis). ✅
-- D4.5 (full D0 hypothesis). ✅
-- D5 (D0–D3 crossing-only hypothesis). ✅
+- D3 (D0 crossing-only hypothesis). ✅
+- D6 (full D0 hypothesis). ✅
+- D7 (D0–D5 crossing-only hypothesis). ✅
 - Cumulative tier behavior and deterministic ordering. ✅
-- Tests against the oracle and hand-built contradiction cases. ✅ (D4/D4.5 exercised on translated levels; D5 direct test; small-corpus differential soundness)
+- Tests against the oracle and hand-built contradiction cases. ✅ (D3/D6 exercised on translated levels; D7 direct test; small-corpus differential soundness)
 
 Acceptance:
 
@@ -127,15 +127,15 @@ Acceptance:
 - Rating is deterministic for a fixed solver version.
 - A puzzle solved at a lower tier is not mislabeled higher.
 
-## M2c — D6, rating, maximum difficulty
+## M2c — D8, rating, maximum difficulty
 
 **Status:** planned.
 
 Deliverables:
 
-- D6.X bounded search with guessed-placement depth counting (root hypothesis included in X; forced placements excluded).
-- `D6.1`, `D6.2`, `D6.3+` handling.
-- Maximum-difficulty classification: unique and not solvable by D0–D5/D6.1/D6.2.
+- D8.X bounded search with guessed-placement depth counting (root hypothesis included in X; forced placements excluded).
+- `D8.1`, `D8.2`, `D8.3+` handling.
+- Maximum-difficulty classification: unique and not solvable by D0–D7/D8.1/D8.2.
 - `unknown` handling for caps.
 - Rating solver versioning.
 - Hint behavior at maximum difficulty (trial step labelled).
@@ -143,7 +143,7 @@ Deliverables:
 
 Acceptance:
 
-- D6.3+ is never assigned without a uniqueness proof.
+- D8.3+ is never assigned without a uniqueness proof.
 - Capped/unknown results are not mislabeled as multiple or maximum.
 - Rating metadata records the solver/rating version.
 - Hinting at maximum difficulty is explicitly labelled as trial/backtracking.

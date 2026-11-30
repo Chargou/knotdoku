@@ -115,9 +115,9 @@ Difficulty is defined by the human-technique solver described in `RULES.md`, not
 
 - Official levels are unique and are rated by the lowest technique cap that fully solves them.
 - “No luck” means unique solution plus solvability by the rated technique set, without accepting a guessed solution as a deduction.
-- Levels below maximum difficulty MUST be solvable without D6 search.
-- **Maximum difficulty** is any level that requires `D6.3` or deeper (`D6.3+`). `D6.1` and `D6.2` are below maximum. The max label is a floor: a level needing `D6.4` or `D6.10` is still maximum.
-- A unique level that cannot be solved by `D0–D5`, `D6.1`, or `D6.2` requires at least `D6.3` and is therefore maximum, even if the implementation cannot finish the deeper search within its budget.
+- Levels below maximum difficulty MUST be solvable without D8 search.
+- **Maximum difficulty** is any level that requires `D8.3` or deeper (`D8.3+`). `D8.1` and `D8.2` are below maximum. The max label is a floor: a level needing `D8.4` or `D8.10` is still maximum.
+- A unique level that cannot be solved by `D0–D7`, `D8.1`, or `D8.2` requires at least `D8.3` and is therefore maximum, even if the implementation cannot finish the deeper search within its budget.
 - If a search hits a node/time cap before deciding, the result is `unknown`, not “multiple solutions” and not automatically a difficulty label.
 
 The fast exhaustive search is an internal oracle. It is allowed for validation, pre-filtering, differential testing, and maximum-difficulty work. It is not player-facing and does not define the player's difficulty.

@@ -67,12 +67,13 @@ The board is `n × n` with exactly `n` colors. Each row, column, and color conta
 **Status:** Accepted.
 
 - Tiers are cumulative technique sets.
-- D0–D3 deterministic rules.
-- D4: hypothesis + D0 crossing-only.
-- D4.5: hypothesis + full D0 (crossing + forced placement).
-- D5: hypothesis + D0–D3 crossing-only.
-- D6.X: bounded search with **X guessed placements including the root hypothesis**; forced placements don’t count.
-- D2 is empty until the pattern language is specified.
+- D0–D1: deterministic singles, alignment, common-neighbour.
+- D2/D4/D5: cluster rules split by line count — 2 lines, 3 lines, 4+ lines.
+- D3: hypothesis + D0 crossing-only.
+- D6: hypothesis + full D0 (crossing + forced placement).
+- D7: hypothesis + D0–D5 crossing-only.
+- D8.X: bounded search with **X guessed placements including the root hypothesis**; forced placements don’t count.
+- There is no pattern tier; the former pattern slot is removed.
 
 **Consequences:** The solver must document technique order and no-op avoidance. Rating changes require a version bump.
 
@@ -80,14 +81,14 @@ The board is `n × n` with exactly `n` colors. Each row, column, and color conta
 
 **Status:** Accepted.
 
-**Maximum difficulty = a unique level that requires `D6.3` or deeper.**
+**Maximum difficulty = a unique level that requires `D8.3` or deeper.**
 
-- `D6.1` and `D6.2` are below maximum.
-- `D6.3`, `D6.4`, … are all maximum; the label is a floor.
-- A unique level that `D6.2` cannot solve requires at least `D6.3` and is maximum, even if deeper search is not completed.
+- `D8.1` and `D8.2` are below maximum.
+- `D8.3`, `D8.4`, … are all maximum; the label is a floor.
+- A unique level that `D8.2` cannot solve requires at least `D8.3` and is maximum, even if deeper search is not completed.
 - A capped/inconclusive search is `unknown`, not maximum or multiple.
 
-**Consequences:** Maximum labels require uniqueness. The generator can establish maximum by proving `D6.2` failure plus uniqueness; it does not need to prove an exact minimum depth.
+**Consequences:** Maximum labels require uniqueness. The generator can establish maximum by proving `D8.2` failure plus uniqueness; it does not need to prove an exact minimum depth.
 
 ## D008 — Uniqueness and the fast oracle
 
@@ -124,12 +125,12 @@ The board is `n × n` with exactly `n` colors. Each row, column, and color conta
 
 The hint button returns the human solver’s next step with a short explanation and highlights.
 
-- Lower difficulties: no D6.
-- Maximum difficulty: a D6 step may be shown, labelled as trial/backtracking.
+- Lower difficulties: no D8.
+- Maximum difficulty: a D8 step may be shown, labelled as trial/backtracking.
 - Invalid player state: report the conflict; do not return a misleading hint.
-- For D4/D4.5/D5 contradictions, the `Step` carries the trial state and the contradiction issues. The UI shows a translucent/neon ghost board of the trial state (hypothesis vs forced pins) and a written contradiction as sub-text.
+- For D3/D6/D7 contradictions, the `Step` carries the trial state and the contradiction issues. The UI shows a translucent/neon ghost board of the trial state (hypothesis vs forced pins) and a written contradiction as sub-text.
 
-**Consequences:** The solver must produce structured `Step` data, not just a final board. Hints are implemented through M2a; the contradiction preview is part of the D4+ hint UX.
+**Consequences:** The solver must produce structured `Step` data, not just a final board. Hints are implemented through M2a/M2b; the contradiction preview is part of the contradiction hint UX.
 
 ## D011 — Input and accessibility
 
@@ -179,14 +180,13 @@ Non-goals: accounts, leaderboards, social features, daily challenges/streaks, st
 
 **Status:** Accepted.
 
-The UI offers an auto-apply selector: Off, D0, D1, D3, D4, D4.5, D5. When a tier is selected, the solver immediately applies all deductions up to that tier on the current board, and after every subsequent player move or applied hint.
+The UI offers an auto-apply selector: Off, D0, D1, D2, D3, D4, D5, D6, D7. When a tier is selected, the solver immediately applies all deductions up to that tier on the current board, and after every subsequent player move or applied hint.
 
 - The player's move and all auto-applied deductions form one undo entry.
 - Redo restores the full batch.
-- D2 is omitted because the pattern language is still empty.
-- D4+ auto-apply can be expensive; it is a development/usability feature, not a change to difficulty rules.
+- D6/D7 auto-apply can be expensive; it is a development/usability feature, not a change to difficulty rules.
 
-**Consequences:** This is the primary tool for noticing where a human pattern belongs in the tier scale (e.g. investigating whether an L-shaped pattern should be D2 rather than D4). Auto-apply must not bypass the normal soundness rules.
+**Consequences:** This is the primary tool for noticing where a human technique belongs in the tier scale (e.g. investigating whether a cluster or L-shaped figure belongs at D2, D4, or D5). Auto-apply must not bypass the normal soundness rules.
 
 ## Open questions
 
@@ -196,7 +196,7 @@ The UI offers an auto-apply selector: Off, D0, D1, D3, D4, D4.5, D5. When a tier
 4. **Region aesthetics**: optional region-size balance/min-size goals for the generator; not rules.
 5. **Level packs**: manifest/checksum format; not needed for v1.
 6. **Mobile packaging**: Tauri v2, Capacitor, or another wrapper; deferred.
-7. **Hint at maximum**: how much of a D6 branch to reveal; must be labelled trial.
-8. **Pattern language**: D2 syntax, rotation/reflection, matching semantics; intentionally deferred.
+7. **Hint at maximum**: how much of a D8 branch to reveal; must be labelled trial.
+8. **Cluster tier calibration**: confirm the 2/3/4+ line-count thresholds as playtesting data arrives; there is no pattern tier.
 9. **Save storage**: browser storage vs Tauri file storage; migration policy.
 10. **Very large sizes**: soft warning thresholds and failure UX; no hard cap.

@@ -47,7 +47,7 @@ Run the human solver and the exhaustive oracle on the same levels and states:
 - If the oracle reports `multiple`, the human solver must not fully solve without an unsound step.
 - Any disagreement is a soundness/completeness bug.
 
-Differential tests are required for D0–D3 first, then D4/D4.5/D5, then D6.
+Differential tests are required for D0–D1 first, then the cluster tiers D2/D4/D5, then D3/D6/D7, then D8.
 
 ### 1.4 Golden tests
 
@@ -56,9 +56,9 @@ Store small, curated fixtures for:
 - each rule's minimal positive case;
 - each rule's non-applicable/no-op case;
 - each contradiction type;
-- D3.2 with a completed line (must not fire);
-- D4 vs D4.5 vs D5 differences;
-- D6.1/D6.2 boundary and D6.3+ classification;
+- D2.2/D4.2/D5.2 with a completed line (must not fire);
+- D3 vs D6 vs D7 differences;
+- D8.1/D8.2 boundary and D8.3+ classification;
 - format parsing/validation errors.
 
 ### 1.5 Generator tests
@@ -80,7 +80,7 @@ For many seeds and options:
 - primary/secondary mode switch;
 - keyboard-only completion;
 - conflict highlighting and win detection;
-- hint display, including the D4+ ghost contradiction overlay;
+- hint display, including the D3/D6/D7 ghost contradiction overlay;
 - auto-apply tier selection and grouped undo;
 - file loading and parse errors (later);
 - save/resume and migrations (later);
@@ -123,21 +123,22 @@ The human solver is the source of truth for difficulty and hints. Its full solve
 - **D0.2/D0.3**: crossings only; no candidate/pin conflict.
 - **D1.1/D1.2**: do not cross the color's own candidates; line/color completion conditions.
 - **D1.3**: `x` adjacent to every candidate and not itself a candidate; no-op when `C(U)` empty.
-- **D2**: empty; no tests until the pattern language exists.
-- **D3.1/D3.2**: only incomplete lines/colors; D3.2 must not count completed lines; X≥2 per application (X=1 degenerates to D1).
-- **D4**: no forced placements in the temporary closure.
-- **D4.5**: full D0 closure; forced placements allowed.
-- **D5**: crossing-only D0–D3; no forced placements.
-- **D6.X**: at most X guessed placements per branch, including the root hypothesis; forced placements excluded; all branches must contradict; a solution-found branch is not a contradiction; a capped result is `unknown`.
-- **D6.∞**: exhaustive; reports `unique/none/multiple/unknown`.
+- **D2.1/D2.2**: 2-line clusters; only incomplete lines/colors; D2.2 must not count completed lines.
+- **D4.1/D4.2**: 3-line clusters; same preconditions, X=3.
+- **D5.1/D5.2**: 4+-line clusters; same preconditions, X≥4.
+- **D3**: no forced placements in the temporary closure.
+- **D6**: full D0 closure; forced placements allowed.
+- **D7**: crossing-only D0–D5; no forced placements.
+- **D8.X**: at most X guessed placements per branch, including the root hypothesis; forced placements excluded; all branches must contradict; a solution-found branch is not a contradiction; a capped result is `unknown`.
+- **D8.∞**: exhaustive; reports `unique/none/multiple/unknown`.
 
-Solver tests cover D0–D5 on the example and translated levels, direct D3.2/D5 construction, hint stepping, contradiction handling, and a small differential soundness check against the exhaustive oracle.
+Solver tests cover D0–D7 on the example and translated levels, direct cluster construction, hint stepping, contradiction handling, and a small differential soundness check against the exhaustive oracle.
 
 ## 4. Rating tests
 
 - Fixed solver version + fixed level -> fixed rating.
 - Capped solver at `k` solves a rating-`k` level; capped solver at `k−1` does not, for test fixtures.
-- `D6.2` failure + unique => maximum (requires D6.3+).
+- `D8.2` failure + unique => maximum (requires D8.3+).
 - `unknown` is never labeled maximum or multiple.
 - Changing the technique set changes the rating version; old ratings are not silently reused.
 

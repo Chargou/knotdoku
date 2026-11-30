@@ -127,7 +127,7 @@ The uniqueness question can be answered by:
 - stopping at two solutions for uniqueness;
 - reporting `none/unique/multiple/unknown`.
 
-This is the same decision problem as D6.∞, implemented as an optimized exhaustive mode. It is used for validation and pre-filtering, not as a player hint or difficulty tier. For 10×10 the raw placement space is ~479k, which is manageable; for larger n it grows quickly.
+This is the same decision problem as D8.∞, implemented as an optimized exhaustive mode. It is used for validation and pre-filtering, not as a player hint or difficulty tier. For 10×10 the raw placement space is ~479k, which is manageable; for larger n it grows quickly.
 
 ## 7. Open research questions
 

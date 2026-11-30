@@ -148,7 +148,7 @@ describe('mountApp', () => {
     expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
   });
 
-  it('shows a ghost contradiction overlay for a D4.5 hint', () => {
+  it('shows a ghost contradiction overlay for a D6 hint', () => {
     const meow7 = bundledLevels.find((level) => level.id === 'meow7correct');
     if (meow7 === undefined) {
       throw new Error('meow7correct level is not bundled');
@@ -156,10 +156,10 @@ describe('mountApp', () => {
     const level = parseLevel(meow7.text);
     const result = solve(level.puzzle, createEmptyState(level.puzzle.size));
     const contradictionStep = result.steps.find(
-      (step) => step.technique === 'D4.5' && step.contradiction !== undefined,
+      (step) => step.technique === 'D6' && step.contradiction !== undefined,
     );
     if (contradictionStep === undefined) {
-      throw new Error('expected a D4.5 contradiction step');
+      throw new Error('expected a D6 contradiction step');
     }
 
     const root = document.createElement('div');
