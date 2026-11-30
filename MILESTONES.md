@@ -150,21 +150,21 @@ Acceptance:
 
 ## M3a — Generator research
 
-**Status:** in progress (prototype implemented; unique 8×8 works, 9×9/10×10 do not yet).
+**Status:** in progress (row-band and connected-growth prototypes; connected growth reaches 9×9 reliably and sometimes 10×10).
 
 Deliverables:
 
 - Prototype generation experiments in `src/core/generator.ts`. ✅
-- Solution-first construction and boundary-repair search. ✅
+- Solution-first construction with row-band and connected-growth seeds, plus boundary-repair search. ✅
 - Metrics: uniqueness acceptance rate, time, size, region-size distribution, difficulty distribution, connectivity. ✅ (core metrics; region distribution still TODO)
 - Measurements at 5×5 through 10×10; exploratory beyond 10. ✅
-- Comparison of seed strategies and repair strategies. ⏳ (row-band only so far; fully random non-contiguous baseline measured)
+- Comparison of seed strategies and repair strategies. ⏳ (row-band and connected growth compared; annealing/targeted repair still pending)
 - A documented recommendation for M3b. ⏳
 
 Acceptance:
 
-- The prototype can produce at least one unique 8×8 level. ✅
-- 10×10 is attempted; its feasibility, time, and failure modes are documented in `RESEARCH.md`. ✅
+- The prototype can produce unique 8×8 and 9×9 levels. ✅
+- 10×10 is attempted; connected growth sometimes succeeds, with documented time/failure modes. ✅
 - Metrics are recorded in `RESEARCH.md`, including the fully random non-contiguous baseline. ✅
 - Generation time and failure modes are understood well enough to design the production path. ⏳
 - The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateRowBand } from '../../src/core/generator';
+import { generateConnected, generateRowBand } from '../../src/core/generator';
 import { validateLevel } from '../../src/core/validation';
 
 describe('row-band generator prototype', () => {
@@ -27,6 +27,36 @@ describe('row-band generator prototype', () => {
     expect(validation.ok).toBe(true);
     expect(validation.uniqueness?.status).toBe('unique');
     expect(result.level.puzzle.size).toBe(8);
+  });
+
+  it('generates a connected-growth level with small regions', () => {
+    const result = generateConnected({ size: 7, seed: 2, maxAttempts: 20, rateResult: true });
+    expect(result.status).toBe('found');
+    if (result.level === undefined) {
+      throw new Error('expected a connected-growth level');
+    }
+
+    const level = result.level;
+    const validation = validateLevel(level);
+    expect(validation.ok).toBe(true);
+    expect(validation.uniqueness?.status).toBe('unique');
+    const sizes = Array.from(
+      { length: 7 },
+      (_, color) => level.puzzle.colors.flat().filter((cellColor) => cellColor === color).length,
+    );
+    expect(Math.min(...sizes)).toBeLessThanOrEqual(2);
+    expect(result.rating?.status).toBe('rated');
+  });
+
+  it('generates an 8x8 connected-growth level', () => {
+    const result = generateConnected({ size: 8, seed: 2, maxAttempts: 10 });
+    expect(result.status).toBe('found');
+    if (result.level === undefined) {
+      throw new Error('expected a connected-growth level');
+    }
+    const validation = validateLevel(result.level);
+    expect(validation.ok).toBe(true);
+    expect(validation.uniqueness?.status).toBe('unique');
   });
 
   it('is deterministic for a fixed seed', () => {

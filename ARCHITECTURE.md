@@ -117,14 +117,14 @@ Undo/redo should be implemented as an append-only move log or snapshots in the U
 The generator is the highest-risk component. The architecture is:
 
 1. **Choose an intended solution** — a valid permutation with `|σ(r+1) − σ(r)| > 1`.
-2. **Build a solution-rich initial partition** — e.g. color each row its own color. Every valid placement is then rainbow.
+2. **Build a seeded partition** — either row bands (solution-rich) or randomized connected growth from the stars (more varied difficulty and region sizes).
 3. **Repair the partition** — recolor boundary cells, preserving 4-connectivity and the intended solution, to reduce the number of rainbow placements toward exactly one.
 4. **Validate uniqueness** — exhaustive mode.
 5. **Rate** — human solver; require the target tier/label.
 6. **Check aesthetics/options** — region connectivity, optional min/max size, region labels/patterns, no duplicate levels.
 7. **Return or fail** — `found`, `not-found` within budget, `cancelled`, or `unknown`. The UI offers continue/cancel.
 
-Generation runs in a worker/isolate. The generator must not block the UI. A simple row-band repair is the current research direction; see `RESEARCH.md`.
+Generation runs in a worker/isolate. The generator must not block the UI. Row-band and connected-growth seeds are implemented; connected growth is the stronger candidate. See `RESEARCH.md`.
 
 There is no hard size cap. Supported sizes are 5–10; 11+ is experimental with a warning. Very large sizes may be mathematically infeasible for the exhaustive phase even on fast hardware; the UI must fail gracefully and offer “continue.”
 

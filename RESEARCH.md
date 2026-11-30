@@ -172,12 +172,38 @@ npm run stats:random -- 8 uniform 5000 309
 npm run stats:random
 ```
 
-### 4.6 Conclusion
+### 4.6 Connected-growth prototype results
+
+The connected-growth seed is now implemented in `src/core/generator.ts`:
+
+- the intended stars are fixed;
+- every color grows from its star with randomized multi-source growth;
+- growth weights vary per color, so some regions can be boxed in and remain small;
+- no equal-size or minimum-size constraint is applied;
+- the existing boundary repair finishes uniqueness.
+
+Observed runs:
+
+|   n | seeds | found                    | ratings    | notes                              |
+| --: | ----- | ------------------------ | ---------- | ---------------------------------- |
+|   5 | 1–5   | 5/5                      | D0–D1      | several size-1 regions             |
+|   6 | 1–5   | 5/5                      | D1         | small regions common               |
+|   7 | 1–5   | 5/5                      | D0–D4      | seed 2 was D4                      |
+|   8 | 1–5   | 5/5                      | D1–D2      | 6–63 ms                            |
+|   9 | 1–3   | 3/3                      | D2, D3, D2 | 0.5–1.2 s                          |
+|  10 | 1, 3  | 2/2 found; seed 2 failed | D4, D1     | 14–33 s; failure reached rainbow 2 |
+
+The n=10 runs are still research-grade: one of three seeds failed in 10 attempts after ~45 s, and the successful ones took 14–33 s. But this is a major improvement over row-band, which failed at 9×9 in the same attempt budget.
+
+Region sizes from connected growth vary naturally; observed minima were often 1–3 cells, with maxima around 2–2.3×`n`. This is the desired “small zones possible but not forced” behavior.
+
+### 4.7 Conclusion
 
 Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
 
-- the TS prototype can produce unique 8×8 levels;
-- simple greedy does not reach unique 9×9/10×10 in small attempt budgets;
+- the row-band prototype can produce unique 8×8 levels;
+- connected-growth seeds produce unique 8×8/9×9 levels readily and sometimes 10×10, with much more difficulty variety;
+- row-band greedy fails at 9×9/10×10; connected growth is promising but still slow/fragile at 10×10;
 - add region-size/balance penalties and difficulty objectives;
 - test restarts/annealing/local search and alternative seeds;
 - pure random partitions collapse in uniqueness after 7×7, but their unique samples are hard (mostly D6/D7), so the row-band method’s D0/D1 bias is a method effect;

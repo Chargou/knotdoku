@@ -155,6 +155,7 @@ function sourceConnected(
 function indexPlacements(
   placements: readonly (readonly number[])[],
   size: number,
+  colors: readonly (readonly number[])[],
 ): {
   byCell: number[][];
   counts: Uint8Array[];
@@ -164,6 +165,7 @@ function indexPlacements(
   const byCell: number[][] = Array.from({ length: size * size }, () => []);
   const counts: Uint8Array[] = [];
   const rainbow: Uint8Array[] = [];
+  let total = 0;
   for (let placementIndex = 0; placementIndex < placements.length; placementIndex += 1) {
     const placement = placements[placementIndex];
     if (placement === undefined) {
@@ -172,16 +174,21 @@ function indexPlacements(
     const placementCounts = new Uint8Array(size);
     for (let row = 0; row < size; row += 1) {
       const column = placement[row];
-      if (column === undefined) {
+      const color = colors[row]?.[column ?? -1];
+      if (column === undefined || color === undefined) {
         continue;
       }
       byCell[row * size + column]?.push(placementIndex);
-      placementCounts[row] = 1;
+      placementCounts[color] = (placementCounts[color] ?? 0) + 1;
     }
     counts.push(placementCounts);
-    rainbow.push(new Uint8Array([1]));
+    const isRainbow = placementCounts.every((count) => count === 1);
+    rainbow.push(new Uint8Array([isRainbow ? 1 : 0]));
+    if (isRainbow) {
+      total += 1;
+    }
   }
-  return { byCell, counts, rainbow, total: placements.length };
+  return { byCell, counts, rainbow, total };
 }
 
 interface RepairState {
@@ -192,9 +199,13 @@ interface RepairState {
   rainbowCount: number;
 }
 
-function initialRepairState(placements: readonly (readonly number[])[], size: number): RepairState {
-  const colors = Array.from({ length: size }, (_, row) => Array<number>(size).fill(row));
-  const index = indexPlacements(placements, size);
+function initialRepairState(
+  placements: readonly (readonly number[])[],
+  size: number,
+  initialColors: readonly (readonly number[])[],
+): RepairState {
+  const colors = initialColors.map((row) => [...row]);
+  const index = indexPlacements(placements, size, colors);
   return {
     colors,
     byCell: index.byCell,
@@ -237,6 +248,7 @@ function applyRepairMove(
 
 interface RepairResult {
   readonly colors: number[][];
+  readonly initialRainbow: number;
   readonly rainbowCount: number;
   readonly moves: number;
 }
@@ -245,10 +257,12 @@ function repairPartition(
   placements: readonly (readonly number[])[],
   size: number,
   solution: readonly number[],
+  initialColors: readonly (readonly number[])[],
   maxMoves: number,
   rng: Rng,
 ): RepairResult {
-  const state = initialRepairState(placements, size);
+  const state = initialRepairState(placements, size, initialColors);
+  const initialRainbow = state.rainbowCount;
   const starCells = new Set<number>();
   for (let row = 0; row < size; row += 1) {
     const column = solution[row];
@@ -324,16 +338,104 @@ function repairPartition(
     moves += 1;
   }
 
-  return { colors: state.colors, rainbowCount: state.rainbowCount, moves };
+  return { colors: state.colors, initialRainbow, rainbowCount: state.rainbowCount, moves };
 }
 
-export function generateRowBand(options: GeneratorOptions): GeneratorResult {
+type SeedFactory = (size: number, solution: readonly number[], rng: Rng) => number[][];
+
+function growConnectedSeed(size: number, solution: readonly number[], rng: Rng): number[][] {
+  const colors = Array.from({ length: size }, () => Array<number>(size).fill(-1));
+  const frontiers = Array.from({ length: size }, () => new Set<number>());
+  const weights = Array.from({ length: size }, () => 0.2 + rng() * 2.8);
+
+  const addFrontier = (color: number, cell: number): void => {
+    const row = Math.floor(cell / size);
+    const column = cell % size;
+    for (const neighbour of orthogonalNeighbours(size, row, column)) {
+      const nr = Math.floor(neighbour / size);
+      const nc = neighbour % size;
+      if (colors[nr]?.[nc] === -1) {
+        frontiers[color]?.add(neighbour);
+      }
+    }
+  };
+
+  for (let row = 0; row < size; row += 1) {
+    const column = solution[row];
+    if (column === undefined) {
+      continue;
+    }
+    colors[row]![column] = row;
+    addFrontier(row, row * size + column);
+  }
+
+  let unassigned = size * size - size;
+  while (unassigned > 0) {
+    const active: number[] = [];
+    for (let color = 0; color < size; color += 1) {
+      if ((frontiers[color]?.size ?? 0) > 0) {
+        active.push(color);
+      }
+    }
+    if (active.length === 0) {
+      throw new Error('connected growth became trapped before assigning every cell');
+    }
+
+    let totalWeight = 0;
+    for (const color of active) {
+      totalWeight += weights[color] ?? 1;
+    }
+    let selection = rng() * totalWeight;
+    let chosen = active[active.length - 1];
+    if (chosen === undefined) {
+      throw new Error('connected growth has no active region');
+    }
+    for (const color of active) {
+      selection -= weights[color] ?? 1;
+      if (selection <= 0) {
+        chosen = color;
+        break;
+      }
+    }
+
+    const frontier = frontiers[chosen];
+    if (frontier === undefined || frontier.size === 0) {
+      continue;
+    }
+    const cells = [...frontier];
+    const cell = cells[randomInt(rng, cells.length)];
+    if (cell === undefined) {
+      continue;
+    }
+    frontier.delete(cell);
+    const row = Math.floor(cell / size);
+    const column = cell % size;
+    if (colors[row]?.[column] !== -1) {
+      continue;
+    }
+
+    colors[row]![column] = chosen;
+    unassigned -= 1;
+    for (const other of frontiers) {
+      other.delete(cell);
+    }
+    addFrontier(chosen, cell);
+  }
+
+  return colors;
+}
+
+function generateWithSeed(
+  options: GeneratorOptions,
+  seedFactory: SeedFactory,
+  label: string,
+): GeneratorResult {
   const size = options.size;
   if (!Number.isInteger(size) || size < 5) {
     return {
       status: 'unsupported',
       metrics: { attempts: 0, moves: 0, placements: 0, initialRainbow: 0, finalRainbow: 0 },
-      reason: 'row-band generator requires size >= 5',
+      reason: `${label} generator requires size >= 5`,
     };
   }
 
@@ -360,6 +462,7 @@ export function generateRowBand(options: GeneratorOptions): GeneratorResult {
   let attempts = 0;
   let moves = 0;
   let lastRainbow = placements.length;
+  let lastInitial = placements.length;
 
   while (attempts < maxAttempts) {
     attempts += 1;
@@ -367,9 +470,11 @@ export function generateRowBand(options: GeneratorOptions): GeneratorResult {
     if (solution === undefined) {
       break;
     }
-    const repaired = repairPartition(placements, size, solution, maxMoves, rng);
+    const initialColors = seedFactory(size, solution, rng);
+    const repaired = repairPartition(placements, size, solution, initialColors, maxMoves, rng);
     moves += repaired.moves;
     lastRainbow = repaired.rainbowCount;
+    lastInitial = repaired.initialRainbow;
     if (repaired.rainbowCount !== 1) {
       continue;
     }
@@ -384,7 +489,7 @@ export function generateRowBand(options: GeneratorOptions): GeneratorResult {
       attempts,
       moves,
       placements: placements.length,
-      initialRainbow: placements.length,
+      initialRainbow: repaired.initialRainbow,
       finalRainbow: repaired.rainbowCount,
     };
     if (options.rateResult === true) {
@@ -405,9 +510,21 @@ export function generateRowBand(options: GeneratorOptions): GeneratorResult {
       attempts,
       moves,
       placements: placements.length,
-      initialRainbow: placements.length,
+      initialRainbow: lastInitial,
       finalRainbow: lastRainbow,
     },
     reason: `no unique level found in ${attempts} attempts`,
   };
+}
+
+export function generateRowBand(options: GeneratorOptions): GeneratorResult {
+  return generateWithSeed(
+    options,
+    (size) => Array.from({ length: size }, (_, row) => Array<number>(size).fill(row)),
+    'row-band',
+  );
+}
+
+export function generateConnected(options: GeneratorOptions): GeneratorResult {
+  return generateWithSeed(options, growConnectedSeed, 'connected-growth');
 }
