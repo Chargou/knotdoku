@@ -91,4 +91,33 @@ describe('GameSession', () => {
     expect(types.has('touch')).toBe(true);
     expect(session.solved).toBe(false);
   });
+
+  it('groups a move and auto-applied rules into one undo step', () => {
+    const session = exampleSession();
+    const result = session.applyWithAuto(0, 0, false, 0);
+
+    expect(result.changed).toBe(true);
+    expect(result.autoSteps.length).toBeGreaterThan(0);
+    expect(session.solved).toBe(true);
+    expect(session.canUndo).toBe(true);
+
+    expect(session.undo()).toBe(true);
+    expect(session.state.cells.every((status) => status === 'unknown')).toBe(true);
+    expect(session.canUndo).toBe(false);
+
+    expect(session.redo()).toBe(true);
+    expect(session.solved).toBe(true);
+  });
+
+  it('auto-applies the current board when a tier is selected', () => {
+    const session = exampleSession();
+    const result = session.autoApply(0);
+
+    expect(result.changed).toBe(true);
+    expect(result.autoSteps.length).toBeGreaterThan(0);
+    expect(session.solved).toBe(true);
+
+    session.undo();
+    expect(session.state.cells.every((status) => status === 'unknown')).toBe(true);
+  });
 });

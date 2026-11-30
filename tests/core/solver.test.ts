@@ -265,6 +265,19 @@ describe('human solver D0-D3', () => {
     expect(d45Step?.contradiction?.state.size).toBe(d45Level.puzzle.size);
   });
 
+  it('honors a technique-tier cap', () => {
+    const level = parseLevel(
+      readFileSync(new URL('../../levels/meow224.kdoku', import.meta.url), 'utf8'),
+    );
+    const d0Only = solve(level.puzzle, createEmptyState(level.puzzle.size), { maxTier: 0 });
+    const d1Cap = solve(level.puzzle, createEmptyState(level.puzzle.size), { maxTier: 1 });
+
+    expect(d0Only.status).toBe('stuck');
+    expect(d0Only.steps.every((step) => step.tier === 0)).toBe(true);
+    expect(d1Cap.status).toBe('solved');
+    expect(d1Cap.steps.every((step) => step.tier <= 1)).toBe(true);
+  });
+
   it('can solve a prepared solved state without steps', () => {
     const level = parseLevel(exampleText);
     if (level.solution === undefined) {

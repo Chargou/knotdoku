@@ -1,11 +1,17 @@
 import { createEmptyState, getCell, withCell } from '../core/model';
 import type { BoardState, CellStatus, Level } from '../core/model';
-import { applyStep } from '../core/solver';
-import type { Step } from '../core/solver';
+import { applyStep, solve } from '../core/solver';
+import type { SolveStatus, SolverTier, Step } from '../core/solver';
 import { findConflicts, isSolved } from '../core/validation';
 import type { Conflict } from '../core/validation';
 
 export type ActionMode = 'place' | 'cross';
+
+export interface MoveResult {
+  readonly changed: boolean;
+  readonly autoSteps: readonly Step[];
+  readonly autoStatus: SolveStatus | null;
+}
 
 export function targetStatus(current: CellStatus, mode: ActionMode): CellStatus {
   if (mode === 'place') {
@@ -72,15 +78,76 @@ export class GameSession {
     return true;
   }
 
-  applyHint(step: Step): boolean {
-    if (step.placements.length + step.crossings.length === 0) {
-      return false;
+  applyWithAuto(
+    row: number,
+    column: number,
+    alternate: boolean,
+    maxTier: SolverTier | null,
+  ): MoveResult {
+    if (maxTier === null) {
+      const changed = this.apply(row, column, alternate);
+      return { changed, autoSteps: [], autoStatus: null };
     }
-    const next = applyStep(this.current, step);
-    this.undoStack.push(this.current);
+
+    const mode: ActionMode = alternate
+      ? this.actionMode === 'place'
+        ? 'cross'
+        : 'place'
+      : this.actionMode;
+    const current = getCell(this.current, row, column);
+    const next = targetStatus(current, mode);
+    if (next === current) {
+      return { changed: false, autoSteps: [], autoStatus: null };
+    }
+
+    const before = this.current;
+    const userState = withCell(this.current, row, column, next);
+    const result = solve(this.level.puzzle, userState, { maxTier });
+
+    this.undoStack.push(before);
+    this.redoStack = [];
+    this.current = result.state;
+    return { changed: true, autoSteps: result.steps, autoStatus: result.status };
+  }
+
+  autoApply(maxTier: SolverTier): MoveResult {
+    const before = this.current;
+    const result = solve(this.level.puzzle, before, { maxTier });
+    if (result.steps.length === 0) {
+      return { changed: false, autoSteps: [], autoStatus: result.status };
+    }
+
+    this.undoStack.push(before);
+    this.redoStack = [];
+    this.current = result.state;
+    return { changed: true, autoSteps: result.steps, autoStatus: result.status };
+  }
+
+  applyHint(step: Step): boolean {
+    return this.applyHintWithAuto(step, null).changed;
+  }
+
+  applyHintWithAuto(step: Step, maxTier: SolverTier | null): MoveResult {
+    if (step.placements.length + step.crossings.length === 0) {
+      return { changed: false, autoSteps: [], autoStatus: null };
+    }
+
+    const before = this.current;
+    let next = applyStep(this.current, step);
+    let autoSteps: readonly Step[] = [];
+    let autoStatus: SolveStatus | null = null;
+
+    if (maxTier !== null) {
+      const result = solve(this.level.puzzle, next, { maxTier });
+      next = result.state;
+      autoSteps = result.steps;
+      autoStatus = result.status;
+    }
+
+    this.undoStack.push(before);
     this.redoStack = [];
     this.current = next;
-    return true;
+    return { changed: true, autoSteps, autoStatus };
   }
 
   undo(): boolean {

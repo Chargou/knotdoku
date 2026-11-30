@@ -2,7 +2,7 @@ import { colorAt } from '../core/model';
 import type { BoardState, CellRef, CellStatus, Puzzle } from '../core/model';
 import { parseLevel } from '../core/level';
 import { findNextStep } from '../core/solver';
-import type { ContradictionInfo, Step } from '../core/solver';
+import type { ContradictionInfo, SolverTier, Step } from '../core/solver';
 import type { BundledLevel } from '../data/bundledLevels';
 import { GameSession } from './session';
 import type { ActionMode } from './session';
@@ -126,6 +126,27 @@ function conflictSummary(
   return [...types].map((type) => CONFLICT_LABELS[type]).join(', ');
 }
 
+function parseAutoTier(value: string): SolverTier | null {
+  switch (value) {
+    case '':
+      return null;
+    case '0':
+      return 0;
+    case '1':
+      return 1;
+    case '3':
+      return 3;
+    case '4':
+      return 4;
+    case '4.5':
+      return 4.5;
+    case '5':
+      return 5;
+    default:
+      return null;
+  }
+}
+
 export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): void {
   const app = createElement('div', 'app');
   const header = createElement('header', 'topbar');
@@ -158,6 +179,24 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
   hintButton.type = 'button';
   historyGroup.append(undoButton, redoButton, restartButton, hintButton);
 
+  const autoGroup = createElement('div', 'control-group');
+  const autoSelect = createElement('select');
+  autoSelect.setAttribute('aria-label', 'Auto-apply rules');
+  for (const [value, label] of [
+    ['', 'Auto: Off'],
+    ['0', 'Auto: D0 trivial'],
+    ['1', 'Auto: D1 easy'],
+    ['3', 'Auto: D3 advanced'],
+    ['4', 'Auto: D4 blind'],
+    ['4.5', 'Auto: D4.5 forced'],
+    ['5', 'Auto: D5 deep'],
+  ] as const) {
+    const option = createElement('option', undefined, label);
+    option.value = value;
+    autoSelect.append(option);
+  }
+  autoGroup.append(autoSelect);
+
   const levelGroup = createElement('div', 'control-group');
   const levelSelect = createElement('select');
   levelSelect.setAttribute('aria-label', 'Level');
@@ -174,7 +213,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
   fileInput.className = 'visually-hidden';
   levelGroup.append(levelSelect, fileButton, fileInput);
 
-  controls.append(modeGroup, historyGroup, levelGroup);
+  controls.append(modeGroup, historyGroup, autoGroup, levelGroup);
   header.append(brand, controls);
 
   const status = createElement('p', 'status');
@@ -191,7 +230,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
   const rulesText = createElement(
     'p',
     undefined,
-    'Place exactly one pin in every row, every column, and every colored region. Pins may not touch each other, including diagonally. Use the mode switch or right-click for the alternate action. Hint once to preview; click Hint again to apply it.',
+    'Place exactly one pin in every row, every column, and every colored region. Pins may not touch each other, including diagonally. Use the mode switch or right-click for the alternate action. Hint once to preview; click Hint again to apply it. Auto applies rules up to the selected tier after each move; undo reverts the whole batch.',
   );
   rules.append(rulesSummary, rulesText);
 
@@ -204,6 +243,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
   let noticeMessage: string | null = null;
   let hintStep: Step | null = null;
   let currentLevelId: string | undefined;
+  let autoTier: SolverTier | null = null;
 
   const clearTransient = (): void => {
     errorMessage = null;
@@ -233,7 +273,15 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     }
     clearTransient();
     cursor = { row, column };
-    if (session.apply(row, column, alternate)) {
+    const result = session.applyWithAuto(row, column, alternate, autoTier);
+    if (result.changed) {
+      if (!session.solved && session.conflicts.length === 0) {
+        if (result.autoStatus === 'contradiction') {
+          noticeMessage = 'Auto-apply reached a contradiction.';
+        } else if (result.autoSteps.length > 0) {
+          noticeMessage = `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`;
+        }
+      }
       render(true);
     }
   };
@@ -264,10 +312,14 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     }
     const step = hintStep;
     try {
-      const changed = session.applyHint(step);
+      const result = session.applyHintWithAuto(step, autoTier);
       clearTransient();
-      if (changed && !session.solved) {
-        noticeMessage = `Applied ${step.technique} · ${step.name}.`;
+      if (result.changed && !session.solved && session.conflicts.length === 0) {
+        const autoSuffix =
+          result.autoSteps.length > 0
+            ? ` Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`
+            : '';
+        noticeMessage = `Applied ${step.technique} · ${step.name}.${autoSuffix}`;
       }
       const target =
         step.crossings[step.crossings.length - 1] ?? step.placements[step.placements.length - 1];
@@ -509,6 +561,26 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
         render(false);
       });
     fileInput.value = '';
+  });
+  autoSelect.addEventListener('change', () => {
+    autoTier = parseAutoTier(autoSelect.value);
+    clearTransient();
+    if (session !== undefined && autoTier !== null) {
+      const result = session.autoApply(autoTier);
+      if (!session.solved && session.conflicts.length === 0) {
+        if (result.autoStatus === 'contradiction') {
+          noticeMessage = 'Auto-apply reached a contradiction.';
+        } else if (result.autoSteps.length > 0) {
+          noticeMessage = `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'} through D${autoTier}.`;
+        } else {
+          noticeMessage = `Auto D${autoTier}: no deductions.`;
+        }
+      }
+      render(result.changed);
+    } else {
+      noticeMessage = autoTier === null ? 'Auto-apply off.' : `Auto-apply through D${autoTier}.`;
+      render(false);
+    }
   });
   levelSelect.addEventListener('change', () => {
     const selected = levels.find((level) => level.id === levelSelect.value);

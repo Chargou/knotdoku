@@ -111,7 +111,7 @@ describe('mountApp', () => {
     document.body.append(root);
     mountApp(root, bundledLevels);
 
-    const select = root.querySelector<HTMLSelectElement>('select');
+    const select = root.querySelector<HTMLSelectElement>('select[aria-label="Level"]');
     if (select === null) {
       throw new Error('level select not found');
     }
@@ -120,6 +120,32 @@ describe('mountApp', () => {
 
     expect(root.querySelectorAll('button.cell')).toHaveLength(100);
     expect(root.querySelector('.status')?.textContent).toContain('meow1');
+  });
+
+  it('auto-applies a selected tier and undoes the whole batch', () => {
+    const example = bundledLevels.find((level) => level.id === 'knot-example-5');
+    if (example === undefined) {
+      throw new Error('example level is not bundled');
+    }
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [example]);
+
+    const autoSelect = root.querySelector<HTMLSelectElement>(
+      'select[aria-label="Auto-apply rules"]',
+    );
+    if (autoSelect === null) {
+      throw new Error('auto-apply select not found');
+    }
+    autoSelect.value = '0';
+    autoSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(root.querySelector('.status')?.textContent).toBe('Solved.');
+    expect(root.querySelectorAll('.pin-icon').length).toBeGreaterThan(0);
+
+    buttonByText(root, 'Undo').click();
+    expect(root.querySelectorAll('.pin-icon')).toHaveLength(0);
+    expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
   });
 
   it('shows a ghost contradiction overlay for a D4.5 hint', () => {

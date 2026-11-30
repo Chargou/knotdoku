@@ -81,6 +81,7 @@ For many seeds and options:
 - keyboard-only completion;
 - conflict highlighting and win detection;
 - hint display, including the D4+ ghost contradiction overlay;
+- auto-apply tier selection and grouped undo;
 - file loading and parse errors (later);
 - save/resume and migrations (later);
 - colorblind labels/patterns (later);

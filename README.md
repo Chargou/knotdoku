@@ -27,6 +27,7 @@ This repository is currently **design + scaffold only**. No game logic is implem
 - M1b test UI: board, pin/cross, mode switch, keyboard, undo/redo/restart, file loader, conflicts, win, hint button — done.
 - M2a human solver: D0–D3, deterministic escalating solver, `Step` output, hint API — done.
 - M2b contradiction tiers: D4, D4.5, D5 — done.
+- Auto-apply selector: D0–D5, grouped undo for the move plus auto deductions — implemented.
 - Translated Meowdoku corpus: 8×8, 9×9, 10×10, and 11×11 levels bundled; one known multi-solution fixture kept for solver tests.
 - M1c polish (help screen, save/resume, colorblind patterns): not started.
 - M2c (D6, rating, maximum difficulty): not started.

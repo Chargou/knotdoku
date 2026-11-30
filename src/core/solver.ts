@@ -54,6 +54,11 @@ export interface SolveResult {
 
 export interface SolveOptions {
   readonly maxSteps?: number;
+  readonly maxTier?: SolverTier;
+}
+
+export interface FindStepOptions {
+  readonly maxTier?: SolverTier;
 }
 
 interface UnitState {
@@ -810,7 +815,11 @@ export function findTechniqueStep(
   return next?.kind === 'step' ? next.step : undefined;
 }
 
-export function findNextStep(puzzle: Puzzle, state: BoardState): NextStep {
+export function findNextStep(
+  puzzle: Puzzle,
+  state: BoardState,
+  options: FindStepOptions = {},
+): NextStep {
   const analysis = buildAnalysis(puzzle, state);
   if (analysis.issues.length > 0) {
     return { kind: 'contradiction', issues: analysis.issues };
@@ -819,19 +828,36 @@ export function findNextStep(puzzle: Puzzle, state: BoardState): NextStep {
     return { kind: 'solved' };
   }
 
-  for (const finder of [
+  const maxTier = options.maxTier ?? 6;
+  const finders: (() => NextStep | undefined)[] = [
     () => findD02(puzzle, analysis),
     () => findD03(puzzle, state, analysis),
     () => findD01(puzzle, analysis),
-    () => findD11(puzzle, state, analysis),
-    () => findD12(puzzle, state, analysis),
-    () => findD13(puzzle, state, analysis),
-    () => findD31(puzzle, state, analysis),
-    () => findD32(puzzle, state, analysis),
-    () => findD4(puzzle, state),
-    () => findD45(puzzle, state),
-    () => findD5(puzzle, state),
-  ]) {
+  ];
+  if (maxTier >= 1) {
+    finders.push(
+      () => findD11(puzzle, state, analysis),
+      () => findD12(puzzle, state, analysis),
+      () => findD13(puzzle, state, analysis),
+    );
+  }
+  if (maxTier >= 3) {
+    finders.push(
+      () => findD31(puzzle, state, analysis),
+      () => findD32(puzzle, state, analysis),
+    );
+  }
+  if (maxTier >= 4) {
+    finders.push(() => findD4(puzzle, state));
+  }
+  if (maxTier >= 4.5) {
+    finders.push(() => findD45(puzzle, state));
+  }
+  if (maxTier >= 5) {
+    finders.push(() => findD5(puzzle, state));
+  }
+
+  for (const finder of finders) {
     const result = finder();
     if (result !== undefined) {
       return result;
@@ -880,9 +906,10 @@ export function solve(puzzle: Puzzle, state: BoardState, options: SolveOptions =
   let current = state;
   let tier: SolverTier = 0;
   const steps: Step[] = [];
+  const findOptions = options.maxTier === undefined ? {} : { maxTier: options.maxTier };
 
   for (let stepCount = 0; stepCount < maxSteps; stepCount += 1) {
-    const next = findNextStep(puzzle, current);
+    const next = findNextStep(puzzle, current, findOptions);
     if (next.kind === 'solved') {
       return { status: 'solved', tier, steps, state: current, issues: [] };
     }

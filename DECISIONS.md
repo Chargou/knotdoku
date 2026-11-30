@@ -175,6 +175,19 @@ Non-goals: accounts, leaderboards, social features, daily challenges/streaks, st
 
 **Consequences:** The spec stays stable while planning changes.
 
+## D015 — Auto-apply rules for pattern discovery
+
+**Status:** Accepted.
+
+The UI offers an auto-apply selector: Off, D0, D1, D3, D4, D4.5, D5. When a tier is selected, the solver immediately applies all deductions up to that tier on the current board, and after every subsequent player move or applied hint.
+
+- The player's move and all auto-applied deductions form one undo entry.
+- Redo restores the full batch.
+- D2 is omitted because the pattern language is still empty.
+- D4+ auto-apply can be expensive; it is a development/usability feature, not a change to difficulty rules.
+
+**Consequences:** This is the primary tool for noticing where a human pattern belongs in the tier scale (e.g. investigating whether an L-shaped pattern should be D2 rather than D4). Auto-apply must not bypass the normal soundness rules.
+
 ## Open questions
 
 1. **UI framework**: vanilla TypeScript, Svelte, React, Solid, or something else? Must be chosen before M1b but not before M1a.
