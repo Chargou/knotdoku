@@ -150,12 +150,12 @@ Acceptance:
 
 ## M3a — Generator research
 
-**Status:** in progress (row-band and connected-growth prototypes; connected growth reaches 9×9 reliably and sometimes 10×10).
+**Status:** in progress (row-band, connected-growth, and targeted DFS prototypes; targeted repair reaches 11×11 and is often sub-second on the dev machine).
 
 Deliverables:
 
 - Prototype generation experiments in `src/core/generator.ts`. ✅
-- Solution-first construction with row-band and connected-growth seeds, plus boundary-repair search. ✅
+- Solution-first construction with row-band and connected-growth seeds, plus greedy and targeted DFS repair. ✅
 - Metrics: uniqueness acceptance rate, time, size, region-size distribution, difficulty distribution, connectivity. ✅ (core metrics; region distribution still TODO)
 - Measurements at 5×5 through 10×10; exploratory beyond 10. ✅
 - Comparison of seed strategies and repair strategies. ⏳ (row-band and connected growth compared; annealing/targeted repair still pending)
@@ -163,8 +163,8 @@ Deliverables:
 
 Acceptance:
 
-- The prototype can produce unique 8×8 and 9×9 levels. ✅
-- 10×10 is attempted; connected growth sometimes succeeds, with documented time/failure modes. ✅
+- The prototype can produce unique 8×8, 9×9, 10×10, and 11×11 levels. ✅
+- 10×10/11×11 are attempted; targeted DFS succeeds in the tested seeds, with documented time/failure modes. ✅
 - Metrics are recorded in `RESEARCH.md`, including the fully random non-contiguous baseline. ✅
 - Generation time and failure modes are understood well enough to design the production path. ⏳
 - The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.

@@ -1,4 +1,6 @@
 import type { Level, Puzzle } from './model';
+import { solveExhaustive } from './exhaustive';
+import type { UniquenessStatus } from './exhaustive';
 import { rate } from './rating';
 import type { RatingResult } from './rating';
 
@@ -19,6 +21,7 @@ export interface GeneratorMetrics {
   readonly placements: number;
   readonly initialRainbow: number;
   readonly finalRainbow: number;
+  readonly oracleNodes?: number;
 }
 
 export interface GeneratorResult {
@@ -527,4 +530,217 @@ export function generateRowBand(options: GeneratorOptions): GeneratorResult {
 
 export function generateConnected(options: GeneratorOptions): GeneratorResult {
   return generateWithSeed(options, growConnectedSeed, 'connected-growth');
+}
+
+function randomValidSolution(size: number, rng: Rng): number[] | undefined {
+  for (let attempt = 0; attempt < 10_000; attempt += 1) {
+    const columns = Array.from({ length: size }, (_, index) => index);
+    for (let index = columns.length - 1; index > 0; index -= 1) {
+      const swap = randomInt(rng, index + 1);
+      const current = columns[index];
+      const other = columns[swap];
+      if (current !== undefined && other !== undefined) {
+        columns[index] = other;
+        columns[swap] = current;
+      }
+    }
+    if (
+      columns.every((column, row) => row === 0 || Math.abs(column - (columns[row - 1] ?? 0)) > 1)
+    ) {
+      return columns;
+    }
+  }
+  return undefined;
+}
+
+function sameSolution(left: readonly number[], right: readonly number[]): boolean {
+  return left.length === right.length && left.every((column, row) => column === right[row]);
+}
+
+interface TargetedMove {
+  readonly row: number;
+  readonly column: number;
+  readonly color: number;
+}
+
+function sourceColorsAfterRemoval(
+  colors: readonly (readonly number[])[],
+  size: number,
+  row: number,
+  column: number,
+): boolean {
+  return sourceConnected(colors, size, row, column);
+}
+
+function findTargetedMove(
+  colors: readonly (readonly number[])[],
+  size: number,
+  alternatives: readonly (readonly number[])[],
+  stars: ReadonlySet<number>,
+  rng: Rng,
+): TargetedMove | undefined {
+  const candidates: TargetedMove[] = [];
+  for (const alternative of alternatives) {
+    for (let row = 0; row < size; row += 1) {
+      const column = alternative[row];
+      if (column === undefined || stars.has(row * size + column)) {
+        continue;
+      }
+      const fromColor = colors[row]?.[column];
+      if (fromColor === undefined || !sourceColorsAfterRemoval(colors, size, row, column)) {
+        continue;
+      }
+      for (const neighbour of orthogonalNeighbours(size, row, column)) {
+        const nr = Math.floor(neighbour / size);
+        const nc = neighbour % size;
+        const toColor = colors[nr]?.[nc];
+        if (toColor !== undefined && toColor !== fromColor) {
+          candidates.push({ row, column, color: toColor });
+        }
+      }
+    }
+  }
+  if (candidates.length === 0) {
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        if (stars.has(row * size + column)) {
+          continue;
+        }
+        const fromColor = colors[row]?.[column];
+        if (fromColor === undefined || !sourceColorsAfterRemoval(colors, size, row, column)) {
+          continue;
+        }
+        for (const neighbour of orthogonalNeighbours(size, row, column)) {
+          const nr = Math.floor(neighbour / size);
+          const nc = neighbour % size;
+          const toColor = colors[nr]?.[nc];
+          if (toColor !== undefined && toColor !== fromColor) {
+            candidates.push({ row, column, color: toColor });
+          }
+        }
+      }
+    }
+  }
+  return candidates.length === 0 ? undefined : candidates[randomInt(rng, candidates.length)];
+}
+
+interface TargetedRepairResult {
+  readonly colors: number[][];
+  readonly status: UniquenessStatus;
+  readonly moves: number;
+  readonly nodes: number;
+}
+
+function repairTargeted(
+  colors: readonly (readonly number[])[],
+  size: number,
+  solution: readonly number[],
+  maxMoves: number,
+  rng: Rng,
+): TargetedRepairResult {
+  const current = colors.map((row) => [...row]);
+  const stars = new Set<number>();
+  for (let row = 0; row < size; row += 1) {
+    const column = solution[row];
+    if (column !== undefined) {
+      stars.add(row * size + column);
+    }
+  }
+
+  let moves = 0;
+  let nodes = 0;
+  for (; moves < maxMoves; moves += 1) {
+    const puzzle: Puzzle = { size, colors: current, connectivity: 'connected4' };
+    const result = solveExhaustive(puzzle, { maxSolutions: 4, maxNodes: 10_000_000 });
+    nodes += result.nodes;
+    if (result.status === 'unique') {
+      return { colors: current, status: 'unique', moves, nodes };
+    }
+    if (result.status === 'unknown' || result.status === 'none') {
+      return { colors: current, status: result.status, moves, nodes };
+    }
+
+    const alternatives = result.solutions.filter((candidate) => !sameSolution(candidate, solution));
+    if (alternatives.length === 0) {
+      return { colors: current, status: 'multiple', moves, nodes };
+    }
+    const move = findTargetedMove(current, size, alternatives, stars, rng);
+    if (move === undefined) {
+      return { colors: current, status: 'multiple', moves, nodes };
+    }
+    current[move.row]![move.column] = move.color;
+  }
+
+  return { colors: current, status: 'multiple', moves, nodes };
+}
+
+export function generateTargeted(options: GeneratorOptions): GeneratorResult {
+  const size = options.size;
+  if (!Number.isInteger(size) || size < 5) {
+    return {
+      status: 'unsupported',
+      metrics: {
+        attempts: 0,
+        moves: 0,
+        placements: 0,
+        initialRainbow: 0,
+        finalRainbow: 0,
+      },
+      reason: 'targeted generator requires size >= 5',
+    };
+  }
+
+  const rng = mulberry32(options.seed ?? 1);
+  const maxAttempts = options.maxAttempts ?? 30;
+  const maxMoves = options.maxMoves ?? 250;
+  let attempts = 0;
+  let moves = 0;
+  let nodes = 0;
+
+  for (; attempts < maxAttempts; attempts += 1) {
+    const solution = randomValidSolution(size, rng);
+    if (solution === undefined) {
+      break;
+    }
+    const seed = growConnectedSeed(size, solution, rng);
+    const repaired = repairTargeted(seed, size, solution, maxMoves, rng);
+    moves += repaired.moves;
+    nodes += repaired.nodes;
+    if (repaired.status !== 'unique') {
+      continue;
+    }
+
+    const puzzle: Puzzle = {
+      size,
+      colors: repaired.colors,
+      connectivity: 'connected4',
+    };
+    const level: Level = { puzzle, solution };
+    const metrics: GeneratorMetrics = {
+      attempts: attempts + 1,
+      moves,
+      placements: 0,
+      initialRainbow: 0,
+      finalRainbow: 1,
+      oracleNodes: nodes,
+    };
+    if (options.rateResult === true) {
+      const rating = rate(puzzle, { assumeUnique: true });
+      return { status: 'found', level, rating, metrics };
+    }
+    return { status: 'found', level, metrics };
+  }
+
+  return {
+    status: 'failed',
+    metrics: {
+      attempts,
+      moves,
+      placements: 0,
+      initialRainbow: 0,
+      finalRainbow: 0,
+      oracleNodes: nodes,
+    },
+    reason: `no unique level found in ${attempts} attempts`,
+  };
 }

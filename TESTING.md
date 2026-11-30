@@ -63,7 +63,7 @@ Store small, curated fixtures for:
 
 ### 1.5 Generator tests
 
-Generator tests cover row-band and connected-growth seeds, unique 5×5/7×7/8×8 output, small-region emergence, determinism, rating attachment, and unsupported sizes. For production generation, expand to many seeds and options:
+Generator tests cover row-band, connected-growth, and targeted-DFS generators, unique 5×5/7×7/8×8/9×9/11×11 output, small-region emergence, determinism, rating attachment, and unsupported sizes. For production generation, expand to many seeds and options:
 
 - output is unique (oracle);
 - output has the requested size and connectivity;

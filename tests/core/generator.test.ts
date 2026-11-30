@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { generateConnected, generateRowBand } from '../../src/core/generator';
+import { generateConnected, generateRowBand, generateTargeted } from '../../src/core/generator';
 import { validateLevel } from '../../src/core/validation';
 
 describe('row-band generator prototype', () => {
@@ -57,6 +57,30 @@ describe('row-band generator prototype', () => {
     const validation = validateLevel(result.level);
     expect(validation.ok).toBe(true);
     expect(validation.uniqueness?.status).toBe('unique');
+  });
+
+  it('generates a unique 9x9 level with targeted repair', () => {
+    const result = generateTargeted({ size: 9, seed: 1, maxAttempts: 5, rateResult: true });
+    expect(result.status).toBe('found');
+    if (result.level === undefined) {
+      throw new Error('expected a targeted level');
+    }
+    const validation = validateLevel(result.level);
+    expect(validation.ok).toBe(true);
+    expect(validation.uniqueness?.status).toBe('unique');
+    expect(result.rating?.status).toBe('rated');
+  });
+
+  it('generates a unique 11x11 level with targeted repair', () => {
+    const result = generateTargeted({ size: 11, seed: 4, maxAttempts: 5 });
+    expect(result.status).toBe('found');
+    if (result.level === undefined) {
+      throw new Error('expected a targeted level');
+    }
+    const validation = validateLevel(result.level);
+    expect(validation.ok).toBe(true);
+    expect(validation.uniqueness?.status).toBe('unique');
+    expect(result.level.puzzle.size).toBe(11);
   });
 
   it('is deterministic for a fixed seed', () => {

@@ -197,12 +197,42 @@ The n=10 runs are still research-grade: one of three seeds failed in 10 attempts
 
 Region sizes from connected growth vary naturally; observed minima were often 1–3 cells, with maxima around 2–2.3×`n`. This is the desired “small zones possible but not forced” behavior.
 
-### 4.7 Conclusion
+### 4.7 Targeted DFS repair
+
+The targeted prototype (`generateTargeted`) avoids enumerating all placements:
+
+1. build a connected-growth seed;
+2. ask the exhaustive DFS for one or two alternative rainbow placements;
+3. select a cell from an alternative and recolor it to a different adjacent color, which immediately makes that alternative non-rainbow;
+4. preserve the intended solution and 4-connectivity;
+5. repeat until the oracle reports unique.
+
+This is fast because the uniqueness check is a pruned DFS, not a full placement enumeration. A single unique check on an 11×11 level was ~20–25 ms in the development TypeScript runtime.
+
+Observed targeted-gen runs (development machine):
+
+|   n | seeds | found | time range   | ratings |
+| --: | ----- | ----: | ------------ | ------- |
+|   8 | 1–5   |   5/5 | 2–46 ms      | D0–D3   |
+|   9 | 1–5   |   5/5 | 3–50 ms      | D1–D6   |
+|  10 | 1–5   |   5/5 | 12–534 ms    | D1–D6   |
+|  11 | 1–5   |   5/5 | 32 ms–1.77 s | D1–D4   |
+
+Examples:
+
+- n=11 seed 4: 32 ms, D1, min region 1, max 23.
+- n=11 seed 3: 76 ms, D4, min region 3, max 28.
+- n=11 seed 1: 1.77 s, D2, min region 2, max 20.
+
+This is the first method that is plausibly close to the “sub-second 11×11 on a phone” bar for easy/medium levels. It still needs phone/WASM benchmarking and does not yet target maximum difficulty specifically.
+
+### 4.8 Conclusion
 
 Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
 
 - the row-band prototype can produce unique 8×8 levels;
 - connected-growth seeds produce unique 8×8/9×9 levels readily and sometimes 10×10, with much more difficulty variety;
+- targeted DFS repair avoids full placement enumeration and generated 11×11 levels in 32 ms–1.77 s on the development machine, 5/5 seeds;
 - row-band greedy fails at 9×9/10×10; connected growth is promising but still slow/fragile at 10×10;
 - add region-size/balance penalties and difficulty objectives;
 - test restarts/annealing/local search and alternative seeds;

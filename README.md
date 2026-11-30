@@ -31,7 +31,7 @@ This repository contains a playable test UI, a D0–D8 human solver with hints/r
 - Translated Meowdoku corpus: 8×8, 9×9, 10×10, and 11×11 levels bundled; one known multi-solution fixture kept for solver tests.
 - M1c polish (help screen, save/resume, colorblind patterns): not started.
 - M2c: D8 bounded search, rating, and maximum-difficulty classification — done.
-- M3a generator prototype: connected-growth seeds produce unique 5×5–9×9 levels readily and sometimes 10×10; row-band was much weaker. Random/statistics research is in `RESEARCH.md`.
+- M3a generator prototype: connected-growth + targeted DFS repair generates unique 5×5–11×11 levels; 11×11 is often sub-second on the dev machine. Random/statistics research is in `RESEARCH.md`.
 - Reference images: `data/lvl_img_meow/` (local, git-ignored, not shipped assets).
 
 ## Development
@@ -48,6 +48,7 @@ npm run lint
 npm run format
 npm run validate:level -- levels/example-5.kdoku
 npm run generate:level -- 8 2 10 /tmp/generated-8.kdoku connected
+npm run generate:level -- 11 4 5 /tmp/generated-11.kdoku targeted
 npm run stats:random -- 8 uniform 5000 309
 npm run stats:corpus
 ```

@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { generateConnected, generateRowBand } from '../src/core/generator';
+import { generateConnected, generateRowBand, generateTargeted } from '../src/core/generator';
 import { ratingLabel } from '../src/core/rating';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -10,9 +10,15 @@ function main(): void {
   const seed = Number(args[1] ?? 1);
   const maxAttempts = Number(args[2] ?? 40);
   const output = args[3];
-  const method = args[4] === 'connected' ? 'connected' : 'row-band';
+  const method = args[4] === 'connected' || args[4] === 'targeted' ? args[4] : 'row-band';
+  const generator =
+    method === 'connected'
+      ? generateConnected
+      : method === 'targeted'
+        ? generateTargeted
+        : generateRowBand;
 
-  const result = (method === 'connected' ? generateConnected : generateRowBand)({
+  const result = generator({
     size,
     seed,
     maxAttempts,
