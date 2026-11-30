@@ -19,7 +19,10 @@ export type TechniqueId =
   | 'D5.1'
   | 'D5.2'
   | 'D6'
-  | 'D7';
+  | 'D7'
+  | 'D8.1'
+  | 'D8.2'
+  | 'D8.3';
 
 export type UnitType = 'row' | 'column' | 'color';
 
@@ -54,7 +57,8 @@ export type NextStep =
   | { readonly kind: 'step'; readonly step: Step }
   | { readonly kind: 'solved' }
   | { readonly kind: 'contradiction'; readonly issues: readonly StateIssue[] }
-  | { readonly kind: 'stuck' };
+  | { readonly kind: 'stuck' }
+  | { readonly kind: 'unknown'; readonly reason: string };
 
 export type SolveStatus = 'solved' | 'stuck' | 'contradiction' | 'unknown';
 
@@ -66,13 +70,17 @@ export interface SolveResult {
   readonly issues: readonly StateIssue[];
 }
 
+export type D8Depth = 1 | 2 | 3;
+
 export interface SolveOptions {
   readonly maxSteps?: number;
   readonly maxTier?: SolverTier;
+  readonly maxD8Depth?: D8Depth;
 }
 
 export interface FindStepOptions {
   readonly maxTier?: SolverTier;
+  readonly maxD8Depth?: D8Depth;
 }
 
 interface UnitState {
@@ -698,7 +706,7 @@ function findLineCluster(
   return undefined;
 }
 
-type ClosureMode = 'd0-cross' | 'd0-full' | 'd0-d5-cross';
+type ClosureMode = 'd0-cross' | 'd0-full' | 'd0-d5-cross' | 'd0-d5-full';
 
 interface ClosureResult {
   readonly state: BoardState;
@@ -716,9 +724,10 @@ function nextClosureStep(
     () => findD03(puzzle, state, analysis),
   ];
 
-  if (mode === 'd0-full') {
+  if (mode === 'd0-full' || mode === 'd0-d5-full') {
     finders.push(() => findD01(puzzle, analysis));
-  } else if (mode === 'd0-d5-cross') {
+  }
+  if (mode === 'd0-d5-cross' || mode === 'd0-d5-full') {
     finders.push(
       () => findD11(puzzle, state, analysis),
       () => findD12(puzzle, state, analysis),
@@ -809,6 +818,143 @@ function findDeepContradiction(puzzle: Puzzle, state: BoardState): NextStep | un
   return findContradiction(puzzle, state, 'D7', 'Deep Contradiction', 7, 'd0-d5-cross');
 }
 
+const D8_MAX_NODES = 200_000;
+
+interface D8Budget {
+  nodes: number;
+  readonly maxNodes: number;
+}
+
+type D8SearchResult =
+  | {
+      readonly kind: 'contradiction';
+      readonly state: BoardState;
+      readonly issues: readonly StateIssue[];
+    }
+  | { readonly kind: 'solution' }
+  | { readonly kind: 'inconclusive' }
+  | { readonly kind: 'unknown' };
+
+function chooseBranchUnit(analysis: Analysis): UnitState | undefined {
+  let best: UnitState | undefined;
+  for (const unit of analysis.units) {
+    if (unit.candidates.length <= 1) {
+      continue;
+    }
+    if (best === undefined || unit.candidates.length < best.candidates.length) {
+      best = unit;
+    }
+  }
+  return best;
+}
+
+function d8Search(
+  puzzle: Puzzle,
+  state: BoardState,
+  guessesUsed: number,
+  maxGuesses: D8Depth,
+  budget: D8Budget,
+): D8SearchResult {
+  if (budget.nodes >= budget.maxNodes) {
+    return { kind: 'unknown' };
+  }
+  budget.nodes += 1;
+
+  const closure = propagate(puzzle, state, 'd0-d5-full');
+  if (closure.issues.length > 0) {
+    return { kind: 'contradiction', state: closure.state, issues: closure.issues };
+  }
+  if (isSolved(puzzle, closure.state)) {
+    return { kind: 'solution' };
+  }
+  if (guessesUsed >= maxGuesses) {
+    return { kind: 'inconclusive' };
+  }
+
+  const analysis = buildAnalysis(puzzle, closure.state);
+  const unit = chooseBranchUnit(analysis);
+  if (unit === undefined) {
+    return { kind: 'inconclusive' };
+  }
+
+  let sawInconclusive = false;
+  let firstContradiction: { state: BoardState; issues: readonly StateIssue[] } | undefined;
+
+  for (const candidate of unit.candidates) {
+    const cell = indexToRef(puzzle, candidate);
+    const hypothesis = withCell(closure.state, cell.row, cell.column, 'pin');
+    const result = d8Search(puzzle, hypothesis, guessesUsed + 1, maxGuesses, budget);
+    if (result.kind === 'solution') {
+      return result;
+    }
+    if (result.kind === 'unknown') {
+      return result;
+    }
+    if (result.kind === 'inconclusive') {
+      sawInconclusive = true;
+      continue;
+    }
+    firstContradiction ??= { state: result.state, issues: result.issues };
+  }
+
+  if (sawInconclusive) {
+    return { kind: 'inconclusive' };
+  }
+  if (firstContradiction !== undefined) {
+    return { kind: 'contradiction', ...firstContradiction };
+  }
+  return { kind: 'inconclusive' };
+}
+
+function d8Technique(depth: D8Depth): TechniqueId {
+  if (depth === 1) {
+    return 'D8.1';
+  }
+  if (depth === 2) {
+    return 'D8.2';
+  }
+  return 'D8.3';
+}
+
+function findD8(puzzle: Puzzle, state: BoardState, depth: D8Depth): NextStep | undefined {
+  const size = puzzle.size;
+  const budget: D8Budget = { nodes: 0, maxNodes: D8_MAX_NODES };
+
+  for (let index = 0; index < state.cells.length; index += 1) {
+    if (state.cells[index] !== 'unknown') {
+      continue;
+    }
+    const row = Math.floor(index / size);
+    const column = index % size;
+    const hypothesis = withCell(state, row, column, 'pin');
+    const result = d8Search(puzzle, hypothesis, 1, depth, budget);
+    if (result.kind === 'unknown') {
+      return { kind: 'unknown', reason: 'D8 search budget exhausted' };
+    }
+    if (result.kind === 'contradiction') {
+      return {
+        kind: 'step',
+        step: makeStep(
+          puzzle,
+          d8Technique(depth),
+          'Bounded Search',
+          8,
+          [],
+          [index],
+          [],
+          `Assuming a pin at (${row + 1}, ${column + 1}) contradicts within D8.${depth}; cross it out.`,
+          {
+            hypothesis: { row, column },
+            state: result.state,
+            issues: result.issues,
+          },
+        ),
+      };
+    }
+  }
+  return undefined;
+}
+
 export function findTechniqueStep(
   puzzle: Puzzle,
   state: BoardState,
@@ -865,6 +1011,15 @@ export function findTechniqueStep(
       break;
     case 'D7':
       next = findDeepContradiction(puzzle, state);
+      break;
+    case 'D8.1':
+      next = findD8(puzzle, state, 1);
+      break;
+    case 'D8.2':
+      next = findD8(puzzle, state, 2);
+      break;
+    case 'D8.3':
+      next = findD8(puzzle, state, 3);
       break;
   }
   return next?.kind === 'step' ? next.step : undefined;
@@ -923,6 +1078,16 @@ export function findNextStep(
   if (maxTier >= 7) {
     finders.push(() => findDeepContradiction(puzzle, state));
   }
+  if (maxTier >= 8) {
+    const maxD8Depth = options.maxD8Depth ?? 3;
+    finders.push(() => findD8(puzzle, state, 1));
+    if (maxD8Depth >= 2) {
+      finders.push(() => findD8(puzzle, state, 2));
+    }
+    if (maxD8Depth >= 3) {
+      finders.push(() => findD8(puzzle, state, 3));
+    }
+  }
 
   for (const finder of finders) {
     const result = finder();
@@ -973,7 +1138,10 @@ export function solve(puzzle: Puzzle, state: BoardState, options: SolveOptions =
   let current = state;
   let tier: SolverTier = 0;
   const steps: Step[] = [];
-  const findOptions = options.maxTier === undefined ? {} : { maxTier: options.maxTier };
+  const findOptions: FindStepOptions = {
+    ...(options.maxTier === undefined ? {} : { maxTier: options.maxTier }),
+    ...(options.maxD8Depth === undefined ? {} : { maxD8Depth: options.maxD8Depth }),
+  };
 
   for (let stepCount = 0; stepCount < maxSteps; stepCount += 1) {
     const next = findNextStep(puzzle, current, findOptions);
@@ -991,6 +1159,9 @@ export function solve(puzzle: Puzzle, state: BoardState, options: SolveOptions =
     }
     if (next.kind === 'stuck') {
       return { status: 'stuck', tier, steps, state: current, issues: [] };
+    }
+    if (next.kind === 'unknown') {
+      return { status: 'unknown', tier, steps, state: current, issues: [] };
     }
     steps.push(next.step);
     if (next.step.tier > tier) {

@@ -129,24 +129,24 @@ Acceptance:
 
 ## M2c — D8, rating, maximum difficulty
 
-**Status:** planned.
+**Status:** done.
 
 Deliverables:
 
-- D8.X bounded search with guessed-placement depth counting (root hypothesis included in X; forced placements excluded).
-- `D8.1`, `D8.2`, `D8.3+` handling.
-- Maximum-difficulty classification: unique and not solvable by D0–D7/D8.1/D8.2.
-- `unknown` handling for caps.
-- Rating solver versioning.
-- Hint behavior at maximum difficulty (trial step labelled).
-- Differential tests against the exhaustive oracle.
+- D8.X bounded search with guessed-placement depth counting (root hypothesis included in X; forced placements excluded). ✅
+- `D8.1`, `D8.2`, `D8.3` handling; D8.3+ is maximum. ✅
+- Maximum-difficulty classification: unique and not solvable by D0–D7/D8.1/D8.2. ✅ (`src/core/rating.ts`)
+- `unknown` handling for search budgets. ✅
+- Rating solver versioning. ✅ (`RATING_VERSION`)
+- Hint behavior at maximum difficulty (D8 trial step). ✅
+- Differential tests against the exhaustive oracle. ✅ (D8 direct tests; rating tests)
 
 Acceptance:
 
-- D8.3+ is never assigned without a uniqueness proof.
-- Capped/unknown results are not mislabeled as multiple or maximum.
-- Rating metadata records the solver/rating version.
-- Hinting at maximum difficulty is explicitly labelled as trial/backtracking.
+- D8.3+ is never assigned without a uniqueness proof. ✅
+- Capped/unknown results are not mislabeled as multiple or maximum. ✅
+- Rating metadata records the solver/rating version. ✅
+- Hinting at maximum difficulty is explicitly labelled as trial/backtracking. ✅
 
 ## M3a — Generator research
 

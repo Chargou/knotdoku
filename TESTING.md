@@ -132,10 +132,13 @@ The human solver is the source of truth for difficulty and hints. Its full solve
 - **D8.X**: at most X guessed placements per branch, including the root hypothesis; forced placements excluded; all branches must contradict; a solution-found branch is not a contradiction; a capped result is `unknown`.
 - **D8.∞**: exhaustive; reports `unique/none/multiple/unknown`.
 
-Solver tests cover D0–D7 on the example and translated levels, direct cluster construction, hint stepping, contradiction handling, and a small differential soundness check against the exhaustive oracle.
+Solver tests cover D0–D8 on the example and translated levels, direct cluster construction, D8.1/D8.2/D8.3 contradictions, hint stepping, contradiction handling, and a small differential soundness check against the exhaustive oracle.
 
 ## 4. Rating tests
 
+- `src/core/rating.ts` with `RATING_VERSION`.
+- Example -> D0; translated levels -> expected D3/D6; multi-solution fixture -> unrated.
+- Capped/unknown D8 search -> unknown, not maximum.
 - Fixed solver version + fixed level -> fixed rating.
 - Capped solver at `k` solves a rating-`k` level; capped solver at `k−1` does not, for test fixtures.
 - `D8.2` failure + unique => maximum (requires D8.3+).

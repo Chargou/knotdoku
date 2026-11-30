@@ -29,7 +29,7 @@ This repository is currently **design + scaffold only**. No game logic is implem
 - Auto-apply selector: D0–D7, grouped undo for the move plus auto deductions — implemented.
 - Translated Meowdoku corpus: 8×8, 9×9, 10×10, and 11×11 levels bundled; one known multi-solution fixture kept for solver tests.
 - M1c polish (help screen, save/resume, colorblind patterns): not started.
-- M2c (D8 bounded search, rating, maximum difficulty): not started.
+- M2c: D8 bounded search, rating, and maximum-difficulty classification — done.
 - Generator research: design only.
 - Reference images: `data/lvl_img_meow/` (local, git-ignored, not shipped assets).
 

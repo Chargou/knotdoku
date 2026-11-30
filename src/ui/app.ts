@@ -365,7 +365,7 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
       errorMessage = next.issues.map((issue) => issue.message).join('; ');
       render(false);
     } else {
-      noticeMessage = 'No D0–D7 hint is available at the current technique set.';
+      noticeMessage = 'No hint is available at the current search budget.';
       render(false);
     }
   };

@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** M1a core and the M1b test UI are implemented. The human solver now covers D0–D7 with Step/hint output; D8 search and formal rating are next. The UI is vanilla TypeScript for testing; the final framework decision remains open.
+**Status:** M1a core and the M1b test UI are implemented. The human solver now covers D0–D7 plus D8 bounded search, with Step/hint output and a rating module. The generator is next. The UI is vanilla TypeScript for testing; the final framework decision remains open.
 
 ## 1. Principles
 
@@ -37,9 +37,9 @@ src/
     save.ts           # knotdoku-save parser (implemented)
     validation.ts     # level/state validation, conflicts, win (implemented)
     exhaustive.ts     # uniqueness / none / multiple oracle (implemented)
-    solver.ts         # D0–D7 human solver, steps, hints (implemented)
-    rules/            # future split of D8 search/rating techniques
-    rating.ts         # tier rating and maximum-difficulty classification (planned)
+    solver.ts         # D0–D8 human solver, steps, hints (implemented)
+    rating.ts         # rating and maximum-difficulty classification (implemented)
+    rules/            # future split of search techniques
     generator/        # generation search and region repair (planned)
   data/
     bundledLevels.ts # bundled raw `.kdoku` levels (implemented)
