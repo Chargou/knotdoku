@@ -2,7 +2,7 @@
 
 Knotdoku is a minimalist deduction puzzle: place one pin in every row, column, and colored region, with no two pins touching orthogonally or diagonally.
 
-This repository is currently **design + scaffold only**. No game logic is implemented yet.
+This repository contains a playable test UI, a D0–D8 human solver with hints/rating, the translated level corpus, and a row-band generator research prototype.
 
 ## Documentation
 
@@ -16,6 +16,7 @@ This repository is currently **design + scaffold only**. No game logic is implem
 | [`TESTING.md`](TESTING.md)           | Oracles, differential tests, generator tests, CI.                     |
 | [`DECISIONS.md`](DECISIONS.md)       | Locked decisions and open questions.                                  |
 | [`RESEARCH.md`](RESEARCH.md)         | Generation experiments and risks.                                     |
+| [`LEVEL_STATS.md`](LEVEL_STATS.md)   | Color-size/shape statistics for the current corpus.                   |
 | [`HANDOVER.md`](HANDOVER.md)         | Fork handover notes and current state.                                |
 | [`USER_SPEC_1.md`](USER_SPEC_1.md)   | Archived original design notes.                                       |
 
@@ -48,9 +49,10 @@ npm run format
 npm run validate:level -- levels/example-5.kdoku
 npm run generate:level -- 8 2 10 /tmp/generated-8.kdoku
 npm run stats:random -- 8 uniform 5000 309
+npm run stats:corpus
 ```
 
-The scaffold entry point is intentionally trivial. M1a core is implemented: model, level/save parsers, validation, conflict/win checks, the exhaustive uniqueness oracle, and a validator CLI. A basic vanilla TypeScript test UI is also implemented; see `MILESTONES.md`.
+The playable test UI, core validation/oracle, D0–D8 solver, hints, rating, translated corpus, and row-band generator prototype are implemented. Remaining work is generator research, packaging, and accessibility polish; see `MILESTONES.md`.
 
 ## Level editor
 
@@ -73,6 +75,7 @@ ARCHITECTURE.md         core/UI/generator architecture
 TESTING.md              test strategy
 DECISIONS.md            design decisions
 RESEARCH.md             generation research
+LEVEL_STATS.md          corpus shape/size statistics
 USER_SPEC_1.md          archived original spec
 data/lvl_img_meow/      reference screenshots (not shipped)
 levels/                 translated/bundled .kdoku levels
