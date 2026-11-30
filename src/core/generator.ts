@@ -4,6 +4,9 @@ import type { UniquenessStatus } from './exhaustive';
 import { rate } from './rating';
 import type { RatingResult } from './rating';
 
+export type GrowthMode = 'uniform' | 'varied' | 'extreme';
+export type TargetedSeedMode = 'connected' | 'wavy';
+
 export interface GeneratorOptions {
   readonly size: number;
   readonly seed?: number;
@@ -11,6 +14,11 @@ export interface GeneratorOptions {
   readonly maxMoves?: number;
   readonly maxPlacements?: number;
   readonly rateResult?: boolean;
+}
+
+export interface TargetedGeneratorOptions extends GeneratorOptions {
+  readonly growthMode?: GrowthMode;
+  readonly seedMode?: TargetedSeedMode;
 }
 
 export type GeneratorStatus = 'found' | 'failed' | 'unsupported';
@@ -346,10 +354,23 @@ function repairPartition(
 
 type SeedFactory = (size: number, solution: readonly number[], rng: Rng) => number[][];
 
-function growConnectedSeed(size: number, solution: readonly number[], rng: Rng): number[][] {
+function growConnectedSeed(
+  size: number,
+  solution: readonly number[],
+  rng: Rng,
+  growthMode: GrowthMode = 'varied',
+): number[][] {
   const colors = Array.from({ length: size }, () => Array<number>(size).fill(-1));
   const frontiers = Array.from({ length: size }, () => new Set<number>());
-  const weights = Array.from({ length: size }, () => 0.2 + rng() * 2.8);
+  const weights = Array.from({ length: size }, () => {
+    if (growthMode === 'uniform') {
+      return 1;
+    }
+    if (growthMode === 'extreme') {
+      return 0.02 + rng() * 8;
+    }
+    return 0.2 + rng() * 2.8;
+  });
 
   const addFrontier = (color: number, cell: number): void => {
     const row = Math.floor(cell / size);
@@ -425,6 +446,48 @@ function growConnectedSeed(size: number, solution: readonly number[], rng: Rng):
     addFrontier(chosen, cell);
   }
 
+  return colors;
+}
+
+function growWavySeed(size: number, solution: readonly number[], rng: Rng): number[][] {
+  const colors = Array.from({ length: size }, (_, row) => Array<number>(size).fill(row));
+  const stars = new Set<number>();
+  for (let row = 0; row < size; row += 1) {
+    const column = solution[row];
+    if (column !== undefined) {
+      stars.add(row * size + column);
+    }
+  }
+
+  const steps = size * size;
+  for (let step = 0; step < steps; step += 1) {
+    const row = randomInt(rng, size);
+    const column = randomInt(rng, size);
+    const index = row * size + column;
+    if (stars.has(index)) {
+      continue;
+    }
+    const fromColor = colors[row]?.[column];
+    if (fromColor === undefined || !sourceConnected(colors, size, row, column)) {
+      continue;
+    }
+    const candidates: number[] = [];
+    for (const neighbour of orthogonalNeighbours(size, row, column)) {
+      const nr = Math.floor(neighbour / size);
+      const nc = neighbour % size;
+      const color = colors[nr]?.[nc];
+      if (color !== undefined && color !== fromColor) {
+        candidates.push(color);
+      }
+    }
+    if (candidates.length === 0) {
+      continue;
+    }
+    const toColor = candidates[randomInt(rng, candidates.length)];
+    if (toColor !== undefined) {
+      colors[row]![column] = toColor;
+    }
+  }
   return colors;
 }
 
@@ -674,7 +737,7 @@ function repairTargeted(
   return { colors: current, status: 'multiple', moves, nodes };
 }
 
-export function generateTargeted(options: GeneratorOptions): GeneratorResult {
+export function generateTargeted(options: TargetedGeneratorOptions): GeneratorResult {
   const size = options.size;
   if (!Number.isInteger(size) || size < 5) {
     return {
@@ -693,6 +756,8 @@ export function generateTargeted(options: GeneratorOptions): GeneratorResult {
   const rng = mulberry32(options.seed ?? 1);
   const maxAttempts = options.maxAttempts ?? 30;
   const maxMoves = options.maxMoves ?? 250;
+  const seedMode = options.seedMode ?? 'connected';
+  const growthMode = options.growthMode ?? 'varied';
   let attempts = 0;
   let moves = 0;
   let nodes = 0;
@@ -702,7 +767,10 @@ export function generateTargeted(options: GeneratorOptions): GeneratorResult {
     if (solution === undefined) {
       break;
     }
-    const seed = growConnectedSeed(size, solution, rng);
+    const seed =
+      seedMode === 'wavy'
+        ? growWavySeed(size, solution, rng)
+        : growConnectedSeed(size, solution, rng, growthMode);
     const repaired = repairTargeted(seed, size, solution, maxMoves, rng);
     moves += repaired.moves;
     nodes += repaired.nodes;

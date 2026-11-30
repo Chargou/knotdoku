@@ -226,6 +226,33 @@ Examples:
 
 This is the first method that is plausibly close to the “sub-second 11×11 on a phone” bar for easy/medium levels. It still needs phone/WASM benchmarking and does not yet target maximum difficulty specifically.
 
+### 4.7.1 Growth/seed mode comparison
+
+Targeted repair was run for 10 seeds per mode at n=9, 10, and 11. All runs found a level.
+
+|   n | mode    | median time | max time | rating distribution                      |
+| --: | ------- | ----------: | -------: | ---------------------------------------- |
+|   9 | uniform |       24 ms |    84 ms | D1:1, D2:4, D3:4, D4:1                   |
+|   9 | varied  |       16 ms |   154 ms | D0:1, D1:5, D2:1, D3:2, D6:1             |
+|   9 | extreme |       36 ms |   149 ms | D1:7, D3:3                               |
+|   9 | wavy    |       27 ms |   139 ms | D1:8, D3:1, D6:1                         |
+|  10 | uniform |      113 ms |   804 ms | D0:1, D2:5, D3:3, D6:1                   |
+|  10 | varied  |       60 ms |   1.96 s | D0:1, D1:6, D3:1, D4:1, D6:1             |
+|  10 | extreme |       84 ms |   876 ms | D0:1, D1:3, D2:2, D3:1, D4:1, D5:1, D6:1 |
+|  10 | wavy    |       86 ms |   232 ms | D0:3, D1:5, D2:1, D6:1                   |
+|  11 | uniform |      647 ms |   4.40 s | D1:3, D2:2, D3:1, D4:3, D6:1             |
+|  11 | varied  |      287 ms |   1.83 s | D0:1, D1:2, D2:2, D3:1, D4:3, D6:1       |
+|  11 | extreme |      193 ms |   1.71 s | D1:5, D2:3, D3:1, D4:1                   |
+|  11 | wavy    |      223 ms |   1.61 s | D0:1, D1:6, D2:1, D3:2                   |
+
+Observations:
+
+- all four modes are viable; no mode stands out as clearly superior in uniqueness;
+- at n=11, `extreme` has the best median (~193 ms), `varied` the best max (~1.8 s), and `uniform` the worst median/max;
+- all modes produce small regions naturally (observed minima were 1–3 cells);
+- ratings were mostly D1–D4, with a single D6 in several modes; no D7/max appeared in this sample;
+- **difficulty targeting is still unsolved**: uniqueness is easy enough, but landing exactly on a requested tier is not.
+
 ### 4.8 Conclusion
 
 Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
@@ -233,6 +260,7 @@ Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
 - the row-band prototype can produce unique 8×8 levels;
 - connected-growth seeds produce unique 8×8/9×9 levels readily and sometimes 10×10, with much more difficulty variety;
 - targeted DFS repair avoids full placement enumeration and generated 11×11 levels in 32 ms–1.77 s on the development machine, 5/5 seeds;
+- across 10 seeds/mode at n=11, all growth modes found unique levels; `extreme` had the best median (~193 ms), `varied` the best max (~1.8 s);
 - row-band greedy fails at 9×9/10×10; connected growth is promising but still slow/fragile at 10×10;
 - add region-size/balance penalties and difficulty objectives;
 - test restarts/annealing/local search and alternative seeds;

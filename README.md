@@ -49,6 +49,7 @@ npm run format
 npm run validate:level -- levels/example-5.kdoku
 npm run generate:level -- 8 2 10 /tmp/generated-8.kdoku connected
 npm run generate:level -- 11 4 5 /tmp/generated-11.kdoku targeted
+npm run generate:level -- 11 1 20 /tmp/generated-11-wavy.kdoku targeted wavy extreme
 npm run stats:random -- 8 uniform 5000 309
 npm run stats:corpus
 ```

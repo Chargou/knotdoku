@@ -83,6 +83,33 @@ describe('row-band generator prototype', () => {
     expect(result.level.puzzle.size).toBe(11);
   });
 
+  it('supports wavy and extreme growth modes', () => {
+    const wavy = generateTargeted({
+      size: 9,
+      seed: 1,
+      maxAttempts: 5,
+      seedMode: 'wavy',
+      rateResult: true,
+    });
+    const extreme = generateTargeted({
+      size: 9,
+      seed: 1,
+      maxAttempts: 5,
+      growthMode: 'extreme',
+      rateResult: true,
+    });
+
+    expect(wavy.status).toBe('found');
+    expect(extreme.status).toBe('found');
+    if (wavy.level === undefined || extreme.level === undefined) {
+      throw new Error('expected generated levels');
+    }
+    expect(validateLevel(wavy.level).uniqueness?.status).toBe('unique');
+    expect(validateLevel(extreme.level).uniqueness?.status).toBe('unique');
+    expect(wavy.rating?.status).toBe('rated');
+    expect(extreme.rating?.status).toBe('rated');
+  });
+
   it('is deterministic for a fixed seed', () => {
     const first = generateRowBand({ size: 6, seed: 2, maxAttempts: 20 });
     const second = generateRowBand({ size: 6, seed: 2, maxAttempts: 20 });

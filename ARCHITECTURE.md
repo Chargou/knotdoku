@@ -117,7 +117,7 @@ Undo/redo should be implemented as an append-only move log or snapshots in the U
 The generator is the highest-risk component. The architecture is:
 
 1. **Choose an intended solution** — a valid permutation with `|σ(r+1) − σ(r)| > 1`.
-2. **Build a seeded partition** — either row bands (solution-rich) or randomized connected growth from the stars (more varied difficulty and region sizes).
+2. **Build a seeded partition** — row bands, randomized connected growth (uniform/varied/extreme weights), or a wavy row-band seed. Connected growth with targeted DFS is the strongest current path.
 3. **Repair the partition** — either greedy boundary recoloring over an enumerated placement index, or targeted DFS repair that finds an alternative solution and kills it with one boundary move. Both preserve 4-connectivity and the intended solution.
 4. **Validate uniqueness** — exhaustive mode.
 5. **Rate** — human solver; require the target tier/label.

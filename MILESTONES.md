@@ -158,12 +158,12 @@ Deliverables:
 - Solution-first construction with row-band and connected-growth seeds, plus greedy and targeted DFS repair. ✅
 - Metrics: uniqueness acceptance rate, time, size, region-size distribution, difficulty distribution, connectivity. ✅ (core metrics; region distribution still TODO)
 - Measurements at 5×5 through 10×10; exploratory beyond 10. ✅
-- Comparison of seed strategies and repair strategies. ⏳ (row-band and connected growth compared; annealing/targeted repair still pending)
+- Comparison of seed strategies and repair strategies. ✅ (row-band, connected growth, wavy seed, greed/DFS targeted repair, growth-weight modes; annealing still pending)
 - A documented recommendation for M3b. ⏳
 
 Acceptance:
 
-- The prototype can produce unique 8×8, 9×9, 10×10, and 11×11 levels. ✅
+- The prototype can produce unique 8×8, 9×9, 10×10, and 11×11 levels across growth modes. ✅
 - 10×10/11×11 are attempted; targeted DFS succeeds in the tested seeds, with documented time/failure modes. ✅
 - Metrics are recorded in `RESEARCH.md`, including the fully random non-contiguous baseline. ✅
 - Generation time and failure modes are understood well enough to design the production path. ⏳
