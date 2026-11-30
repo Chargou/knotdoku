@@ -150,24 +150,24 @@ Acceptance:
 
 ## M3a — Generator research
 
-**Status:** planned.
+**Status:** in progress (prototype implemented; unique 8×8 works, 9×9/10×10 do not yet).
 
 Deliverables:
 
-- Prototype generation experiments (may live in a scratch script or `src/core/generator/` once stable).
-- Solution-first construction and boundary-repair search.
-- Metrics: uniqueness acceptance rate, time, size, region-size distribution, difficulty distribution, connectivity.
-- Measurements at 5×5 through 10×10; exploratory beyond 10.
-- Comparison of seed strategies and repair strategies.
-- A documented recommendation for M3b.
+- Prototype generation experiments in `src/core/generator.ts`. ✅
+- Solution-first construction and boundary-repair search. ✅
+- Metrics: uniqueness acceptance rate, time, size, region-size distribution, difficulty distribution, connectivity. ✅ (core metrics; region distribution still TODO)
+- Measurements at 5×5 through 10×10; exploratory beyond 10. ✅
+- Comparison of seed strategies and repair strategies. ⏳ (current prototype uses one strategy)
+- A documented recommendation for M3b. ⏳
 
 Acceptance:
 
-- The prototype can produce at least one unique 8×8 level.
-- 10×10 is attempted; its feasibility, time, and failure modes are documented in `RESEARCH.md`.
-- Metrics are recorded in `RESEARCH.md`.
-- Generation time and failure modes are understood well enough to design the production path.
-- No hard size cap is introduced; the report states where generation becomes impractical.
+- The prototype can produce at least one unique 8×8 level. ✅
+- 10×10 is attempted; its feasibility, time, and failure modes are documented in `RESEARCH.md`. ✅
+- Metrics are recorded in `RESEARCH.md`. ✅
+- Generation time and failure modes are understood well enough to design the production path. ⏳
+- The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.
 
 ## M3b — Production generator
 

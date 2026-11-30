@@ -63,7 +63,7 @@ Store small, curated fixtures for:
 
 ### 1.5 Generator tests
 
-For many seeds and options:
+Current row-band prototype tests cover unique 5×5/8×8 output, determinism, rating attachment, and unsupported sizes. For production generation, expand to many seeds and options:
 
 - output is unique (oracle);
 - output has the requested size and connectivity;

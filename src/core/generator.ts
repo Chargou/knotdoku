@@ -1,0 +1,413 @@
+import type { Level, Puzzle } from './model';
+import { rate } from './rating';
+import type { RatingResult } from './rating';
+
+export interface GeneratorOptions {
+  readonly size: number;
+  readonly seed?: number;
+  readonly maxAttempts?: number;
+  readonly maxMoves?: number;
+  readonly maxPlacements?: number;
+  readonly rateResult?: boolean;
+}
+
+export type GeneratorStatus = 'found' | 'failed' | 'unsupported';
+
+export interface GeneratorMetrics {
+  readonly attempts: number;
+  readonly moves: number;
+  readonly placements: number;
+  readonly initialRainbow: number;
+  readonly finalRainbow: number;
+}
+
+export interface GeneratorResult {
+  readonly status: GeneratorStatus;
+  readonly level?: Level;
+  readonly rating?: RatingResult;
+  readonly metrics: GeneratorMetrics;
+  readonly reason?: string;
+}
+
+const DEFAULT_MAX_ATTEMPTS = 40;
+const DEFAULT_MAX_MOVES = 2_000;
+const DEFAULT_MAX_PLACEMENTS = 1_000_000;
+
+type Rng = () => number;
+
+function mulberry32(seed: number): Rng {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+function randomInt(rng: Rng, limit: number): number {
+  return Math.floor(rng() * limit);
+}
+
+function enumeratePlacements(size: number, maxPlacements: number): number[][] | undefined {
+  const placements: number[][] = [];
+  const columns: number[] = Array<number>(size).fill(0);
+  const used = Array<boolean>(size).fill(false);
+  let tooMany = false;
+
+  const search = (row: number, lastColumn: number): void => {
+    if (tooMany) {
+      return;
+    }
+    if (row === size) {
+      placements.push(columns.slice());
+      if (placements.length > maxPlacements) {
+        tooMany = true;
+      }
+      return;
+    }
+    for (let column = 0; column < size; column += 1) {
+      if (used[column] === true) {
+        continue;
+      }
+      if (row > 0 && Math.abs(column - lastColumn) <= 1) {
+        continue;
+      }
+      used[column] = true;
+      columns[row] = column;
+      search(row + 1, column);
+      used[column] = false;
+      if (tooMany) {
+        return;
+      }
+    }
+  };
+
+  search(0, -2);
+  return tooMany ? undefined : placements;
+}
+
+function orthogonalNeighbours(size: number, row: number, column: number): number[] {
+  const result: number[] = [];
+  if (row > 0) {
+    result.push((row - 1) * size + column);
+  }
+  if (row + 1 < size) {
+    result.push((row + 1) * size + column);
+  }
+  if (column > 0) {
+    result.push(row * size + column - 1);
+  }
+  if (column + 1 < size) {
+    result.push(row * size + column + 1);
+  }
+  return result;
+}
+
+function sourceConnected(
+  colors: readonly (readonly number[])[],
+  size: number,
+  row: number,
+  column: number,
+): boolean {
+  const color = colors[row]?.[column];
+  if (color === undefined) {
+    return false;
+  }
+  const cells: number[] = [];
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      if ((r !== row || c !== column) && colors[r]?.[c] === color) {
+        cells.push(r * size + c);
+      }
+    }
+  }
+  if (cells.length <= 1) {
+    return true;
+  }
+
+  const allowed = new Set(cells);
+  const start = cells[0];
+  if (start === undefined) {
+    return true;
+  }
+  const visited = new Set<number>([start]);
+  const queue: number[] = [start];
+  while (queue.length > 0) {
+    const index = queue.shift();
+    if (index === undefined) {
+      continue;
+    }
+    const r = Math.floor(index / size);
+    const c = index % size;
+    for (const neighbour of orthogonalNeighbours(size, r, c)) {
+      if (!allowed.has(neighbour) || visited.has(neighbour)) {
+        continue;
+      }
+      visited.add(neighbour);
+      queue.push(neighbour);
+    }
+  }
+  return visited.size === cells.length;
+}
+
+function indexPlacements(
+  placements: readonly (readonly number[])[],
+  size: number,
+): {
+  byCell: number[][];
+  counts: Uint8Array[];
+  rainbow: Uint8Array[];
+  total: number;
+} {
+  const byCell: number[][] = Array.from({ length: size * size }, () => []);
+  const counts: Uint8Array[] = [];
+  const rainbow: Uint8Array[] = [];
+  for (let placementIndex = 0; placementIndex < placements.length; placementIndex += 1) {
+    const placement = placements[placementIndex];
+    if (placement === undefined) {
+      continue;
+    }
+    const placementCounts = new Uint8Array(size);
+    for (let row = 0; row < size; row += 1) {
+      const column = placement[row];
+      if (column === undefined) {
+        continue;
+      }
+      byCell[row * size + column]?.push(placementIndex);
+      placementCounts[row] = 1;
+    }
+    counts.push(placementCounts);
+    rainbow.push(new Uint8Array([1]));
+  }
+  return { byCell, counts, rainbow, total: placements.length };
+}
+
+interface RepairState {
+  colors: number[][];
+  byCell: number[][];
+  counts: Uint8Array[];
+  rainbow: Uint8Array[];
+  rainbowCount: number;
+}
+
+function initialRepairState(placements: readonly (readonly number[])[], size: number): RepairState {
+  const colors = Array.from({ length: size }, (_, row) => Array<number>(size).fill(row));
+  const index = indexPlacements(placements, size);
+  return {
+    colors,
+    byCell: index.byCell,
+    counts: index.counts,
+    rainbow: index.rainbow,
+    rainbowCount: index.total,
+  };
+}
+
+function applyRepairMove(
+  state: RepairState,
+  size: number,
+  row: number,
+  column: number,
+  fromColor: number,
+  toColor: number,
+): void {
+  state.colors[row]![column] = toColor;
+  const placementIndices = state.byCell[row * size + column] ?? [];
+  for (const placementIndex of placementIndices) {
+    const counts = state.counts[placementIndex];
+    const rainbow = state.rainbow[placementIndex];
+    if (counts === undefined || rainbow === undefined) {
+      continue;
+    }
+    const wasRainbow = rainbow[0] === 1;
+    counts[fromColor] = Math.max(0, (counts[fromColor] ?? 0) - 1);
+    counts[toColor] = (counts[toColor] ?? 0) + 1;
+    let isRainbow = true;
+    for (let color = 0; color < size; color += 1) {
+      if (counts[color] !== 1) {
+        isRainbow = false;
+        break;
+      }
+    }
+    rainbow[0] = isRainbow ? 1 : 0;
+    state.rainbowCount += (isRainbow ? 1 : 0) - (wasRainbow ? 1 : 0);
+  }
+}
+
+interface RepairResult {
+  readonly colors: number[][];
+  readonly rainbowCount: number;
+  readonly moves: number;
+}
+
+function repairPartition(
+  placements: readonly (readonly number[])[],
+  size: number,
+  solution: readonly number[],
+  maxMoves: number,
+  rng: Rng,
+): RepairResult {
+  const state = initialRepairState(placements, size);
+  const starCells = new Set<number>();
+  for (let row = 0; row < size; row += 1) {
+    const column = solution[row];
+    if (column !== undefined) {
+      starCells.add(row * size + column);
+    }
+  }
+
+  let moves = 0;
+  while (state.rainbowCount > 1 && moves < maxMoves) {
+    let bestDelta = 0;
+    let bestMoves: { row: number; column: number; from: number; to: number }[] = [];
+
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        const index = row * size + column;
+        if (starCells.has(index)) {
+          continue;
+        }
+        const fromColor = state.colors[row]?.[column];
+        if (fromColor === undefined || !sourceConnected(state.colors, size, row, column)) {
+          continue;
+        }
+        for (const neighbour of orthogonalNeighbours(size, row, column)) {
+          const nr = Math.floor(neighbour / size);
+          const nc = neighbour % size;
+          const toColor = state.colors[nr]?.[nc];
+          if (toColor === undefined || toColor === fromColor) {
+            continue;
+          }
+          let delta = 0;
+          for (const placementIndex of state.byCell[index] ?? []) {
+            const counts = state.counts[placementIndex];
+            const rainbow = state.rainbow[placementIndex];
+            if (counts === undefined || rainbow === undefined) {
+              continue;
+            }
+            if (rainbow[0] === 1) {
+              delta -= 1;
+              continue;
+            }
+            if (counts[fromColor] === 2 && counts[toColor] === 0) {
+              let wouldBecomeRainbow = true;
+              for (let color = 0; color < size; color += 1) {
+                if (color !== fromColor && color !== toColor && counts[color] !== 1) {
+                  wouldBecomeRainbow = false;
+                  break;
+                }
+              }
+              if (wouldBecomeRainbow) {
+                delta += 1;
+              }
+            }
+          }
+          if (delta < bestDelta) {
+            bestDelta = delta;
+            bestMoves = [{ row, column, from: fromColor, to: toColor }];
+          } else if (delta === bestDelta && delta < 0) {
+            bestMoves.push({ row, column, from: fromColor, to: toColor });
+          }
+        }
+      }
+    }
+
+    if (bestMoves.length === 0) {
+      break;
+    }
+    const chosen = bestMoves[randomInt(rng, bestMoves.length)];
+    if (chosen === undefined) {
+      break;
+    }
+    applyRepairMove(state, size, chosen.row, chosen.column, chosen.from, chosen.to);
+    moves += 1;
+  }
+
+  return { colors: state.colors, rainbowCount: state.rainbowCount, moves };
+}
+
+export function generateRowBand(options: GeneratorOptions): GeneratorResult {
+  const size = options.size;
+  if (!Number.isInteger(size) || size < 5) {
+    return {
+      status: 'unsupported',
+      metrics: { attempts: 0, moves: 0, placements: 0, initialRainbow: 0, finalRainbow: 0 },
+      reason: 'row-band generator requires size >= 5',
+    };
+  }
+
+  const maxPlacements = options.maxPlacements ?? DEFAULT_MAX_PLACEMENTS;
+  const placements = enumeratePlacements(size, maxPlacements);
+  if (placements === undefined) {
+    return {
+      status: 'unsupported',
+      metrics: { attempts: 0, moves: 0, placements: 0, initialRainbow: 0, finalRainbow: 0 },
+      reason: `placement count exceeds ${maxPlacements}`,
+    };
+  }
+  if (placements.length === 0) {
+    return {
+      status: 'failed',
+      metrics: { attempts: 0, moves: 0, placements: 0, initialRainbow: 0, finalRainbow: 0 },
+      reason: 'no valid placements exist',
+    };
+  }
+
+  const rng = mulberry32(options.seed ?? 1);
+  const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+  const maxMoves = options.maxMoves ?? DEFAULT_MAX_MOVES;
+  let attempts = 0;
+  let moves = 0;
+  let lastRainbow = placements.length;
+
+  while (attempts < maxAttempts) {
+    attempts += 1;
+    const solution = placements[randomInt(rng, placements.length)];
+    if (solution === undefined) {
+      break;
+    }
+    const repaired = repairPartition(placements, size, solution, maxMoves, rng);
+    moves += repaired.moves;
+    lastRainbow = repaired.rainbowCount;
+    if (repaired.rainbowCount !== 1) {
+      continue;
+    }
+
+    const puzzle: Puzzle = {
+      size,
+      colors: repaired.colors,
+      connectivity: 'connected4',
+    };
+    const level: Level = { puzzle, solution };
+    const metrics: GeneratorMetrics = {
+      attempts,
+      moves,
+      placements: placements.length,
+      initialRainbow: placements.length,
+      finalRainbow: repaired.rainbowCount,
+    };
+    if (options.rateResult === true) {
+      const rating = rate(puzzle, { assumeUnique: true });
+      return {
+        status: 'found',
+        level,
+        rating,
+        metrics,
+      };
+    }
+    return { status: 'found', level, metrics };
+  }
+
+  return {
+    status: 'failed',
+    metrics: {
+      attempts,
+      moves,
+      placements: placements.length,
+      initialRainbow: placements.length,
+      finalRainbow: lastRainbow,
+    },
+    reason: `no unique level found in ${attempts} attempts`,
+  };
+}

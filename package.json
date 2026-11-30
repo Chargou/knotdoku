@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Knotdoku — a minimalist deduction puzzle (design scaffold)",
+  "description": "Knotdoku \u2014 a minimalist deduction puzzle (design scaffold)",
   "engines": {
     "node": ">=20"
   },
@@ -19,7 +19,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "validate:level": "tsx scripts/validate-level.ts"
+    "validate:level": "tsx scripts/validate-level.ts",
+    "generate:level": "tsx scripts/generate-level.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

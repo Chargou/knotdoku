@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** M1a core and the M1b test UI are implemented. The human solver now covers D0–D7 plus D8 bounded search, with Step/hint output and a rating module. The generator is next. The UI is vanilla TypeScript for testing; the final framework decision remains open.
+**Status:** M1a core and the M1b test UI are implemented. The human solver now covers D0–D7 plus D8 bounded search, with Step/hint output and a rating module. The row-band generator prototype is in place; 9×9/10×10 generation is still research. The UI is vanilla TypeScript for testing; the final framework decision remains open.
 
 ## 1. Principles
 
@@ -39,8 +39,8 @@ src/
     exhaustive.ts     # uniqueness / none / multiple oracle (implemented)
     solver.ts         # D0–D8 human solver, steps, hints (implemented)
     rating.ts         # rating and maximum-difficulty classification (implemented)
+    generator.ts      # row-band repair prototype (implemented, research)
     rules/            # future split of search techniques
-    generator/        # generation search and region repair (planned)
   data/
     bundledLevels.ts # bundled raw `.kdoku` levels (implemented)
     palette.ts        # colors, region labels/patterns (planned)

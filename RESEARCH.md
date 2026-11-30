@@ -100,14 +100,46 @@ At n=7 a success took roughly 15–17 moves and milliseconds in Python. With ran
 - **Uniqueness is not difficulty.** Row-band derivatives can be easy. A unique level is not automatically medium/hard; the generator needs a rating filter or a second objective.
 - **Diversity.** Starting from rows may bias shapes/difficulty. Try multiple seeds (rows, columns, diagonal bands, random solution-rich partitions).
 
-### 4.4 Conclusion
+### 4.4 TypeScript prototype results
 
-Uniqueness repair is promissory, not finished:
+The current prototype lives in `src/core/generator.ts` and uses the row-band boundary-repair method above. It enumerates valid placements once, indexes placements by cell, and greedily recolors boundary cells while preserving 4-connectivity and the intended solution.
 
-- use it as the M3a research direction;
+Observed runs (greedy, default max attempts, rate enabled where noted):
+
+|   n | seed | status               | attempts | moves | final rainbow | rating |
+| --: | ---: | -------------------- | -------: | ----: | ------------: | ------ |
+|   5 |    1 | found                |        2 |    10 |             1 | D0     |
+|   5 |    2 | found                |        2 |    11 |             1 | D0     |
+|   5 |    3 | found                |        2 |    11 |             1 | D0     |
+|   6 |    1 | found                |        2 |    21 |             1 | D1     |
+|   6 |    2 | found                |        8 |    74 |             1 | D1     |
+|   6 |    3 | found                |        6 |    60 |             1 | D1     |
+|   7 |    1 | found                |        4 |    65 |             1 | D1     |
+|   7 |    2 | found                |        2 |    32 |             1 | —      |
+|   7 |    3 | found                |        1 |    16 |             1 | —      |
+|   8 |    1 | found                |       19 |   435 |             1 | D1     |
+|   8 |    2 | found                |        1 |    22 |             1 | —      |
+|   8 |    3 | found                |        1 |    23 |             1 | —      |
+|   9 |    1 | failed (10 attempts) |       10 |   266 |            91 | —      |
+|  10 |    1 | failed (5 attempts)  |        5 |   202 |            32 | —      |
+
+Timings on the development machine: n=8 successes ranged from ~20 ms to ~315 ms; the n=9 failure took ~3.8 s; the n=10 failure took ~40 s.
+
+Interpretation:
+
+- The TS prototype reaches unique 8×8 levels reliably enough for research.
+- It does **not** yet reach unique 9×9/10×10 levels with the simple greedy strategy. n=10 is especially far from uniqueness and expensive.
+- The successful levels rate D0/D1, not medium/hard. Difficulty targeting is a separate problem.
+- Tiny regions and local minima remain; region-size penalties and a stronger search are needed.
+
+### 4.5 Conclusion
+
+Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
+
+- the TS prototype can produce unique 8×8 levels;
+- simple greedy does not reach unique 9×9/10×10 in small attempt budgets;
 - add region-size/balance penalties and difficulty objectives;
-- test restarts/annealing/local search;
-- benchmark 8×8 and 10×10;
+- test restarts/annealing/local search and alternative seeds;
 - do not assume the 10×10 target is solved by the greedy prototype.
 
 ## 5. Search-strategy candidates

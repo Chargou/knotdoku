@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { generateRowBand } from '../../src/core/generator';
+import { validateLevel } from '../../src/core/validation';
+
+describe('row-band generator prototype', () => {
+  it('generates a valid unique small level', () => {
+    const result = generateRowBand({ size: 5, seed: 1, maxAttempts: 20 });
+    expect(result.status).toBe('found');
+    expect(result.metrics.finalRainbow).toBe(1);
+    if (result.level === undefined) {
+      throw new Error('expected a generated level');
+    }
+
+    const validation = validateLevel(result.level);
+    expect(validation.ok).toBe(true);
+    expect(validation.uniqueness?.status).toBe('unique');
+  });
+
+  it('generates an 8x8 unique level from the row-band repair prototype', () => {
+    const result = generateRowBand({ size: 8, seed: 2, maxAttempts: 10 });
+    expect(result.status).toBe('found');
+    if (result.level === undefined) {
+      throw new Error('expected a generated level');
+    }
+
+    const validation = validateLevel(result.level);
+    expect(validation.ok).toBe(true);
+    expect(validation.uniqueness?.status).toBe('unique');
+    expect(result.level.puzzle.size).toBe(8);
+  });
+
+  it('is deterministic for a fixed seed', () => {
+    const first = generateRowBand({ size: 6, seed: 2, maxAttempts: 20 });
+    const second = generateRowBand({ size: 6, seed: 2, maxAttempts: 20 });
+
+    expect(first.status).toBe('found');
+    expect(second.status).toBe('found');
+    expect(first.level?.puzzle.colors).toEqual(second.level?.puzzle.colors);
+    expect(first.level?.solution).toEqual(second.level?.solution);
+  });
+
+  it('can attach a rating', () => {
+    const result = generateRowBand({ size: 5, seed: 1, maxAttempts: 20, rateResult: true });
+
+    expect(result.status).toBe('found');
+    expect(result.rating?.status).toBe('rated');
+    expect(result.rating?.max).toBe(false);
+  });
+
+  it('rejects sizes below the official minimum', () => {
+    const result = generateRowBand({ size: 4, seed: 1 });
+    expect(result.status).toBe('unsupported');
+    expect(result.level).toBeUndefined();
+  });
+});
