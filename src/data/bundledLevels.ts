@@ -8,6 +8,8 @@ import meow224 from '../../levels/meow224.kdoku?raw';
 import meow225 from '../../levels/meow225.kdoku?raw';
 import meow226 from '../../levels/meow226.kdoku?raw';
 import meowg1 from '../../levels/meowg1.kdoku?raw';
+import meow231 from '../../levels/meow231.kdoku?raw';
+import meowg2 from '../../levels/meowg2.kdoku?raw';
 
 export interface BundledLevel {
   readonly id: string;
@@ -65,5 +67,15 @@ export const bundledLevels: readonly BundledLevel[] = [
     id: 'meow225',
     name: 'Meow 225 · 11×11',
     text: meow225,
+  },
+  {
+    id: 'meow231',
+    name: 'Meow 231 · HARD',
+    text: meow231,
+  },
+  {
+    id: 'meowg2',
+    name: 'Meow g2 · HARD',
+    text: meowg2,
   },
 ];

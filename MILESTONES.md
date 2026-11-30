@@ -23,7 +23,7 @@ Acceptance:
 
 ## M1a — Core model, format, validator
 
-**Status:** in progress (core done; translated corpus covers 9×9/10×10/11×11; an 8×8 reference fixture is still pending).
+**Status:** done.
 
 Deliverables:
 
@@ -34,7 +34,7 @@ Deliverables:
 - Exhaustive uniqueness oracle (`unique | none | multiple | unknown`), sufficient for validation at supported sizes. ✅
 - CLI/dev script to validate a level file. ✅ (`npm run validate:level -- <file>`)
 - Unit tests for parser, validator, win/conflict, and oracle. ✅
-- Translated test levels from the Meowdoku reference images, including at least one 8×8 and one 10×10. ⏳ (9×9, 10×10, and 11×11 are present; 8×8 pending)
+- Translated test levels from the Meowdoku reference images, including 8×8, 9×9, 10×10, and 11×11. ✅
 
 Acceptance:
 

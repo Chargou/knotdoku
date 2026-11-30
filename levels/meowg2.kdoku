@@ -1,0 +1,16 @@
+# knotdoku level
+format knotdoku-level
+version 1
+id meowg2
+size 8
+regions connected4
+
+colors
+BBFFHHHH
+BAGFHHHH
+BAGFFEED
+BAGAFEDD
+BAGAAAAD
+BAGACCAC
+BAAABCAC
+BBBBBCCC

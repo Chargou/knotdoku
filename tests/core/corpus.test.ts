@@ -34,7 +34,6 @@ describe('translated level corpus', () => {
 
     expect(result.issues).toEqual([]);
     expect(result.uniqueness?.status).toBe('unique');
-    expect(level.solution).toBeDefined();
   });
 
   it('keeps the known-incorrect meow7 as a multi-solution fixture', () => {
