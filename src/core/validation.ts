@@ -1,4 +1,4 @@
-import { solveExhaustive } from './exhaustive';
+import { solveExhaustiveFast } from './exhaustive';
 import type { UniquenessResult } from './exhaustive';
 import { cellIndex, cellRefFromIndex, colorAt, pinsFromState } from './model';
 import type { BoardState, CellRef, Level, Puzzle } from './model';
@@ -244,7 +244,7 @@ export function validateLevel(level: Level, options: ValidationOptions = {}): Va
   let uniqueness: UniquenessResult | undefined;
   if (requireUnique) {
     const exhaustiveOptions = options.maxNodes === undefined ? {} : { maxNodes: options.maxNodes };
-    uniqueness = solveExhaustive(level.puzzle, exhaustiveOptions);
+    uniqueness = solveExhaustiveFast(level.puzzle, exhaustiveOptions);
     if (uniqueness.status === 'none') {
       issues.push(issue('no-solution', 'level has no solution'));
     } else if (uniqueness.status === 'multiple') {

@@ -1,6 +1,6 @@
 import { createEmptyState } from './model';
 import type { Puzzle } from './model';
-import { solveExhaustive } from './exhaustive';
+import { solveExhaustiveFast } from './exhaustive';
 import type { UniquenessStatus } from './exhaustive';
 import { solve } from './solver';
 import type { SolverTier, Step } from './solver';
@@ -49,7 +49,7 @@ export function rate(puzzle: Puzzle, options: RatingOptions = {}): RatingResult 
   const uniquenessOptions = options.maxNodes === undefined ? {} : { maxNodes: options.maxNodes };
   const uniqueness: UniquenessStatus = options.assumeUnique
     ? 'unique'
-    : solveExhaustive(puzzle, { maxSolutions: 2, ...uniquenessOptions }).status;
+    : solveExhaustiveFast(puzzle, { maxSolutions: 2, ...uniquenessOptions }).status;
 
   if (uniqueness === 'multiple' || uniqueness === 'none') {
     return {
