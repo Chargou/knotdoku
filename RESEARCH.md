@@ -307,7 +307,7 @@ Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
 - targeted DFS repair avoids full placement enumeration and generated 11×11 levels in 32 ms–1.77 s on the development machine, 5/5 seeds;
 - across 10 seeds/mode at n=11, all growth modes found unique levels; `extreme` had the best median (~193 ms), `varied` the best max (~1.8 s);
 - a 50-seed n=11 sample found 50/50 unique levels (median 219 ms, max 6.8 s), but hard ratings were rare; n=12 found 19/20 (median 3.07 s);
-- difficulty targeting to D6 works in the prototype but costs ~1.5–3.4 s at n=11; maximum (D8.3+) remains open;
+- difficulty targeting to D6 works in the prototype; annealing brings n=11 to ~1.1–1.4 s, maximum (D8.3+) remains open;
 - exact difficulty targeting remains open: unique generation is much easier than generating D6/D7/max on demand.
 - row-band greedy fails at 9×9/10×10; connected growth is promising but still slow/fragile at 10×10;
 - add region-size/balance penalties and difficulty objectives;

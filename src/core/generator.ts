@@ -27,6 +27,7 @@ export interface RatedGeneratorOptions extends TargetedGeneratorOptions {
   readonly requireMax?: boolean;
   readonly maxCandidates?: number;
   readonly maxHillMoves?: number;
+  readonly annealing?: boolean;
 }
 
 export type GeneratorStatus = 'found' | 'failed' | 'unsupported';
@@ -826,6 +827,7 @@ interface HillClimbResult {
   readonly rating: RatingResult;
   readonly moves: number;
   readonly nodes: number;
+  readonly reached: boolean;
 }
 
 function hillClimb(
@@ -833,6 +835,7 @@ function hillClimb(
   targetScore: number,
   maxMoves: number,
   rng: Rng,
+  annealing: boolean,
 ): HillClimbResult | undefined {
   const solution = level.solution;
   if (solution === undefined) {
@@ -850,10 +853,16 @@ function hillClimb(
   const colors = level.puzzle.colors.map((row) => [...row]);
   let rating = rate({ size, colors, connectivity: 'connected4' }, { assumeUnique: true });
   let score = ratingScore(rating);
+  let bestLevel: Level = {
+    puzzle: { size, colors: colors.map((row) => [...row]), connectivity: 'connected4' },
+    solution,
+  };
+  let bestRating = rating;
+  let bestScore = score;
   let moves = 0;
   let nodes = 0;
   if (score >= targetScore) {
-    return { level, rating, moves, nodes };
+    return { level, rating, moves, nodes, reached: true };
   }
 
   for (let attempt = 0; attempt < maxMoves; attempt += 1) {
@@ -900,19 +909,31 @@ function hillClimb(
 
     const candidateRating = rate(puzzle, { assumeUnique: true });
     const candidateScore = ratingScore(candidateRating);
-    if (candidateScore > score || (candidateScore === score && rng() < 0.05)) {
+    if (candidateScore > bestScore) {
+      bestScore = candidateScore;
+      bestRating = candidateRating;
+      bestLevel = {
+        puzzle: { size, colors: colors.map((row) => [...row]), connectivity: 'connected4' },
+        solution,
+      };
+    }
+
+    const delta = candidateScore - score;
+    const temperature = Math.max(0.05, 2 * (1 - attempt / maxMoves));
+    const accept = delta >= 0 || (annealing && rng() < Math.exp(delta / temperature));
+    if (accept) {
       rating = candidateRating;
       score = candidateScore;
       moves += 1;
       if (score >= targetScore) {
-        return { level: { puzzle, solution }, rating, moves, nodes };
+        return { level: { puzzle, solution }, rating, moves, nodes, reached: true };
       }
     } else {
       colors[move.row]![move.column] = previous;
     }
   }
 
-  return undefined;
+  return { level: bestLevel, rating: bestRating, moves, nodes, reached: bestScore >= targetScore };
 }
 
 export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
@@ -963,13 +984,14 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
       targetScore,
       maxHillMoves,
       mulberry32(seed + candidateIndex * 7919),
+      options.annealing !== false,
     );
     if (climbed === undefined) {
       continue;
     }
     moves += climbed.moves;
     nodes += climbed.nodes;
-    if (ratingScore(climbed.rating) >= targetScore) {
+    if (climbed.reached && ratingScore(climbed.rating) >= targetScore) {
       return {
         status: 'found',
         level: climbed.level,
