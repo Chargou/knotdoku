@@ -1,0 +1,36 @@
+# generated D6 11x11 sample
+# rating: D6
+# seed: 15
+# mode: sprawl-extreme
+# sizes: 2,7,2,16,14,19,24,13,12,6,6
+
+format knotdoku-level
+version 1
+id gen11-d6-015-sprawl-extreme
+size 11
+regions connected4
+colors
+EEBDDDDDDDA
+EBBBBDDGDDA
+ECBBDDDGDGG
+ECEEEEEGDGG
+EEEFFFFGGGG
+HHEFFFFFFGG
+HHHFFFFGGGG
+HJHHFFFGGGG
+HJHHFFIIKGG
+HJJHIIIIKGK
+JJIIIIIIKKK
+
+pins
+..........*
+....*......
+.*.........
+........*..
+*..........
+.....*.....
+.......*...
+...*.......
+......*....
+..*........
+.........*.

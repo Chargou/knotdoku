@@ -1,0 +1,36 @@
+# generated D6 11x11 sample
+# rating: D6
+# seed: 18
+# mode: maze-extreme
+# sizes: 17,32,3,14,1,21,7,11,8,2,5
+
+format knotdoku-level
+version 1
+id gen11-d6-018-maze-extreme
+size 11
+regions connected4
+colors
+BBBBBBBAAAA
+BBBBBDDDAAA
+BBBCCDAAAGA
+BBBCDDDAGGA
+BBDDDDDAEGA
+BBBBFDDAAGG
+BBBBFFFFFFG
+BBBFFHFFFFF
+BKHFFHFFFII
+JKHHHHHHFFI
+JKKKHHIIIII
+
+pins
+.......*...
+.*.........
+...*.......
+......*....
+........*..
+....*......
+..........*
+.....*.....
+.........*.
+*..........
+..*........

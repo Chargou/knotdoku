@@ -24,7 +24,8 @@
     "stats:random": "tsx scripts/random-level-stats.ts",
     "stats:corpus": "tsx scripts/corpus-stats.ts",
     "collect:hard": "tsx scripts/collect-hard-levels.ts",
-    "stats:shape": "tsx scripts/shape-metrics.ts"
+    "stats:shape": "tsx scripts/shape-metrics.ts",
+    "collect:d6-11": "tsx scripts/collect-d6-11.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

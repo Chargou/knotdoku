@@ -80,7 +80,7 @@ TESTING.md              test strategy
 DECISIONS.md            design decisions
 RESEARCH.md             generation research
 LEVEL_STATS.md          corpus shape/size statistics
-analysis/generated-hard/ saved hard-level research samples
+analysis/generated-hard/ saved hard-level research samples (including 18 D6 11x11)
 USER_SPEC_1.md          archived original spec
 data/lvl_img_meow/      reference screenshots (not shipped)
 levels/                 translated/bundled .kdoku levels

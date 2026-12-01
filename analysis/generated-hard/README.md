@@ -7,7 +7,8 @@ These are generated research levels, not official bundled levels.
 - Subdirectories group samples by size:
   - `n9/`
   - `n10/`
-  - root currently contains n=11 samples.
+  - `11x11-d6/` — 18 varied-generator D6 11x11 samples
+  - root currently contains four n=11 samples.
 
 Generation command:
 

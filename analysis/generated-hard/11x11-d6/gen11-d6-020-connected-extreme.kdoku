@@ -1,0 +1,36 @@
+# generated D6 11x11 sample
+# rating: D6
+# seed: 20
+# mode: connected-extreme
+# sizes: 3,13,4,20,3,9,41,10,6,10,2
+
+format knotdoku-level
+version 1
+id gen11-d6-020-connected-extreme
+size 11
+regions connected4
+colors
+AABBBBBBBCC
+FADDDBBGBGC
+FFDDDBGGBGC
+FFDDDBGGGGE
+FFFDDDDGGEE
+HFDDGGGGGGG
+HHDDGGGGGGG
+HHHDDDGGGGG
+HHHJIIGGGGG
+JJHJIIIGGGG
+JJJJJJIGKKG
+
+pins
+*..........
+......*....
+..........*
+....*......
+.........*.
+.*.........
+.......*...
+..*........
+.....*.....
+...*.......
+........*..

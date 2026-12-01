@@ -1,0 +1,36 @@
+# generated D6 11x11 sample
+# rating: D6
+# seed: 4
+# mode: wavy-varied
+# sizes: 7,5,11,25,2,18,18,14,7,13,1
+
+format knotdoku-level
+version 1
+id gen11-d6-004-wavy-varied
+size 11
+regions connected4
+colors
+DDBBBAAAAAD
+FDDBBACCCDD
+FDCCCACCDDD
+FDDDCCCDDDD
+FFFDDDDDEED
+FFFFFDGGGGG
+FFFFGGGGGGG
+FFFGGGGHHHG
+HHHGHHHHIII
+HJHHHJJJJII
+JJJJJJJKJII
+
+pins
+.....*.....
+...*.......
+......*....
+..*........
+.........*.
+*..........
+....*......
+........*..
+..........*
+.*.........
+.......*...

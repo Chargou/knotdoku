@@ -300,7 +300,7 @@ Interpretation:
 
 ### 4.7.4 Saved hard-level sample
 
-Twelve D4+/D6 generated levels were saved under `analysis/generated-hard/` (four each at n=9, n=10, n=11) with manifests. They are research samples, not official corpus levels, and are intended for shape/difficulty analysis.
+Twelve D4+/D6 generated levels were saved under `analysis/generated-hard/` (four each at n=9, n=10, n=11), plus a larger `analysis/generated-hard/11x11-d6/` set of 18 exact-D6 11×11 levels generated across connected, sprawl, wavy, and maze modes. They are research samples, not official corpus levels, and are intended for shape/difficulty analysis.
 
 ### 4.7.5 Maze seed
 
