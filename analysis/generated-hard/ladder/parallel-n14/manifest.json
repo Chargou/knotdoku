@@ -1,0 +1,40 @@
+{
+  "note": "Five 14x14 D6 levels from 8-worker parallel seed sweeps, 120s budget each.",
+  "levels": [
+    {
+      "file": "parallel-6-n14-rated-connected-varied-s1-w2.kdoku",
+      "sizes": [17, 16, 2, 30, 11, 21, 43, 3, 5, 1, 13, 17, 12, 5],
+      "min": 1,
+      "median": 13,
+      "max": 43
+    },
+    {
+      "file": "parallel-6-n14-rated-connected-varied-s17-w1.kdoku",
+      "sizes": [3, 18, 5, 17, 2, 1, 24, 27, 10, 28, 37, 17, 5, 2],
+      "min": 1,
+      "median": 17,
+      "max": 37
+    },
+    {
+      "file": "parallel-6-n14-rated-connected-varied-s25-w6.kdoku",
+      "sizes": [2, 12, 27, 23, 29, 17, 31, 14, 2, 2, 19, 3, 9, 6],
+      "min": 2,
+      "median": 14,
+      "max": 31
+    },
+    {
+      "file": "parallel-6-n14-rated-connected-varied-s33-w1.kdoku",
+      "sizes": [10, 22, 13, 16, 24, 21, 28, 9, 13, 15, 18, 3, 3, 1],
+      "min": 1,
+      "median": 15,
+      "max": 28
+    },
+    {
+      "file": "parallel-6-n14-rated-connected-varied-s9-w3.kdoku",
+      "sizes": [1, 7, 31, 39, 5, 8, 5, 3, 38, 3, 22, 20, 13, 1],
+      "min": 1,
+      "median": 8,
+      "max": 39
+    }
+  ]
+}

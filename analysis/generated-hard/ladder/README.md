@@ -65,6 +65,43 @@ tries, while 120 found one on seed 2.
 D7 **stops being practical at n=12**. Even at n=11 it depends on finding a rare
 seed: roughly 2% of targeted levels are D7.
 
+## Parallel seed search
+
+`scripts/parallel-generate.ts` runs independent seed sweeps in `worker_threads`
+and returns the first exact-tier result. On a 16-core machine with **8 workers**,
+five 14×14 D6 runs over disjoint seed ranges all succeeded within a 120 s budget:
+
+| trial | seed base | winning seed | wall time |
+| ----- | --------: | -----------: | --------: |
+| 1     |         1 |            3 |    7.45 s |
+| 2     |         9 |           12 |   13.55 s |
+| 3     |        17 |           18 |   15.68 s |
+| 4     |        25 |           31 |   29.73 s |
+| 5     |        33 |           34 |   46.39 s |
+
+- success: **5/5**
+- median: **15.68 s**
+- mean: **22.56 s**
+- max: **46.39 s**
+- std: **15.62 s**
+
+Compare with the single-threaded 14×14 run, which spent **198.4 s** on seed 2.
+The parallel win is not that a single climb got faster — the climb is still
+sequential — it is that eight independent climbs run at once, so a lucky seed
+wins early. That cuts the heavy tail dramatically.
+
+The five levels are saved in `parallel-n14/`; all validate as unique D6, with
+quite different size profiles (max region 28–43).
+
+A **15×15 D6** run with the same 8 workers and a 10-minute budget succeeded on
+seed 12 in **283.8 s (4m44s)**, after 2 attempts. It validates as unique D6, with
+sizes `[1,1,25,40,3,29,35,4,36,4,18,12,1,14,2]` and max region 40. So with 8
+workers the rough picture is:
+
+- 14×14 D6: ~16 s median (5/5)
+- 15×15 D6: ~5 min (1/1)
+- 16×16: not attempted yet
+
 ## Stop conditions
 
 - D6 n=14: the 60-second ladder stopped (two methods exceeded 60 s; one failed

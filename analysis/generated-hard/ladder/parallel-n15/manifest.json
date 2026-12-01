@@ -1,0 +1,16 @@
+{
+  "note": "15x15 D6 from an 8-worker parallel seed sweep, 10-minute budget.",
+  "levels": [
+    {
+      "file": "parallel-6-n15-rated-connected-varied-s1-w3.kdoku",
+      "seed": 12,
+      "worker": 3,
+      "attempts": 2,
+      "seconds": 283.8,
+      "sizes": [1, 1, 25, 40, 3, 29, 35, 4, 36, 4, 18, 12, 1, 14, 2],
+      "min": 1,
+      "median": 12,
+      "max": 40
+    }
+  ]
+}

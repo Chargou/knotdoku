@@ -33,7 +33,7 @@ This repository contains a playable test UI, a D0–D8 human solver with hints/r
 - Translated Meowdoku corpus: 8×8, 9×9, 10×10, and 11×11 levels bundled; one known multi-solution fixture kept for solver tests.
 - M1c polish (help screen, save/resume, colorblind patterns): not started.
 - M2c: D8 bounded search, rating, and maximum-difficulty classification — done.
-- M3a generator prototype: connected growth, maze/sprawl/path seeds and targeted repair generate unique 5×5–14×14 levels. Rating-targeted local search (best-of-k lookahead + warm restarts + memoized oracle) reaches D6 at n=9 in ~0.27 s median, n=11 in ~1.2 s median, and n=14 in 198 s with a 10-minute budget. A saved hard-level research sample is in `analysis/generated-hard/`; shape analysis is in `analysis/HARD_LEVEL_ANALYSIS.md`.
+- M3a generator prototype: connected growth, maze/sprawl/path seeds and targeted repair generate unique 5×5–15×15 levels. Rating-targeted local search (best-of-k lookahead + warm restarts + memoized oracle) reaches D6 at n=9 in ~0.27 s median and n=11 in ~1.2 s median. Single-threaded 14×14 D6 took 198 s; with 8 worker threads, 14×14 D6 is ~16 s median and 15×15 D6 took 284 s. A saved hard-level research sample is in `analysis/generated-hard/`; shape analysis is in `analysis/HARD_LEVEL_ANALYSIS.md`.
 - Reference images: `data/lvl_img_meow/` (local, git-ignored, not shipped assets).
 
 ## Development
@@ -61,6 +61,8 @@ npm run collect:d6-11 -- 18 analysis/generated-hard/11x11-d6 120
 npm run collect:diverse -- 11 6 10 analysis/generated-hard/diverse 100
 npm run bench:methods -- 11 6 12  # rank D6 methods
 npm run ladder:one -- 6 11 rated:connected:varied /tmp/ladder 60000
+# parallel seed sweep: <target> <size> <method> <workers> <budgetMs> [outDir] [seedBase]
+npm run generate:parallel -- 6 14 rated:connected:varied 8 600000 analysis/generated-hard/ladder
 bash scripts/run-size-ladder.sh   # D6/D7 size ladder until >60 s
 npm run stats:shape               # per-level JSON lines
 npm run stats:shape -- --summary  # aggregate Markdown table

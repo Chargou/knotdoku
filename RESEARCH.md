@@ -412,6 +412,18 @@ The 14×14 run exposed a validator issue: the default DFS-based uniqueness check
 
 D7 is sensitive to the repair budget: `maxMoves=120` found D7 on maze seed 2, while `maxMoves=150` found none in 153 tries. This is another sign that rare high-tier levels are seed/structure-dependent rather than smoothly searchable.
 
+### 4.7.10 Parallel seed search
+
+The search is embarrassingly parallel across seeds, although a single hill climb is sequential. `scripts/parallel-generate.ts` uses `worker_threads` to run independent seed sweeps and returns the first exact-tier level. On a 16-core machine with 8 workers, five 14×14 D6 runs all succeeded within a 120 s budget:
+
+| trials |  median |    mean |     max |     std |
+| ------ | ------: | ------: | ------: | ------: |
+| 5/5    | 15.68 s | 22.56 s | 46.39 s | 15.62 s |
+
+The single-threaded 14×14 run took 198.4 s on seed 2. The parallel run does not make one climb faster; it runs eight climbs at once, so a lucky seed wins early. The heavy tail is tamed by restarts rather than by parallelising a single search. CPU usage rises from one core (under 10% of a 16-core machine) to roughly half the machine with 8 workers.
+
+This makes larger sizes practical: 14×14 D6 is a ~16 s median job with 8 workers, and 15×15 D6 succeeded in 283.8 s (seed 12, 2 attempts) under a 10-minute budget. The 16×16 boundary has not been tested. It does not change the maximum-difficulty picture, which is still a construction/search-structure problem.
+
 ### 4.8 Conclusion
 
 Uniqueness repair and difficulty targeting are now practical up to D6, with D7 available through pool-and-filter:

@@ -1,0 +1,46 @@
+# generated with parallel seed workers
+# target: D6
+# rating: D6
+# method: rated:connected:varied
+# worker: 3
+# seedBase: 9
+# seed: 12
+# workerElapsedMs: 13409
+# wallMs: 13547
+
+format knotdoku-level
+version 1
+id parallel-6-n14-rated-connected-varied-s9-w3
+size 14
+regions connected4
+colors
+BBBBBCCCCADDDD
+BCCCBCCCCDDDDD
+CCCCCCCCCDDDDD
+CCCCCCCDDDDDDD
+GCCCFFCDDEEEKK
+GGFFFDDDEEKKKK
+GLFDDDDDDDDDKK
+GLFFDDDIHHHIKK
+JLLIIDIIIIIIIK
+JJLIIIIIIIIIIK
+LLLLLIIIIIIIKK
+LLLMMIIIMIIIIK
+LLMMMMIIMIKKKK
+LLLLLMMMMMKKKN
+
+pins
+.........*....
+....*.........
+......*.......
+........*.....
+...........*..
+...*..........
+*.............
+..........*...
+.......*......
+.*............
+............*.
+..*...........
+.....*........
+.............*
