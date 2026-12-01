@@ -29,7 +29,8 @@
     "collect:diverse": "tsx scripts/collect-diverse.ts",
     "ladder:one": "tsx scripts/ladder-one.ts",
     "bench:methods": "tsx scripts/benchmark-methods.ts",
-    "generate:parallel": "tsx scripts/parallel-generate.ts"
+    "generate:parallel": "tsx scripts/parallel-generate.ts",
+    "mutate:level": "tsx scripts/mutate-level.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
