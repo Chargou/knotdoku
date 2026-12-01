@@ -142,6 +142,33 @@ describe('row-band generator prototype', () => {
     expect(maze.rating?.status).toBe('rated');
   });
 
+  it('supports Hamiltonian-path and spiral seeds', () => {
+    const path = generateTargeted({
+      size: 9,
+      seed: 1,
+      maxAttempts: 5,
+      seedMode: 'path',
+      rateResult: true,
+    });
+    const spiral = generateTargeted({
+      size: 9,
+      seed: 1,
+      maxAttempts: 5,
+      seedMode: 'spiral',
+      rateResult: true,
+    });
+
+    expect(path.status).toBe('found');
+    expect(spiral.status).toBe('found');
+    if (path.level === undefined || spiral.level === undefined) {
+      throw new Error('expected generated levels');
+    }
+    expect(validateLevel(path.level).uniqueness?.status).toBe('unique');
+    expect(validateLevel(spiral.level).uniqueness?.status).toBe('unique');
+    expect(path.rating?.status).toBe('rated');
+    expect(spiral.rating?.status).toBe('rated');
+  });
+
   it('can hill-climb toward a requested rating', () => {
     const result = generateRated({
       size: 9,

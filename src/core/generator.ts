@@ -8,7 +8,7 @@ import { solve } from './solver';
 import type { SolverTier } from './solver';
 
 export type GrowthMode = 'uniform' | 'varied' | 'extreme';
-export type TargetedSeedMode = 'connected' | 'wavy' | 'sprawl' | 'maze';
+export type TargetedSeedMode = 'connected' | 'wavy' | 'sprawl' | 'maze' | 'path' | 'spiral';
 
 export interface GeneratorOptions {
   readonly size: number;
@@ -654,6 +654,157 @@ function growMazeSeed(
   return colors;
 }
 
+function snakePath(size: number): number[] {
+  const path: number[] = [];
+  for (let row = 0; row < size; row += 1) {
+    if (row % 2 === 0) {
+      for (let column = 0; column < size; column += 1) {
+        path.push(row * size + column);
+      }
+    } else {
+      for (let column = size - 1; column >= 0; column -= 1) {
+        path.push(row * size + column);
+      }
+    }
+  }
+  return path;
+}
+
+/**
+ * Random Hamiltonian path via backbite moves. Each move adds an edge from an
+ * endpoint to a random neighbour and removes the edge that closes the cycle,
+ * so the result is always a valid path and construction stays O(n^2).
+ */
+function backbitePath(size: number, rng: Rng, steps: number): number[] {
+  const path = snakePath(size);
+  const position = new Array<number>(size * size).fill(0);
+  path.forEach((cell, index) => {
+    position[cell] = index;
+  });
+
+  const reverse = (from: number, to: number): void => {
+    for (let left = from, right = to; left < right; left += 1, right -= 1) {
+      const temporary = path[left]!;
+      path[left] = path[right]!;
+      path[right] = temporary;
+      position[path[left]!] = left;
+      position[path[right]!] = right;
+    }
+  };
+
+  for (let step = 0; step < steps; step += 1) {
+    const fromHead = rng() < 0.5;
+    const endIndex = fromHead ? 0 : path.length - 1;
+    const endCell = path[endIndex];
+    if (endCell === undefined) {
+      break;
+    }
+    const row = Math.floor(endCell / size);
+    const column = endCell % size;
+    const neighbours = orthogonalNeighbours(size, row, column);
+    const neighbour = neighbours[randomInt(rng, neighbours.length)];
+    if (neighbour === undefined) {
+      continue;
+    }
+    const joinIndex = position[neighbour]!;
+    if (fromHead) {
+      if (joinIndex <= 1) {
+        continue;
+      }
+      reverse(0, joinIndex - 1);
+    } else {
+      if (joinIndex >= path.length - 2) {
+        continue;
+      }
+      reverse(joinIndex + 1, path.length - 1);
+    }
+  }
+  return path;
+}
+
+function spiralPath(size: number): number[] {
+  const path: number[] = [];
+  let top = 0;
+  let bottom = size - 1;
+  let left = 0;
+  let right = size - 1;
+  while (top <= bottom && left <= right) {
+    for (let column = left; column <= right; column += 1) {
+      path.push(top * size + column);
+    }
+    top += 1;
+    for (let row = top; row <= bottom; row += 1) {
+      path.push(row * size + right);
+    }
+    right -= 1;
+    if (top <= bottom) {
+      for (let column = right; column >= left; column -= 1) {
+        path.push(bottom * size + column);
+      }
+      bottom -= 1;
+    }
+    if (left <= right) {
+      for (let row = bottom; row >= top; row -= 1) {
+        path.push(row * size + left);
+      }
+      left += 1;
+    }
+  }
+  return path;
+}
+
+/** Cuts a Hamiltonian path into contiguous segments, one per solution star. */
+function partitionAlongPath(
+  size: number,
+  solution: readonly number[],
+  path: readonly number[],
+): number[][] {
+  const position = new Array<number>(size * size).fill(0);
+  path.forEach((cell, index) => {
+    position[cell] = index;
+  });
+  const starPositions: number[] = [];
+  for (let row = 0; row < size; row += 1) {
+    const column = solution[row];
+    if (column !== undefined) {
+      starPositions.push(position[row * size + column]!);
+    }
+  }
+  starPositions.sort((a, b) => a - b);
+
+  const bounds: number[] = [0];
+  for (let index = 1; index < starPositions.length; index += 1) {
+    const previous = starPositions[index - 1]!;
+    const current = starPositions[index]!;
+    bounds.push(Math.floor((previous + current) / 2) + 1);
+  }
+  bounds.push(size * size);
+
+  const colors = Array.from({ length: size }, () => Array<number>(size).fill(-1));
+  for (let color = 0; color < size; color += 1) {
+    const start = bounds[color] ?? 0;
+    const end = bounds[color + 1] ?? size * size;
+    for (let index = start; index < end; index += 1) {
+      const cell = path[index];
+      if (cell === undefined) {
+        continue;
+      }
+      colors[Math.floor(cell / size)]![cell % size] = color;
+    }
+  }
+  return colors;
+}
+
+function growPathSeed(
+  size: number,
+  solution: readonly number[],
+  rng: Rng,
+  spiral: boolean,
+): number[][] {
+  const path = spiral ? spiralPath(size) : backbitePath(size, rng, size * size * 6);
+  return partitionAlongPath(size, solution, path);
+}
+
 function generateWithSeed(
   options: GeneratorOptions,
   seedFactory: SeedFactory,
@@ -935,7 +1086,9 @@ export function generateTargeted(options: TargetedGeneratorOptions): GeneratorRe
         ? growWavySeed(size, solution, rng)
         : seedMode === 'maze'
           ? growMazeSeed(size, solution, rng, growthMode)
-          : growConnectedSeed(size, solution, rng, growthMode, seedMode === 'sprawl');
+          : seedMode === 'path' || seedMode === 'spiral'
+            ? growPathSeed(size, solution, rng, seedMode === 'spiral')
+            : growConnectedSeed(size, solution, rng, growthMode, seedMode === 'sprawl');
     const repaired = repairTargeted(seed, size, solution, maxMoves, rng);
     moves += repaired.moves;
     nodes += repaired.nodes;
