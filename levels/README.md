@@ -32,3 +32,14 @@ The same oracle can be run from the CLI:
 ```bash
 npm run validate:level -- levels/your-level.kdoku
 ```
+
+## Render previews
+
+Render a single level or a folder of levels to PNG (no third-party Python packages):
+
+```bash
+python3 scripts/render_level.py levels/example-5.kdoku /tmp/example.png
+python3 scripts/render_level.py levels/ /tmp/level-previews/
+```
+
+Folder mode renders every direct `.kdoku` file to `<name>.png`.

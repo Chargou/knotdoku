@@ -68,6 +68,17 @@ python3 scripts/level_editor.py
 
 It needs no third-party Python packages. It supports color painting, pin placement, optional pins export, undo/redo, basic validation, and opening reference images in the system image viewer. Keyboard: arrows move the cursor, Space paints, holding Space while moving paints a stroke, Enter toggles a pin, Tab / Shift+Tab cycle the active color, `V` runs basic validation, and `U` runs the uniqueness oracle (via the project's Node toolchain).
 
+## Level previews
+
+Render one level or a whole folder to PNG (standard library only):
+
+```bash
+python3 scripts/render_level.py levels/example-5.kdoku /tmp/example.png
+python3 scripts/render_level.py levels/ /tmp/level-previews/
+```
+
+For a folder, every direct `.kdoku` file is rendered to `<name>.png`. The renderer draws region colors, region borders, and solution pins.
+
 ## Repository layout
 
 ```text
