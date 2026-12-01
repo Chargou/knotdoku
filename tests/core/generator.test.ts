@@ -163,6 +163,27 @@ describe('row-band generator prototype', () => {
     );
   });
 
+  it('supports lookahead and warm restarts while targeting a rating', () => {
+    const result = generateRated({
+      size: 8,
+      seed: 1,
+      targetTier: 3,
+      maxCandidates: 2,
+      maxHillMoves: 20,
+      lookahead: 2,
+      warmRestarts: 1,
+      rateResult: true,
+    });
+    expect(result.status).toBe('found');
+    if (result.level === undefined || result.rating === undefined) {
+      throw new Error('expected a rated level');
+    }
+    const validation = validateLevel(result.level);
+    expect(validation.ok).toBe(true);
+    expect(validation.uniqueness?.status).toBe('unique');
+    expect(result.rating.status).toBe('rated');
+  });
+
   it('is deterministic for a fixed seed', () => {
     const first = generateRowBand({ size: 6, seed: 2, maxAttempts: 20 });
     const second = generateRowBand({ size: 6, seed: 2, maxAttempts: 20 });

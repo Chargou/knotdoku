@@ -1,7 +1,13 @@
 import { writeFileSync } from 'node:fs';
-import { generateConnected, generateRowBand, generateTargeted } from '../src/core/generator';
+import {
+  generateConnected,
+  generateRated,
+  generateRowBand,
+  generateTargeted,
+} from '../src/core/generator';
 import type { GrowthMode, TargetedSeedMode } from '../src/core/generator';
 import { ratingLabel } from '../src/core/rating';
+import type { SolverTier } from '../src/core/solver';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -11,11 +17,18 @@ function main(): void {
   const seed = Number(args[1] ?? 1);
   const maxAttempts = Number(args[2] ?? 40);
   const output = args[3];
-  const method = args[4] === 'connected' || args[4] === 'targeted' ? args[4] : 'row-band';
+  const method =
+    args[4] === 'connected' || args[4] === 'targeted' || args[4] === 'rated' ? args[4] : 'row-band';
   const seedMode: TargetedSeedMode =
     args[5] === 'wavy' || args[5] === 'sprawl' || args[5] === 'maze' ? args[5] : 'connected';
   const growthMode: GrowthMode =
     args[6] === 'uniform' || args[6] === 'extreme' ? args[6] : 'varied';
+  const requestedTier = Number(args[7] ?? 6);
+  const targetTier = (
+    Number.isFinite(requestedTier) ? Math.max(0, Math.min(8, Math.floor(requestedTier))) : 6
+  ) as SolverTier;
+  const lookahead = Number(args[8] ?? 6);
+  const warmRestarts = Number(args[9] ?? 2);
 
   const result =
     method === 'connected'
@@ -29,11 +42,27 @@ function main(): void {
             seedMode,
             growthMode,
           })
-        : generateRowBand({ size, seed, maxAttempts, rateResult: true });
+        : method === 'rated'
+          ? generateRated({
+              size,
+              seed,
+              targetTier,
+              seedMode,
+              growthMode,
+              lookahead,
+              warmRestarts,
+              rateResult: true,
+            })
+          : generateRowBand({ size, seed, maxAttempts, rateResult: true });
 
   console.log(`method: ${method}`);
-  if (method === 'targeted') {
+  if (method === 'targeted' || method === 'rated') {
     console.log(`seed: ${seedMode}; growth: ${growthMode}`);
+  }
+  if (method === 'rated') {
+    console.log(
+      `target tier: ${targetTier}; lookahead: ${lookahead}; warm restarts: ${warmRestarts}`,
+    );
   }
   console.log(`status: ${result.status}`);
   console.log(`attempts: ${result.metrics.attempts}`);

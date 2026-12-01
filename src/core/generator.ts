@@ -1,8 +1,10 @@
+import { createEmptyState } from './model';
 import type { Level, Puzzle } from './model';
-import { solveExhaustive } from './exhaustive';
+import { solveExhaustiveFast } from './exhaustive';
 import type { UniquenessStatus } from './exhaustive';
 import { rate, ratingScore } from './rating';
 import type { RatingResult } from './rating';
+import { solve } from './solver';
 import type { SolverTier } from './solver';
 
 export type GrowthMode = 'uniform' | 'varied' | 'extreme';
@@ -27,6 +29,10 @@ export interface RatedGeneratorOptions extends TargetedGeneratorOptions {
   readonly requireMax?: boolean;
   readonly maxCandidates?: number;
   readonly maxHillMoves?: number;
+  /** Candidate moves evaluated per hill-climb step. Defaults to 6. */
+  readonly lookahead?: number;
+  /** Extra hill climbs that resume from an improved level. Defaults to 2. */
+  readonly warmRestarts?: number;
   readonly annealing?: boolean;
 }
 
@@ -871,7 +877,7 @@ function repairTargeted(
   let nodes = 0;
   for (; moves < maxMoves; moves += 1) {
     const puzzle: Puzzle = { size, colors: current, connectivity: 'connected4' };
-    const result = solveExhaustive(puzzle, { maxSolutions: 4, maxNodes: 10_000_000 });
+    const result = solveExhaustiveFast(puzzle, { maxSolutions: 4, maxNodes: 10_000_000 });
     nodes += result.nodes;
     if (result.status === 'unique') {
       return { colors: current, status: 'unique', moves, nodes };
@@ -974,10 +980,45 @@ export function generateTargeted(options: TargetedGeneratorOptions): GeneratorRe
 
 interface HillClimbResult {
   readonly level: Level;
-  readonly rating: RatingResult;
+  readonly rating?: RatingResult;
   readonly moves: number;
   readonly nodes: number;
   readonly reached: boolean;
+  readonly bestScore: number;
+}
+
+interface ClimbMove {
+  readonly row: number;
+  readonly column: number;
+  readonly color: number;
+}
+
+/**
+ * Cheap search score: solves with the tier capped at the target. A unique
+ * candidate that would need a higher tier returns `cap + 0.5` instead, so the
+ * climb does not pay for D7/D8 work it is not looking for.
+ */
+function searchScore(puzzle: Puzzle, cap: SolverTier): number {
+  const result = solve(puzzle, createEmptyState(puzzle.size), { maxTier: cap, maxD8Depth: 2 });
+  if (result.status === 'solved') {
+    if (result.steps.some((step) => step.technique === 'D8.2')) {
+      return 8.2;
+    }
+    if (result.steps.some((step) => step.technique === 'D8.1')) {
+      return 8.1;
+    }
+    let tier = 0;
+    for (const step of result.steps) {
+      if (step.tier > tier) {
+        tier = step.tier;
+      }
+    }
+    return tier;
+  }
+  if (cap >= 8 && result.status === 'stuck') {
+    return 9;
+  }
+  return cap + 0.5;
 }
 
 function hillClimb(
@@ -986,12 +1027,18 @@ function hillClimb(
   maxMoves: number,
   rng: Rng,
   annealing: boolean,
+  lookahead = 1,
 ): HillClimbResult | undefined {
   const solution = level.solution;
   if (solution === undefined) {
     return undefined;
   }
   const size = level.puzzle.size;
+  const cap = Math.min(8, Math.max(0, Math.ceil(targetScore))) as SolverTier;
+  // `searchScore` reports cap + 0.5 for a board that needs a higher tier. That is
+  // useful for exploration but must not count as reaching the target.
+  const reachesTarget = (value: number): boolean =>
+    targetScore >= 9 ? value >= 9 : value >= targetScore && value < cap + 0.5;
   const stars = new Set<number>();
   for (let row = 0; row < size; row += 1) {
     const column = solution[row];
@@ -1001,22 +1048,41 @@ function hillClimb(
   }
 
   const colors = level.puzzle.colors.map((row) => [...row]);
-  let rating = rate({ size, colors, connectivity: 'connected4' }, { assumeUnique: true });
-  let score = ratingScore(rating);
+  let score = searchScore(level.puzzle, cap);
   let bestLevel: Level = {
     puzzle: { size, colors: colors.map((row) => [...row]), connectivity: 'connected4' },
     solution,
   };
-  let bestRating = rating;
   let bestScore = score;
   let moves = 0;
   let nodes = 0;
-  if (score >= targetScore) {
-    return { level, rating, moves, nodes, reached: true };
+  if (reachesTarget(score)) {
+    const rating = rate(level.puzzle, { assumeUnique: true });
+    if (reachesTarget(ratingScore(rating))) {
+      return { level, rating, moves, nodes, reached: true, bestScore: score };
+    }
   }
 
+  const evaluate = (move: ClimbMove): number | undefined => {
+    const previous = colors[move.row]?.[move.column];
+    if (previous === undefined) {
+      return undefined;
+    }
+    colors[move.row]![move.column] = move.color;
+    const puzzle: Puzzle = { size, colors, connectivity: 'connected4' };
+    const unique = solveExhaustiveFast(puzzle, { maxNodes: 5_000_000 });
+    nodes += unique.nodes;
+    if (unique.status !== 'unique') {
+      colors[move.row]![move.column] = previous;
+      return undefined;
+    }
+    const candidateScore = searchScore(puzzle, cap);
+    colors[move.row]![move.column] = previous;
+    return candidateScore;
+  };
+
   for (let attempt = 0; attempt < maxMoves; attempt += 1) {
-    const candidates: { row: number; column: number; color: number }[] = [];
+    const candidates: ClimbMove[] = [];
     for (let row = 0; row < size; row += 1) {
       for (let column = 0; column < size; column += 1) {
         if (stars.has(row * size + column)) {
@@ -1040,57 +1106,104 @@ function hillClimb(
       break;
     }
 
-    const move = candidates[randomInt(rng, candidates.length)];
-    if (move === undefined) {
-      break;
+    let best: { move: ClimbMove; score: number } | undefined;
+    const sampleCount = Math.min(lookahead, candidates.length);
+    const sampled = new Set<number>();
+    while (sampled.size < sampleCount) {
+      sampled.add(randomInt(rng, candidates.length));
     }
-    const previous = colors[move.row]?.[move.column];
-    if (previous === undefined) {
-      continue;
+    let hit: ClimbMove | undefined;
+    for (const index of sampled) {
+      const move = candidates[index];
+      if (move === undefined) continue;
+      const candidateScore = evaluate(move);
+      if (candidateScore === undefined) continue;
+      if (reachesTarget(candidateScore)) {
+        hit = move;
+        break;
+      }
+      if (best === undefined || candidateScore > best.score) {
+        best = { move, score: candidateScore };
+      }
     }
-    colors[move.row]![move.column] = move.color;
-    const puzzle: Puzzle = { size, colors, connectivity: 'connected4' };
-    const unique = solveExhaustive(puzzle, { maxSolutions: 2, maxNodes: 5_000_000 });
-    nodes += unique.nodes;
-    if (unique.status !== 'unique') {
-      colors[move.row]![move.column] = previous;
+    if (hit !== undefined) {
+      const previousColor = colors[hit.row]?.[hit.column];
+      if (previousColor === undefined) {
+        continue;
+      }
+      colors[hit.row]![hit.column] = hit.color;
+      const finalPuzzle: Puzzle = {
+        size,
+        colors: colors.map((row) => [...row]),
+        connectivity: 'connected4',
+      };
+      const rating = rate(finalPuzzle, { assumeUnique: true });
+      if (reachesTarget(ratingScore(rating))) {
+        return {
+          level: { puzzle: finalPuzzle, solution },
+          rating,
+          moves: moves + 1,
+          nodes,
+          reached: true,
+          bestScore: ratingScore(rating),
+        };
+      }
+      colors[hit.row]![hit.column] = previousColor;
+    }
+    if (best === undefined) {
       continue;
     }
 
-    const candidateRating = rate(puzzle, { assumeUnique: true });
-    const candidateScore = ratingScore(candidateRating);
-    if (candidateScore > bestScore) {
-      bestScore = candidateScore;
-      bestRating = candidateRating;
+    const previous = colors[best.move.row]?.[best.move.column];
+    if (previous === undefined) {
+      continue;
+    }
+    colors[best.move.row]![best.move.column] = best.move.color;
+    if (best.score > bestScore) {
+      bestScore = best.score;
       bestLevel = {
         puzzle: { size, colors: colors.map((row) => [...row]), connectivity: 'connected4' },
         solution,
       };
     }
 
-    const delta = candidateScore - score;
+    const delta = best.score - score;
     const temperature = Math.max(0.05, 2 * (1 - attempt / maxMoves));
     const accept = delta >= 0 || (annealing && rng() < Math.exp(delta / temperature));
     if (accept) {
-      rating = candidateRating;
-      score = candidateScore;
+      score = best.score;
       moves += 1;
-      if (score >= targetScore) {
-        return { level: { puzzle, solution }, rating, moves, nodes, reached: true };
+      if (reachesTarget(score)) {
+        const finalPuzzle: Puzzle = {
+          size,
+          colors: colors.map((row) => [...row]),
+          connectivity: 'connected4',
+        };
+        const rating = rate(finalPuzzle, { assumeUnique: true });
+        if (reachesTarget(ratingScore(rating))) {
+          return {
+            level: { puzzle: finalPuzzle, solution },
+            rating,
+            moves,
+            nodes,
+            reached: true,
+            bestScore: score,
+          };
+        }
       }
     } else {
-      colors[move.row]![move.column] = previous;
+      colors[best.move.row]![best.move.column] = previous;
     }
   }
 
-  return { level: bestLevel, rating: bestRating, moves, nodes, reached: bestScore >= targetScore };
+  return { level: bestLevel, moves, nodes, reached: false, bestScore };
 }
 
 export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
   const targetTier = options.targetTier ?? 0;
   const targetScore = options.requireMax === true ? 9 : targetTier;
-  const maxCandidates = options.maxCandidates ?? 12;
-  const maxHillMoves = options.maxHillMoves ?? 300;
+  const maxCandidates = options.maxCandidates ?? 3;
+  const maxHillMoves = options.maxHillMoves ?? 30;
   const seed = options.seed ?? 1;
   let attempts = 0;
   let moves = 0;
@@ -1100,8 +1213,8 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
     const candidate = generateTargeted({
       size: options.size,
       seed: seed + candidateIndex * 1009,
-      maxAttempts: options.maxAttempts ?? 5,
-      maxMoves: options.maxMoves ?? 250,
+      maxAttempts: options.maxAttempts ?? 6,
+      maxMoves: options.maxMoves ?? 120,
       growthMode: options.growthMode ?? 'varied',
       seedMode: options.seedMode ?? 'connected',
       rateResult: true,
@@ -1129,32 +1242,48 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
       };
     }
 
-    const climbed = hillClimb(
-      candidate.level,
-      targetScore,
-      maxHillMoves,
-      mulberry32(seed + candidateIndex * 7919),
-      options.annealing !== false,
-    );
-    if (climbed === undefined) {
-      continue;
-    }
-    moves += climbed.moves;
-    nodes += climbed.nodes;
-    if (climbed.reached && ratingScore(climbed.rating) >= targetScore) {
-      return {
-        status: 'found',
-        level: climbed.level,
-        rating: climbed.rating,
-        metrics: {
-          attempts,
-          moves,
-          placements: 0,
-          initialRainbow: 0,
-          finalRainbow: 1,
-          oracleNodes: nodes,
-        },
-      };
+    let currentLevel = candidate.level;
+    const cap = Math.min(8, Math.max(0, Math.ceil(targetScore))) as SolverTier;
+    let currentScore = searchScore(candidate.level.puzzle, cap);
+    const warmRestarts = Math.max(0, options.warmRestarts ?? 2);
+    for (let round = 0; round <= warmRestarts; round += 1) {
+      const climbed = hillClimb(
+        currentLevel,
+        targetScore,
+        maxHillMoves,
+        mulberry32(seed + candidateIndex * 7919 + round * 104_729),
+        options.annealing !== false,
+        Math.max(1, options.lookahead ?? 6),
+      );
+      if (climbed === undefined) {
+        break;
+      }
+      moves += climbed.moves;
+      nodes += climbed.nodes;
+      if (
+        climbed.reached &&
+        climbed.rating !== undefined &&
+        ratingScore(climbed.rating) >= targetScore
+      ) {
+        return {
+          status: 'found',
+          level: climbed.level,
+          rating: climbed.rating,
+          metrics: {
+            attempts,
+            moves,
+            placements: 0,
+            initialRainbow: 0,
+            finalRainbow: 1,
+            oracleNodes: nodes,
+          },
+        };
+      }
+      if (round === warmRestarts || climbed.bestScore <= currentScore) {
+        break;
+      }
+      currentLevel = climbed.level;
+      currentScore = climbed.bestScore;
     }
   }
 

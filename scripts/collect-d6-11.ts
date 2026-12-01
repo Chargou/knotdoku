@@ -84,8 +84,6 @@ function main(): void {
       size: 11,
       seed,
       targetTier: 6,
-      maxCandidates: 4,
-      maxHillMoves: 300,
       growthMode: mode.growthMode,
       seedMode: mode.seedMode,
       rateResult: true,

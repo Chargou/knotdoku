@@ -17,6 +17,149 @@ export interface ExhaustiveOptions {
 
 const DEFAULT_MAX_SOLUTIONS = 2;
 const DEFAULT_MAX_NODES = 10_000_000;
+const MAX_DP_SIZE = 24;
+
+function popcount(value: number): number {
+  let bits = value - ((value >> 1) & 0x55555555);
+  bits = (bits & 0x33333333) + ((bits >> 2) & 0x33333333);
+  bits = (bits + (bits >> 4)) & 0x0f0f0f0f;
+  return (bits * 0x01010101) >> 24;
+}
+
+/**
+ * Memoized search that answers uniqueness (or collects a small number of
+ * solutions). Identical states (same used columns, used colors and previous
+ * column) share a memoized completion count, so near-unique boards do not
+ * re-explore the same suffix.
+ */
+export function solveExhaustiveFast(
+  puzzle: Puzzle,
+  options: { readonly maxSolutions?: number; readonly maxNodes?: number } = {},
+): UniquenessResult {
+  const size = puzzle.size;
+  if (!Number.isInteger(size) || size < 1) {
+    throw new RangeError(`Invalid board size: ${size}`);
+  }
+  const requested = options.maxSolutions ?? 2;
+  if (!Number.isInteger(requested) || requested < 2) {
+    throw new RangeError('maxSolutions must be an integer of at least 2');
+  }
+  if (size > MAX_DP_SIZE || requested > 16) {
+    return solveExhaustive(puzzle, options);
+  }
+
+  const maxNodes = options.maxNodes ?? DEFAULT_MAX_NODES;
+  if (!Number.isInteger(maxNodes) || maxNodes < 0) {
+    throw new RangeError('maxNodes must be a non-negative integer');
+  }
+
+  const cap = Math.min(requested, 16);
+  const colorBase = 1 << size;
+  const stateStride = size + 1;
+  const memo = new Map<number, number>();
+  let nodes = 0;
+  let aborted = false;
+
+  const stateKey = (usedColumns: number, usedColors: number, lastColumn: number): number =>
+    (usedColumns * colorBase + usedColors) * stateStride + (lastColumn + 1);
+
+  const count = (usedColumns: number, usedColors: number, lastColumn: number): number => {
+    nodes += 1;
+    if (nodes > maxNodes) {
+      aborted = true;
+      return 0;
+    }
+    const row = popcount(usedColumns);
+    if (row === size) {
+      return 1;
+    }
+    const key = stateKey(usedColumns, usedColors, lastColumn);
+    const cached = memo.get(key);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const colorRow = puzzle.colors[row];
+    if (colorRow === undefined) {
+      throw new RangeError(`Missing color row ${row}`);
+    }
+    let total = 0;
+    for (let column = 0; column < size; column += 1) {
+      const columnBit = 1 << column;
+      if ((usedColumns & columnBit) !== 0) {
+        continue;
+      }
+      if (row > 0 && Math.abs(column - lastColumn) <= 1) {
+        continue;
+      }
+      const color = colorRow[column];
+      if (color === undefined || !Number.isInteger(color) || color < 0 || color >= size) {
+        throw new RangeError(`Invalid color at (${row}, ${column})`);
+      }
+      const colorBit = 1 << color;
+      if ((usedColors & colorBit) !== 0) {
+        continue;
+      }
+      total += count(usedColumns | columnBit, usedColors | colorBit, column);
+      if (total >= cap) {
+        total = cap;
+        break;
+      }
+    }
+    if (!aborted) {
+      memo.set(key, total);
+    }
+    return total;
+  };
+
+  const total = count(0, 0, -2);
+  if (aborted) {
+    return { status: 'unknown', solutions: [], nodes };
+  }
+  if (total === 0) {
+    return { status: 'none', solutions: [], nodes };
+  }
+
+  const solutions: number[][] = [];
+  const prefix: number[] = [];
+  const enumerate = (usedColumns: number, usedColors: number, lastColumn: number): void => {
+    if (solutions.length >= cap) {
+      return;
+    }
+    const row = popcount(usedColumns);
+    if (row === size) {
+      solutions.push(prefix.slice());
+      return;
+    }
+    const colorRow = puzzle.colors[row];
+    if (colorRow === undefined) {
+      throw new RangeError(`Missing color row ${row}`);
+    }
+    for (let column = 0; column < size; column += 1) {
+      const columnBit = 1 << column;
+      if ((usedColumns & columnBit) !== 0) continue;
+      if (row > 0 && Math.abs(column - lastColumn) <= 1) continue;
+      const color = colorRow[column];
+      if (color === undefined) continue;
+      const colorBit = 1 << color;
+      if ((usedColors & colorBit) !== 0) continue;
+      const nextColumns = usedColumns | columnBit;
+      const nextColors = usedColors | colorBit;
+      const childCount =
+        row + 1 === size ? 1 : (memo.get(stateKey(nextColumns, nextColors, column)) ?? 0);
+      if (childCount === 0) continue;
+      prefix.push(column);
+      enumerate(nextColumns, nextColors, column);
+      prefix.pop();
+      if (solutions.length >= cap) {
+        return;
+      }
+    }
+  };
+  enumerate(0, 0, -2);
+
+  return { status: solutions.length >= 2 ? 'multiple' : 'unique', solutions, nodes };
+}
 
 /**
  * Enumerates solutions by assigning one column per row. This is the same

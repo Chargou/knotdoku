@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseLevel } from '../../src/core/level';
-import { solveExhaustive } from '../../src/core/exhaustive';
+import { solveExhaustive, solveExhaustiveFast } from '../../src/core/exhaustive';
 
 const exampleText = readFileSync(new URL('../../levels/example-5.kdoku', import.meta.url), 'utf8');
 
@@ -59,5 +59,52 @@ describe('solveExhaustive', () => {
 
     expect(result.status).toBe('multiple');
     expect(result.solutions).toHaveLength(2);
+  });
+});
+
+describe('solveExhaustiveFast', () => {
+  it('finds the unique solution of the example', () => {
+    const level = parseLevel(exampleText);
+    const result = solveExhaustiveFast(level.puzzle);
+
+    expect(result.status).toBe('unique');
+    expect(result.solutions).toHaveLength(1);
+    expect(result.solutions[0]).toEqual([0, 2, 4, 1, 3]);
+  });
+
+  it('agrees with the exhaustive search on multiple and none cases', () => {
+    expect(solveExhaustiveFast(rowColoredLevel(5).puzzle).status).toBe('multiple');
+    expect(solveExhaustiveFast(rowColoredLevel(2).puzzle).status).toBe('none');
+    expect(solveExhaustiveFast(rowColoredLevel(3).puzzle).status).toBe('none');
+  });
+
+  it('reports unknown when the node budget is exhausted', () => {
+    const level = rowColoredLevel(5);
+    const result = solveExhaustiveFast(level.puzzle, { maxNodes: 0 });
+
+    expect(result.status).toBe('unknown');
+    expect(result.solutions).toHaveLength(0);
+  });
+
+  it('collects several solutions when asked', () => {
+    const level = rowColoredLevel(5);
+    const result = solveExhaustiveFast(level.puzzle, { maxSolutions: 4 });
+
+    expect(result.status).toBe('multiple');
+    expect(result.solutions).toHaveLength(4);
+    expect(result.solutions[0]).not.toEqual(result.solutions[1]);
+  });
+
+  it('agrees with the exhaustive search on the bundled corpus', () => {
+    for (const name of ['example-5.kdoku', 'meow1.kdoku', 'meow7.kdoku']) {
+      const text = readFileSync(new URL(`../../levels/${name}`, import.meta.url), 'utf8');
+      const puzzle = parseLevel(text).puzzle;
+      const fast = solveExhaustiveFast(puzzle);
+      const full = solveExhaustive(puzzle, { maxSolutions: 2 });
+      expect(fast.status).toBe(full.status);
+      if (fast.status === 'unique') {
+        expect(fast.solutions).toHaveLength(1);
+      }
+    }
   });
 });
