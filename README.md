@@ -57,9 +57,12 @@ npm run stats:random -- 8 uniform 5000 309
 npm run stats:corpus
 npm run collect:hard -- 11 4 4 analysis/generated-hard 20
 npm run collect:d6-11 -- 18 analysis/generated-hard/11x11-d6 120
+npm run collect:diverse -- 11 6 10 analysis/generated-hard/diverse 100
 npm run stats:shape               # per-level JSON lines
 npm run stats:shape -- --summary  # aggregate Markdown table
 ```
+
+Seed modes for `targeted`/`rated`: `connected`, `sprawl`, `maze`, `path`, `spiral`, `wavy`.
 
 The playable test UI, core validation/oracle, D0–D8 solver, hints, rating, translated corpus, and row-band generator prototype are implemented. Remaining work is generator research, packaging, and accessibility polish; see `MILESTONES.md`.
 

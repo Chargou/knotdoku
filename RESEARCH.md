@@ -347,23 +347,50 @@ With the new defaults across sizes:
 
 This is roughly a 2.5–3× improvement in expected time at n=11, but still not sub-second on the development machine. n=9 D6 is comfortably sub-second.
 
+### 4.7.8 Path, spiral and constructivist experiments
+
+**Hamiltonian-path seed (`path`).** A snake path is randomized with backbite moves, then cut into contiguous segments, one per solution star. This is O(n²) to build and yields long, winding regions. Across 15 seeds at n=11 it found 14/15 unique levels (median 431 ms) and included D4 and D7 samples. One D6 result had region sizes `[18,21,8,12,10,11,17,5,8,5,6]` — minimum size 5, again confirming that hard levels do not need tiny regions.
+
+**Spiral seed (`spiral`).** The same path partitioning on a deterministic spiral. It was clearly worse: 8/15 unique, median 1.1 s, mostly D0–D3. Kept as an optional shape family, not a default.
+
+**Constructive triangular families.** Colourings of the form `max(r, q)` or `min(r, q)`, where `q` is the column’s rank in the solution order, are unique by construction and rated D0, but they are _never connected_. Exhaustive checks over all permutations for n=6, 7, 8 found **zero** connected cases. Row/column permutations cannot repair this because the triangular argument depends on the rank order. A genuinely constructive connected family would need gadget composition, not a simple coordinate formula.
+
+**Connectivizing hard random levels.** Random non-contiguous colorings are a good source of hard levels at tiny sizes:
+
+|   n | unique / 120 random | tiers among unique |
+| --: | ------------------: | ------------------ |
+|   6 |                  23 | 22×D6, 1×D2        |
+|   7 |                   3 | 2×D6, 1×D7         |
+|   8 |                   0 | —                  |
+|   9 |                   0 | —                  |
+
+A greedy region-connectivization pass (recolour shortest paths between components, protecting stars) failed on all 169 tested n=7 D6/D7 candidates: it either oscillated between disconnecting colours or exhausted its budget. Even a successful pass would remove the scattering that caused the difficulty. This confirms method 7 is diagnostic only.
+
+**D7 and max rarity.** Pool-and-filter over 50 targeted n=11 levels found about one D7 each for `maze` and `path` (~2%). Connected growth produced no D7 in 500 samples at n=8 and 500 at n=9. No maximum (D8.3+) level appeared in:
+
+- 500 connected n=8 and 500 connected n=9 levels;
+- 6,000 random non-contiguous n=7 levels;
+- 60 mixed n=11 and 14 mixed n=12 levels;
+- any bundled/reference level.
+
+The current bounded-search D8.2 is strong enough that ordinary generation does not produce levels requiring D8.3+. Maximum difficulty therefore remains an open constructive problem.
+
+**Quality-diversity collection.** `scripts/collect-diverse.ts` runs the rated generator across seed modes and keeps at most one level per `(mode, small-region bucket, large-region bucket)` cell. It produced 8 diverse D6 levels at n=9 in 2.9 s and 10 at n=11 in 48 s (with a few slow path/maze seeds). This is the practical pool/filter + diversity path until a stronger search or construction exists.
+
+**Evolutionary prototype.** A small mutation-only population (6 individuals, 8 generations, 1–3 boundary moves per child) reached only D4 in 54 evaluations at n=11. Single boundary moves break uniqueness often enough that the population spends most of its budget on rejected children and did not outperform the lookahead hill climb. A stronger evolutionary version would need a crossover or a cheaper surrogate fitness; the quality-diversity collector is the practical version of this idea.
+
 ### 4.8 Conclusion
 
-Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
+Uniqueness repair and difficulty targeting are now practical up to D6, with D7 available through pool-and-filter:
 
-- the row-band prototype can produce unique 8×8 levels;
-- connected-growth seeds produce unique 8×8/9×9 levels readily and sometimes 10×10, with much more difficulty variety;
-- targeted DFS repair avoids full placement enumeration and generated 11×11 levels in 32 ms–1.77 s on the development machine, 5/5 seeds;
-- across 10 seeds/mode at n=11, all growth modes found unique levels; `extreme` had the best median (~193 ms), `varied` the best max (~1.8 s);
-- a 50-seed n=11 sample found 50/50 unique levels (median 219 ms, max 6.8 s), but hard ratings were rare; n=12 found 19/20 (median 3.07 s);
-- difficulty targeting to D6 works in the prototype; with lookahead, warm restarts and the DP oracle, n=11 D6 has a ~1.2 s median and ~1.6 s expected time (from ~4 s before), and n=9 D6 is sub-second;
-- maximum difficulty (D8.3+) remains open; exact targeting above D6 still needs stronger search or a constructive method;
+- targeted repair produces unique 5×5–11×11 levels (12×12 sometimes) in ~0.1–0.5 s at n=11;
+- connected growth, maze, sprawl and path seeds all produce unique levels; path seeds add the most shape diversity;
+- D6 targeting with the DP oracle, best-of-k lookahead and warm restarts has a ~1.2 s median / ~1.6 s expected time at n=11, and is sub-second at n=9;
+- D7 appears in roughly 2% of targeted n=11 levels (`maze` and `path`), so pool-and-filter is the practical route; hill-climbing toward D7 is slow and unreliable;
+- maximum difficulty (D8.3+) did not appear in thousands of generated or random samples. Reaching it requires a constructive gadget or a stronger search, not more shape tuning;
 - shape metrics do not predict D6; the small-region pattern is selection bias (`analysis/HARD_LEVEL_ANALYSIS.md`);
-- row-band greedy fails at 9×9/10×10; connected growth is promising but still slow/fragile at 10×10;
-- add region-size/balance penalties and difficulty objectives;
-- test restarts/annealing/local search and alternative seeds;
-- pure random partitions collapse in uniqueness after 7×7, but their unique samples are hard (mostly D6/D7), so the row-band method’s D0/D1 bias is a method effect;
-- do not assume the 10×10 target is solved by the greedy prototype.
+- triangular colour families are unique by construction but disconnected, and greedy connectivization of hard random levels fails; neither is a production path;
+- `collect:diverse` provides the current quality-diversity/pool-filter tool for varied hard samples.
 
 ## 5. Search-strategy candidates
 

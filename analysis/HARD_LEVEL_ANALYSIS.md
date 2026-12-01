@@ -51,10 +51,11 @@ For the generated 11×11 baseline:
 Tiny regions are _more_ common in easy levels, not less. They are a natural
 side effect of multi-source connected growth, not a difficulty lever.
 
-Concrete counterexample: `levels/meow7correct.kdoku` is an 11×11 D6 level with
-region sizes `[26, 27, 8, 4, 7, 5, 6, 13, 6, 8, 11]` — no 1-, 2- or 3-cell
-region at all. `analysis/generated-hard/11x11-d6/gen11-d6-017-...` is another
-generated D6 with minimum region size 3.
+Concrete counterexamples:
+
+- `levels/meow7correct.kdoku` — 11×11 D6, sizes `[26, 27, 8, 4, 7, 5, 6, 13, 6, 8, 11]`, no region below size 4;
+- `analysis/generated-hard/path-11-D6-wide.kdoku` — generated 11×11 D6, sizes `[18, 21, 8, 12, 10, 11, 17, 5, 8, 5, 6]`, minimum size 5;
+- `analysis/generated-hard/11x11-d6/gen11-d6-017-...` — generated D6 with minimum size 3.
 
 ## Finding 2: shape metrics barely separate the classes
 

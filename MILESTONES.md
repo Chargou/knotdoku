@@ -167,10 +167,13 @@ Acceptance:
 - 10×10/11×11/12×12 are attempted; targeted DFS succeeds in most tested seeds, with documented time/failure modes. ✅
 - Metrics are recorded in `RESEARCH.md`, including the fully random non-contiguous baseline. ✅
 - A saved D4+/D6 hard-level research sample exists under `analysis/generated-hard/`. ✅
-- Maze/sprawl non-compact seed modes and shape-metrics tooling are implemented. ✅
+- Maze/sprawl/path/spiral non-compact seed modes and shape-metrics tooling are implemented. ✅
 - Memoized DP oracle, best-of-k lookahead, and warm restarts are implemented; D6 targeting dropped from ~4 s expected to ~1.6 s expected at n=11 (n=9 is ~0.36 s expected). ✅
 - `analysis/HARD_LEVEL_ANALYSIS.md` records the shape analysis: no geometric D6 signature; tiny regions are selection bias. ✅
-- Maximum targeting and sub-second n=11 on a phone remain open. ⏳
+- Quality-diversity collector (`collect:diverse`) keeps one level per mode/shape bucket; D7 appears in ~2% of targeted n=11 levels via pool-and-filter. ✅
+- Constructive triangular families and greedy connectivization were tested and rejected (unique-but-disconnected / oscillating). ✅
+- Maximum difficulty (D8.3+) was not found in thousands of generated/random samples; it remains an open constructive problem. ⏳
+- Sub-second n=11 D6 on a phone remains open. ⏳
 - The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.
 
 ## M3b — Production generator

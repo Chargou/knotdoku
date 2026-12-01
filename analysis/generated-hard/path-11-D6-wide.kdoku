@@ -1,0 +1,37 @@
+# generated diverse hard-level sample
+# rating: D6
+# seed: 14
+# mode: path-varied
+# bucket: path-varied-wide-mid-s0
+# sizes: 18,21,8,12,10,11,17,5,8,5,6
+
+format knotdoku-level
+version 1
+id diverse-11-014-path-varied
+size 11
+regions connected4
+colors
+GGGGHHHHJJJ
+GGGGFFFHJIJ
+GGGGGGFIIIK
+EGFFFFFFIIK
+EGGCCCCFIIK
+EEECCCAAKKK
+EDEEECAAAAA
+DDEDDDBAAAA
+BDDDDBBAAAA
+BDDBBBBBABA
+BBBBBBBBBBA
+
+pins
+......*....
+..........*
+.......*...
+...*.......
+.*.........
+.........*.
+.....*.....
+..*........
+....*......
+........*..
+*..........
