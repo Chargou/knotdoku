@@ -150,7 +150,7 @@ Acceptance:
 
 ## M3a — Generator research
 
-**Status:** in progress (row-band, connected-growth, and targeted DFS prototypes; targeted repair reaches 11×11 and is often sub-second on the dev machine).
+**Status:** in progress (connected growth, maze/sprawl seeds, targeted repair, and rating-targeted local search; D6 targeting has ~1.2 s median at n=11 on the dev machine).
 
 Deliverables:
 
@@ -168,7 +168,9 @@ Acceptance:
 - Metrics are recorded in `RESEARCH.md`, including the fully random non-contiguous baseline. ✅
 - A saved D4+/D6 hard-level research sample exists under `analysis/generated-hard/`. ✅
 - Maze/sprawl non-compact seed modes and shape-metrics tooling are implemented. ✅
-- Generation time and failure modes are understood well enough to design the production path; D6 targeting works with annealing (~1.1–1.4 s at n=11), maximum targeting and phone performance remain open. ⏳
+- Memoized DP oracle, best-of-k lookahead, and warm restarts are implemented; D6 targeting dropped from ~4 s expected to ~1.6 s expected at n=11 (n=9 is ~0.36 s expected). ✅
+- `analysis/HARD_LEVEL_ANALYSIS.md` records the shape analysis: no geometric D6 signature; tiny regions are selection bias. ✅
+- Maximum targeting and sub-second n=11 on a phone remain open. ⏳
 - The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.
 
 ## M3b — Production generator

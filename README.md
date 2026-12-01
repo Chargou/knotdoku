@@ -2,23 +2,24 @@
 
 Knotdoku is a minimalist deduction puzzle: place one pin in every row, column, and colored region, with no two pins touching orthogonally or diagonally.
 
-This repository contains a playable test UI, a D0–D8 human solver with hints/rating, the translated level corpus, and a row-band generator research prototype.
+This repository contains a playable test UI, a D0–D8 human solver with hints/rating, the translated level corpus, and a research generator (connected growth, maze/sprawl seeds, targeted repair, rating-targeted local search).
 
 ## Documentation
 
-| Document                             | Contents                                                              |
-| ------------------------------------ | --------------------------------------------------------------------- |
-| [`SPEC.md`](SPEC.md)                 | Game rules, official-level requirements, UX/accessibility principles. |
-| [`MILESTONES.md`](MILESTONES.md)     | Sub-milestones and acceptance criteria.                               |
-| [`RULES.md`](RULES.md)               | Formal solver rules, tiers, rating, maximum difficulty.               |
-| [`FORMAT.md`](FORMAT.md)             | Human-friendly level format and save-state format.                    |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Core/UI split, solver modes, generator architecture, dev stack.       |
-| [`TESTING.md`](TESTING.md)           | Oracles, differential tests, generator tests, CI.                     |
-| [`DECISIONS.md`](DECISIONS.md)       | Locked decisions and open questions.                                  |
-| [`RESEARCH.md`](RESEARCH.md)         | Generation experiments and risks.                                     |
-| [`LEVEL_STATS.md`](LEVEL_STATS.md)   | Color-size/shape statistics for the current corpus.                   |
-| [`HANDOVER.md`](HANDOVER.md)         | Fork handover notes and current state.                                |
-| [`USER_SPEC_1.md`](USER_SPEC_1.md)   | Archived original design notes.                                       |
+| Document                                                             | Contents                                                              |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [`SPEC.md`](SPEC.md)                                                 | Game rules, official-level requirements, UX/accessibility principles. |
+| [`MILESTONES.md`](MILESTONES.md)                                     | Sub-milestones and acceptance criteria.                               |
+| [`RULES.md`](RULES.md)                                               | Formal solver rules, tiers, rating, maximum difficulty.               |
+| [`FORMAT.md`](FORMAT.md)                                             | Human-friendly level format and save-state format.                    |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md)                                 | Core/UI split, solver modes, generator architecture, dev stack.       |
+| [`TESTING.md`](TESTING.md)                                           | Oracles, differential tests, generator tests, CI.                     |
+| [`DECISIONS.md`](DECISIONS.md)                                       | Locked decisions and open questions.                                  |
+| [`RESEARCH.md`](RESEARCH.md)                                         | Generation experiments and risks.                                     |
+| [`LEVEL_STATS.md`](LEVEL_STATS.md)                                   | Color-size/shape statistics for the current corpus.                   |
+| [`analysis/HARD_LEVEL_ANALYSIS.md`](analysis/HARD_LEVEL_ANALYSIS.md) | Shape analysis of the saved hard levels.                              |
+| [`HANDOVER.md`](HANDOVER.md)                                         | Fork handover notes and current state.                                |
+| [`USER_SPEC_1.md`](USER_SPEC_1.md)                                   | Archived original design notes.                                       |
 
 ## Status
 
@@ -31,7 +32,7 @@ This repository contains a playable test UI, a D0–D8 human solver with hints/r
 - Translated Meowdoku corpus: 8×8, 9×9, 10×10, and 11×11 levels bundled; one known multi-solution fixture kept for solver tests.
 - M1c polish (help screen, save/resume, colorblind patterns): not started.
 - M2c: D8 bounded search, rating, and maximum-difficulty classification — done.
-- M3a generator prototype: connected-growth + targeted DFS repair generates unique 5×5–11×11 levels (12×12 sometimes); rating-targeted annealing reaches D6 in ~1.1–1.4 s at n=11. A saved hard-level research sample is in `analysis/generated-hard/`.
+- M3a generator prototype: connected growth, maze/sprawl seeds and targeted repair generate unique 5×5–11×11 levels (12×12 sometimes). Rating-targeted local search (best-of-k lookahead + warm restarts + memoized oracle) reaches D6 at n=9 in ~0.27 s median and n=11 in ~1.2 s median. A saved hard-level research sample is in `analysis/generated-hard/`; shape analysis is in `analysis/HARD_LEVEL_ANALYSIS.md`.
 - Reference images: `data/lvl_img_meow/` (local, git-ignored, not shipped assets).
 
 ## Development
@@ -50,10 +51,14 @@ npm run validate:level -- levels/example-5.kdoku
 npm run generate:level -- 8 2 10 /tmp/generated-8.kdoku connected
 npm run generate:level -- 11 4 5 /tmp/generated-11.kdoku targeted
 npm run generate:level -- 11 1 20 /tmp/generated-11-wavy.kdoku targeted wavy extreme
+# rated: <size> <seed> <attempts> <out> rated [seedMode] [growthMode] [tier] [lookahead] [warmRestarts]
+npm run generate:level -- 11 1 20 /tmp/generated-11-d6.kdoku rated maze varied 6 6 2
 npm run stats:random -- 8 uniform 5000 309
 npm run stats:corpus
 npm run collect:hard -- 11 4 4 analysis/generated-hard 20
-npm run stats:shape
+npm run collect:d6-11 -- 18 analysis/generated-hard/11x11-d6 120
+npm run stats:shape               # per-level JSON lines
+npm run stats:shape -- --summary  # aggregate Markdown table
 ```
 
 The playable test UI, core validation/oracle, D0–D8 solver, hints, rating, translated corpus, and row-band generator prototype are implemented. Remaining work is generator research, packaging, and accessibility polish; see `MILESTONES.md`.

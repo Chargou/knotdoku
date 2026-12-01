@@ -129,4 +129,54 @@ const rows = dirs.flatMap((dir) => {
     return [];
   }
 });
-for (const row of rows) console.log(JSON.stringify(row));
+
+const summary = process.argv.includes('--summary');
+if (!summary) {
+  for (const row of rows) console.log(JSON.stringify(row));
+} else {
+  const groups = new Map<string, Record<string, unknown>[]>();
+  for (const row of rows) {
+    const file = String(row.file ?? '');
+    const group = file.startsWith('analysis/generated-hard/11x11-d6')
+      ? 'hard n=11 D6'
+      : file.startsWith('analysis/generated-hard')
+        ? `hard corpus n=${row.n}`
+        : `bundled n=${row.n}`;
+    const bucket = groups.get(group) ?? [];
+    bucket.push(row);
+    groups.set(group, bucket);
+  }
+  const median = (values: number[]): number => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 1
+      ? (sorted[middle] ?? 0)
+      : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
+  };
+  const number = (row: Record<string, unknown>, key: string): number =>
+    typeof row[key] === 'number' ? row[key] : 0;
+  console.log(
+    '| group | levels | ratings | min size (median) | max size (median) | <=3 cells (median) | perimeter/cell | leaf ratio | size entropy |',
+  );
+  console.log('|---|---:|---|---:|---:|---:|---:|---:|---:|');
+  for (const [group, bucket] of [...groups].sort()) {
+    const ratings = bucket.reduce<Record<string, number>>((counts, row) => {
+      const label = String(row.rating ?? '?');
+      counts[label] = (counts[label] ?? 0) + 1;
+      return counts;
+    }, {});
+    const ratingText = Object.entries(ratings)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, count]) => `${label}:${count}`)
+      .join(' ');
+    const small = bucket.map((row) => {
+      const sizes = String(row.sizes ?? '')
+        .split(',')
+        .map(Number);
+      return sizes.filter((size) => size <= 3).length;
+    });
+    console.log(
+      `| ${group} | ${bucket.length} | ${ratingText} | ${median(bucket.map((row) => number(row, 'min')))} | ${median(bucket.map((row) => number(row, 'maxSize')))} | ${median(small)} | ${median(bucket.map((row) => number(row, 'perimeterPerCell'))).toFixed(2)} | ${median(bucket.map((row) => number(row, 'leafRatio'))).toFixed(2)} | ${median(bucket.map((row) => number(row, 'sizeEntropy'))).toFixed(2)} |`,
+    );
+  }
+}

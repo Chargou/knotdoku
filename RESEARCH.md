@@ -306,6 +306,47 @@ Twelve D4+/D6 generated levels were saved under `analysis/generated-hard/` (four
 
 A maze seed builds a random spanning tree on the grid and grows regions along tree edges. This produces longer, more winding connected regions than ordinary multi-source growth. Across five seeds, n=9/10/11 found unique levels; examples included D6 at n=9 (seed 2), D6/D4 at n=10 (seeds 4/5), and D6 at n=11 (seed 5). One n=11 seed took 7.7 s, so it is not uniformly fast. The maze seed is another non-compact geometry worth sampling; the saved hard corpus remains the analysis source.
 
+### 4.7.6 Shape analysis of the hard sample
+
+`scripts/shape-metrics.ts` now reports per-level and aggregate `--summary` data for the bundled corpus, the saved hard corpus and the 18-level 11×11 D6 set. Details and tables are in `analysis/HARD_LEVEL_ANALYSIS.md`.
+
+Main result: **there is no usable geometric signature for D6 at n=11.** Region-size histograms, perimeter, leaf/branch ratios, size entropy, adjacency degree, cycle rank, pin spacing and edge/corner pin counts all overlap between easy and hard levels.
+
+The "hard levels have a tiny region" impression is selection bias:
+
+| group                      | P(min ≤ 1) | P(min ≤ 2) | P(2+ one-cell regions) |
+| -------------------------- | ---------: | ---------: | ---------------------: |
+| generated D0–2 (81 levels) |        91% |        98% |                    57% |
+| generated D3–5 (28 levels) |        75% |        86% |                    43% |
+| generated D6 (18 levels)   |        72% |        94% |                    33% |
+
+The bundled `meow7correct.kdoku` is an 11×11 D6 with minimum region size 4, and generated `gen11-d6-017` has minimum size 3. Shape-only fitness is therefore not a promising generator objective.
+
+### 4.7.7 Faster rating search
+
+Three changes speed up D6 targeting:
+
+1. **Memoized DP oracle** (`solveExhaustiveFast`): folds identical `(usedColumns, usedColors, lastColumn)` states. It answers uniqueness or collects up to 16 solutions and replaces the DFS in repair and hill climbing.
+2. **Best-of-k lookahead**: each hill-climb step evaluates up to `lookahead` boundary moves and applies the best, instead of one random move.
+3. **Warm restarts**: if a climb improves the level but misses the target, continue from its best partition rather than discarding it.
+
+Measured on 12 seeds at n=11, target D6 (development machine):
+
+| configuration                                        | found | median |   mean | expected time |
+| ---------------------------------------------------- | ----: | -----: | -----: | ------------: |
+| old default (1 move, no restarts)                    |  8/12 | 1.46 s | 2.66 s |        ~4.0 s |
+| lookahead 6, 30 moves, 2 warm restarts, 3 candidates | 11/12 | 1.19 s | 1.44 s |       ~1.57 s |
+
+With the new defaults across sizes:
+
+|   n | D6 found | median |   mean | expected |
+| --: | -------: | -----: | -----: | -------: |
+|   9 |    18/20 | 266 ms | 328 ms |  ~364 ms |
+|  10 |    15/20 | 937 ms | 1.34 s |  ~1.79 s |
+|  11 |    11/12 | 1.22 s | 1.46 s |  ~1.59 s |
+
+This is roughly a 2.5–3× improvement in expected time at n=11, but still not sub-second on the development machine. n=9 D6 is comfortably sub-second.
+
 ### 4.8 Conclusion
 
 Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
@@ -315,8 +356,9 @@ Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
 - targeted DFS repair avoids full placement enumeration and generated 11×11 levels in 32 ms–1.77 s on the development machine, 5/5 seeds;
 - across 10 seeds/mode at n=11, all growth modes found unique levels; `extreme` had the best median (~193 ms), `varied` the best max (~1.8 s);
 - a 50-seed n=11 sample found 50/50 unique levels (median 219 ms, max 6.8 s), but hard ratings were rare; n=12 found 19/20 (median 3.07 s);
-- difficulty targeting to D6 works in the prototype; annealing brings n=11 to ~1.1–1.4 s, maximum (D8.3+) remains open;
-- exact difficulty targeting remains open: unique generation is much easier than generating D6/D7/max on demand.
+- difficulty targeting to D6 works in the prototype; with lookahead, warm restarts and the DP oracle, n=11 D6 has a ~1.2 s median and ~1.6 s expected time (from ~4 s before), and n=9 D6 is sub-second;
+- maximum difficulty (D8.3+) remains open; exact targeting above D6 still needs stronger search or a constructive method;
+- shape metrics do not predict D6; the small-region pattern is selection bias (`analysis/HARD_LEVEL_ANALYSIS.md`);
 - row-band greedy fails at 9×9/10×10; connected growth is promising but still slow/fragile at 10×10;
 - add region-size/balance penalties and difficulty objectives;
 - test restarts/annealing/local search and alternative seeds;
