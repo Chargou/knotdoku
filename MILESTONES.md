@@ -172,7 +172,8 @@ Acceptance:
 - `analysis/HARD_LEVEL_ANALYSIS.md` records the shape analysis: no geometric D6 signature; tiny regions are selection bias. ✅
 - Quality-diversity collector (`collect:diverse`) keeps one level per mode/shape bucket; D7 appears in ~2% of targeted n=11 levels via pool-and-filter. ✅
 - Constructive triangular families and greedy connectivization were tested and rejected (unique-but-disconnected / oscillating). ✅
-- Method benchmark and size ladder are implemented (`bench:methods`, `ladder:one`, `run-size-ladder.sh`). D6 is practical through n=13 and exceeds 60 s at n=14; D7 is practical only at n=11 and exceeds 60 s at n=12. ✅
+- Method benchmark and size ladder are implemented (`bench:methods`, `ladder:one`, `run-size-ladder.sh`). D6 is practical through n=13 under 60 s; a dedicated 10-minute run produced a D6 14×14 in 198.4 s. D7 is practical only at n=11 and exceeds 60 s at n=12. ✅
+- Validation and rating now use the memoized DP oracle, so deep-but-regular levels are verified instead of reported as `unknown`. ✅
 - Maximum difficulty (D8.3+) was not found in thousands of generated/random samples; it remains an open constructive problem. ⏳
 - Sub-second n=11 D6 on a phone remains open. ⏳
 - The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.

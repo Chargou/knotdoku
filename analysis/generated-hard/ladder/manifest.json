@@ -239,6 +239,20 @@
       "min": 4,
       "median": 8,
       "max": 28
+    },
+    {
+      "file": "ladder-6-n14-rated-connected-varied.kdoku",
+      "target": 6,
+      "size": 14,
+      "method": "rated:connected:varied",
+      "rating": "D6",
+      "seconds": 198.4,
+      "attempts": 2,
+      "seed": 2,
+      "sizes": [2, 21, 10, 11, 24, 17, 7, 10, 5, 40, 8, 38, 2, 1],
+      "min": 1,
+      "median": 10,
+      "max": 40
     }
   ],
   "stops": [
@@ -299,6 +313,20 @@
       "seconds": ">60 (timeout at 70s)",
       "attempts": null,
       "tiers": null
+    }
+  ],
+  "extendedRuns": [
+    {
+      "target": 6,
+      "size": 14,
+      "method": "rated:connected:varied",
+      "budgetSeconds": 600,
+      "seconds": 198.4,
+      "attempts": 2,
+      "seed": 2,
+      "rating": "D6",
+      "file": "ladder-6-n14-rated-connected-varied.kdoku",
+      "note": "Succeeded under a 10-minute budget after the 60-second ladder had stopped."
     }
   ]
 }

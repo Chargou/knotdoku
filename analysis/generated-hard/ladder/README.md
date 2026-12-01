@@ -37,13 +37,18 @@ success. A method stops at the first size that exceeds the 60 s budget.
 
 | method                        |              n=9 |       n=10 |       n=11 |       n=12 |       n=13 |                             n=14 |
 | ----------------------------- | ---------------: | ---------: | ---------: | ---------: | ---------: | -------------------------------: |
-| connected-varied              |           0.14 s |     1.68 s |     0.14 s |    19.96 s |     2.98 s |    **>60 s** (timed out at 70 s) |
+| connected-varied              |           0.14 s |     1.68 s |     0.14 s |    19.96 s |     2.98 s |     **198.4 s** (10-min budget)† |
 | connected-varied + old search | 1.03 s (4 seeds) | 2.79 s (5) | 0.15 s (1) | 9.30 s (3) | 2.85 s (1) | **60.6 s** (3 seeds, all failed) |
 | maze-extreme                  |           1.33 s | 1.95 s (2) |     8.20 s |     7.16 s |    14.15 s |    **>60 s** (timed out at 70 s) |
 
-D6 **stops being practical at n=14**. The scaling is not smooth: n=12 and n=13
-are heavy-tailed because a single unlucky seed can dominate. n=9–13 are all
-comfortably under a minute for at least one method.
+† The 60-second ladder stopped at n=14, but a dedicated 10-minute run of
+`connected-varied` found a D6 14×14 on seed 2 in **198.4 s (3m18s)**. So the
+practical cutoff depends on the budget: n=14 is reachable in ~3 minutes, but not
+in 60 seconds.
+
+D6 scaling is not smooth: n=12 and n=13 are heavy-tailed because a single
+unlucky seed can dominate. n=9–13 are all comfortably under a minute for at
+least one method.
 
 ## D7 size ladder
 
@@ -62,9 +67,13 @@ seed: roughly 2% of targeted levels are D7.
 
 ## Stop conditions
 
-- D6 n=14: two methods exceeded 60 s; one failed after 60.6 s with three seed
-  attempts. Stopped.
+- D6 n=14: the 60-second ladder stopped (two methods exceeded 60 s; one failed
+  after 60.6 s). A later 10-minute run succeeded in 198.4 s.
 - D7 n=12: both methods exceeded 60 s without finding a D7. Stopped.
+
+The 14×14 D6 level is `ladder-6-n14-rated-connected-varied.kdoku`. It validates
+as 4-connected and unique (the DP oracle needs ~1.1M nodes), and rates D6 with
+region sizes `[17,21,2,10,11,24,10,7,5,40,8,38,2,1]`.
 
 No maximum (D8.3+) level was found during these runs.
 

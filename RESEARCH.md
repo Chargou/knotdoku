@@ -406,7 +406,9 @@ Size ladder (wall time to produce one exact level, sweeping seeds):
 | D7, pool maze        |      — |      — | 1.03 s |   >60 s |       — |           — |
 | D7, pool path        |      — |      — | 5.98 s |   >60 s |       — |           — |
 
-D6 remains practical through n=13 and becomes impractical at n=14. D7 is practical only at n=11 and becomes impractical at n=12. The times are heavy-tailed and non-monotonic because a single unlucky seed can dominate; n=12/n=13 D6 is faster than n=14 because some seeds solve quickly, not because the search scales smoothly.
+D6 remains practical through n=13 under a 60 s budget. At n=14 the 60 s ladder stopped, but a dedicated 10-minute run of `connected-varied` found a D6 14×14 on seed 2 in **198.4 s (3m18s)**. So n=14 is reachable in ~3 minutes, just not in one minute. D7 is practical only at n=11 and becomes impractical at n=12. The times are heavy-tailed and non-monotonic because a single unlucky seed can dominate; n=12/n=13 D6 is faster than n=14 because some seeds solve quickly, not because the search scales smoothly.
+
+The 14×14 run exposed a validator issue: the default DFS-based uniqueness check gave `unknown` at its 10M-node budget, while the memoized DP oracle proved the same level unique in ~1.1M nodes. Validation and rating now use `solveExhaustiveFast`, so deep-but-regular levels are verified instead of falsely reported as unknown.
 
 D7 is sensitive to the repair budget: `maxMoves=120` found D7 on maze seed 2, while `maxMoves=150` found none in 153 tries. This is another sign that rare high-tier levels are seed/structure-dependent rather than smoothly searchable.
 
