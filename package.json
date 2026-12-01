@@ -26,7 +26,9 @@
     "collect:hard": "tsx scripts/collect-hard-levels.ts",
     "stats:shape": "tsx scripts/shape-metrics.ts",
     "collect:d6-11": "tsx scripts/collect-d6-11.ts",
-    "collect:diverse": "tsx scripts/collect-diverse.ts"
+    "collect:diverse": "tsx scripts/collect-diverse.ts",
+    "ladder:one": "tsx scripts/ladder-one.ts",
+    "bench:methods": "tsx scripts/benchmark-methods.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
