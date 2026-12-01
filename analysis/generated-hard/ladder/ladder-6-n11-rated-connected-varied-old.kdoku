@@ -1,0 +1,38 @@
+# generated size-ladder sample
+# target: D6
+# rating: D6
+# method: rated:connected:varied:old
+# seed: 1
+# elapsedMs: 153
+# attempts: 1
+
+format knotdoku-level
+version 1
+id ladder-6-n11-rated-connected-varied-old
+size 11
+regions connected4
+colors
+AAAAAAAAABB
+AAAABAABBBB
+AACBBBBBBDB
+AACBBEEBGDD
+ACCEEEGGGDD
+CCCEEFFGDDG
+CCCFFFGGGGG
+CCCFHFHHGGG
+KCCCHHHHGIG
+KCCCHHHJJJJ
+KCCCCHHHHJJ
+
+pins
+.*.........
+....*......
+..*........
+..........*
+...*.......
+.....*.....
+........*..
+......*....
+.........*.
+.......*...
+*..........

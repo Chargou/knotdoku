@@ -379,6 +379,37 @@ The current bounded-search D8.2 is strong enough that ordinary generation does n
 
 **Evolutionary prototype.** A small mutation-only population (6 individuals, 8 generations, 1–3 boundary moves per child) reached only D4 in 54 evaluations at n=11. Single boundary moves break uniqueness often enough that the population spends most of its budget on rejected children and did not outperform the lookahead hill climb. A stronger evolutionary version would need a crossover or a cheaper surrogate fitness; the quality-diversity collector is the practical version of this idea.
 
+### 4.7.9 Method ranking and size ladder
+
+`scripts/benchmark-methods.ts` ranks seed families and search settings on 11×11 D6 (12 seeds each). `scripts/run-size-ladder.sh` then tries the best methods at increasing sizes, stopping when a generation cannot finish within 60 s. Full tables are in `analysis/generated-hard/ladder/README.md`.
+
+D6 ranking highlights (median of successful exact-D6 runs):
+
+| method                              | success | median |    max |    std | reliability |
+| ----------------------------------- | ------: | -----: | -----: | -----: | ----------- |
+| connected-varied + old search       |    8/12 | 0.48 s | 0.68 s | 0.22 s | mixed       |
+| sprawl-extreme                      |    8/12 | 0.84 s | 5.08 s | 1.83 s | mixed       |
+| maze-varied                         |    7/12 | 1.01 s | 2.49 s | 0.79 s | mixed       |
+| connected-varied + no warm restarts |   10/12 | 1.18 s | 2.97 s | 0.86 s | works       |
+| connected-varied                    |   11/12 | 1.21 s | 4.14 s | 1.19 s | works       |
+| maze-extreme                        |   10/12 | 2.37 s | 7.85 s | 2.27 s | works       |
+
+`wavy-varied` has the lowest median (0.44 s) but only 2/12 success, so median alone is misleading. The practical defaults are `connected-varied` for reliability and `connected-varied + old search` for fastest successful runs.
+
+Size ladder (wall time to produce one exact level, sweeping seeds):
+
+| target               |    n=9 |   n=10 |   n=11 |    n=12 |    n=13 |        n=14 |
+| -------------------- | -----: | -----: | -----: | ------: | ------: | ----------: |
+| D6, connected-varied | 0.14 s | 1.68 s | 0.14 s | 19.96 s |  2.98 s |       >60 s |
+| D6, old search       | 1.03 s | 2.79 s | 0.15 s |  9.30 s |  2.85 s | 60.6 s fail |
+| D6, maze-extreme     | 1.33 s | 1.95 s | 8.20 s |  7.16 s | 14.15 s |       >60 s |
+| D7, pool maze        |      — |      — | 1.03 s |   >60 s |       — |           — |
+| D7, pool path        |      — |      — | 5.98 s |   >60 s |       — |           — |
+
+D6 remains practical through n=13 and becomes impractical at n=14. D7 is practical only at n=11 and becomes impractical at n=12. The times are heavy-tailed and non-monotonic because a single unlucky seed can dominate; n=12/n=13 D6 is faster than n=14 because some seeds solve quickly, not because the search scales smoothly.
+
+D7 is sensitive to the repair budget: `maxMoves=120` found D7 on maze seed 2, while `maxMoves=150` found none in 153 tries. This is another sign that rare high-tier levels are seed/structure-dependent rather than smoothly searchable.
+
 ### 4.8 Conclusion
 
 Uniqueness repair and difficulty targeting are now practical up to D6, with D7 available through pool-and-filter:

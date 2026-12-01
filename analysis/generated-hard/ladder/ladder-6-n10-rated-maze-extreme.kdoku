@@ -1,0 +1,36 @@
+# generated size-ladder sample
+# target: D6
+# rating: D6
+# method: rated:maze:extreme
+# seed: 2
+# elapsedMs: 1953
+# attempts: 2
+
+format knotdoku-level
+version 1
+id ladder-6-n10-rated-maze-extreme
+size 10
+regions connected4
+colors
+BBAAACCCCC
+BBDDAACCCC
+BBDDDCCCCC
+BDDDDCECCF
+BBBDEEECCF
+BBBDEEEIFF
+BGBDDEGIFF
+HGGGGGGIFF
+HGGGGGIIFF
+HHGGGIIFFJ
+
+pins
+...*......
+.*........
+.....*....
+..*.......
+....*.....
+........*.
+......*...
+*.........
+.......*..
+.........*

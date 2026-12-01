@@ -6,20 +6,21 @@ This repository contains a playable test UI, a D0–D8 human solver with hints/r
 
 ## Documentation
 
-| Document                                                             | Contents                                                              |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| [`SPEC.md`](SPEC.md)                                                 | Game rules, official-level requirements, UX/accessibility principles. |
-| [`MILESTONES.md`](MILESTONES.md)                                     | Sub-milestones and acceptance criteria.                               |
-| [`RULES.md`](RULES.md)                                               | Formal solver rules, tiers, rating, maximum difficulty.               |
-| [`FORMAT.md`](FORMAT.md)                                             | Human-friendly level format and save-state format.                    |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md)                                 | Core/UI split, solver modes, generator architecture, dev stack.       |
-| [`TESTING.md`](TESTING.md)                                           | Oracles, differential tests, generator tests, CI.                     |
-| [`DECISIONS.md`](DECISIONS.md)                                       | Locked decisions and open questions.                                  |
-| [`RESEARCH.md`](RESEARCH.md)                                         | Generation experiments and risks.                                     |
-| [`LEVEL_STATS.md`](LEVEL_STATS.md)                                   | Color-size/shape statistics for the current corpus.                   |
-| [`analysis/HARD_LEVEL_ANALYSIS.md`](analysis/HARD_LEVEL_ANALYSIS.md) | Shape analysis of the saved hard levels.                              |
-| [`HANDOVER.md`](HANDOVER.md)                                         | Fork handover notes and current state.                                |
-| [`USER_SPEC_1.md`](USER_SPEC_1.md)                                   | Archived original design notes.                                       |
+| Document                                                                               | Contents                                                              |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [`SPEC.md`](SPEC.md)                                                                   | Game rules, official-level requirements, UX/accessibility principles. |
+| [`MILESTONES.md`](MILESTONES.md)                                                       | Sub-milestones and acceptance criteria.                               |
+| [`RULES.md`](RULES.md)                                                                 | Formal solver rules, tiers, rating, maximum difficulty.               |
+| [`FORMAT.md`](FORMAT.md)                                                               | Human-friendly level format and save-state format.                    |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md)                                                   | Core/UI split, solver modes, generator architecture, dev stack.       |
+| [`TESTING.md`](TESTING.md)                                                             | Oracles, differential tests, generator tests, CI.                     |
+| [`DECISIONS.md`](DECISIONS.md)                                                         | Locked decisions and open questions.                                  |
+| [`RESEARCH.md`](RESEARCH.md)                                                           | Generation experiments and risks.                                     |
+| [`LEVEL_STATS.md`](LEVEL_STATS.md)                                                     | Color-size/shape statistics for the current corpus.                   |
+| [`analysis/HARD_LEVEL_ANALYSIS.md`](analysis/HARD_LEVEL_ANALYSIS.md)                   | Shape analysis of the saved hard levels.                              |
+| [`analysis/generated-hard/ladder/README.md`](analysis/generated-hard/ladder/README.md) | D6/D7 method ranking and size ladder.                                 |
+| [`HANDOVER.md`](HANDOVER.md)                                                           | Fork handover notes and current state.                                |
+| [`USER_SPEC_1.md`](USER_SPEC_1.md)                                                     | Archived original design notes.                                       |
 
 ## Status
 
@@ -58,6 +59,9 @@ npm run stats:corpus
 npm run collect:hard -- 11 4 4 analysis/generated-hard 20
 npm run collect:d6-11 -- 18 analysis/generated-hard/11x11-d6 120
 npm run collect:diverse -- 11 6 10 analysis/generated-hard/diverse 100
+npm run bench:methods -- 11 6 12  # rank D6 methods
+npm run ladder:one -- 6 11 rated:connected:varied /tmp/ladder 60000
+bash scripts/run-size-ladder.sh   # D6/D7 size ladder until >60 s
 npm run stats:shape               # per-level JSON lines
 npm run stats:shape -- --summary  # aggregate Markdown table
 ```

@@ -1,0 +1,38 @@
+# generated size-ladder sample
+# target: D7
+# rating: D7
+# method: pool:path:varied
+# seed: 9
+# elapsedMs: 5983
+# attempts: 9
+
+format knotdoku-level
+version 1
+id ladder-7-n11-pool-path-varied
+size 11
+regions connected4
+colors
+AAAAAAAAAAA
+AAAAAFFFFAA
+AKKGGGGFFAA
+AKKHHHGGFFF
+BKKKKHIEEED
+BKBKJIIEEDD
+BBBKJIJEEDD
+BKKKJJJJDDD
+BCCCCJJDDDD
+CCDCDJJDDDD
+CDDDDDDDDDD
+
+pins
+..*........
+........*..
+......*....
+....*......
+.........*.
+.*.........
+.....*.....
+.......*...
+*..........
+...*.......
+..........*
