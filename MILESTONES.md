@@ -175,6 +175,8 @@ Acceptance:
 - Method benchmark and size ladder are implemented (`bench:methods`, `ladder:one`, `run-size-ladder.sh`). D6 is practical through n=13 under 60 s; a dedicated 10-minute run produced a D6 14×14 in 198.4 s. D7 is practical only at n=11 and exceeds 60 s at n=12. ✅
 - Validation and rating now use the memoized DP oracle, so deep-but-regular levels are verified instead of reported as `unknown`. ✅
 - Worker-thread seed search is implemented (`generate:parallel`). Five 14×14 D6 runs with 8 workers all succeeded in 7.5–46.4 s (median 15.7 s), versus 198 s single-threaded. A 15×15 D6 level succeeded in 283.8 s with the same setup. ✅
+- D7 mutation is implemented (`mutate:level`). A known D7 stays D7 under ~82% of uniqueness-preserving boundary moves, producing an 11-level 11×11 D7 corpus and a 5-level 12×12 D7 corpus cheaply. The 12×12 pool seeds took 63.6 s (path) and 536.7 s (maze) with parallel workers. ✅
+- Maximum D8.3+ has never appeared in generated samples; it is treated as unsupported by generation rather than a planned tier. ⏳
 - Maximum difficulty (D8.3+) was not found in thousands of generated/random samples; it remains an open constructive problem. ⏳
 - Sub-second n=11 D6 on a phone remains open. ⏳
 - The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.

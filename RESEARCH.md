@@ -424,6 +424,22 @@ The single-threaded 14×14 run took 198.4 s on seed 2. The parallel run does not
 
 This makes larger sizes practical: 14×14 D6 is a ~16 s median job with 8 workers, and 15×15 D6 succeeded in 283.8 s (seed 12, 2 attempts) under a 10-minute budget. The 16×16 boundary has not been tested. It does not change the maximum-difficulty picture, which is still a construction/search-structure problem.
 
+### 4.7.11 D7 mutation and the 11×11 D7 corpus
+
+D7 is not smoothly searchable by pool-and-filter. At n=11 the two known D7 seeds (maze seed 2, path seed 9) reproduce quickly, but subsequent 8-worker sweeps over thousands of levels found no new D7. D7 is strongly seed/structure-specific at this size.
+
+Mutation works much better. Taking a known D7 and applying one uniqueness-preserving boundary move stayed D7 in **245/300** probes. A short random walk therefore generates D7 variants cheaply. `scripts/mutate-level.ts` implements this and produced the 11×11 D7 corpus in seconds:
+
+- 2 pool seeds + 9 mutations, 11 levels kept after removing one near-duplicate (Hamming distance 0.008);
+- all validate as 4-connected and unique D7;
+- 11 distinct size profiles, with max regions from 23 to 31.
+
+The mutation neighborhood is D7-rich because the hard structure is local: small boundary changes usually preserve the contradiction pattern that makes the level D7.
+
+At 12×12, concurrent 6-worker pool searches found D7 seeds: `pool:path` in **63.6 s** (seed 110, 19 attempts) and `pool:maze` in **536.7 s** (seed 2142, 357 attempts). Mutating the path seed produced three more, giving five validated 12×12 D7 levels. D7 at 12×12 is feasible only with parallel pool search — the single-threaded 60 s run found none.
+
+On maximum difficulty: across connected generation, random non-contiguous sampling, targeted hill climbing and D7 mutation, **no D8.3+ level has appeared**. The evidence is consistent with maximum being either nonexistent for these sizes or extraordinarily rare. The solver will keep supporting it, but it should not be planned as a generated content tier. D7 is the practical ceiling.
+
 ### 4.8 Conclusion
 
 Uniqueness repair and difficulty targeting are now practical up to D6, with D7 available through pool-and-filter:

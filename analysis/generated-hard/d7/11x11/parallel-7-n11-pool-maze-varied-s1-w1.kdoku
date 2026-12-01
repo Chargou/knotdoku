@@ -1,0 +1,40 @@
+# generated with parallel seed workers
+# target: D7
+# rating: D7
+# method: pool:maze:varied
+# worker: 1
+# seedBase: 1
+# seed: 2
+# workerElapsedMs: 1636
+# wallMs: 1847
+
+format knotdoku-level
+version 1
+id parallel-7-n11-pool-maze-varied-s1-w1
+size 11
+regions connected4
+colors
+BBBBBDDDAAA
+BBBDDDDDAEA
+BBBDDCAAAEE
+BBDDCCAGAEE
+BBBBFFFGGGE
+BBBBFGGGHGG
+BIJJJHGHHHG
+BIIIJHHHHJG
+BIIIJHJJJJJ
+IIIIJJJJJJJ
+IIIKKKKJJJJ
+
+pins
+.........*.
+*..........
+.....*.....
+..*........
+..........*
+....*......
+......*....
+........*..
+.*.........
+.......*...
+...*.......

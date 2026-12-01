@@ -1,0 +1,82 @@
+{
+  "note": "11x11 D7 levels: parallel pool seeds plus mutations around them. All validate as unique D7.",
+  "levels": [
+    {
+      "file": "mutated-7-n11-s1-01.kdoku",
+      "sizes": [23, 13, 10, 6, 3, 11, 5, 10, 14, 22, 4],
+      "min": 3,
+      "median": 10,
+      "max": 23
+    },
+    {
+      "file": "mutated-7-n11-s1-02.kdoku",
+      "sizes": [22, 13, 10, 6, 4, 11, 4, 10, 14, 23, 4],
+      "min": 4,
+      "median": 10,
+      "max": 23
+    },
+    {
+      "file": "mutated-7-n11-s1-04.kdoku",
+      "sizes": [22, 13, 10, 6, 5, 11, 4, 10, 14, 22, 4],
+      "min": 4,
+      "median": 10,
+      "max": 22
+    },
+    {
+      "file": "mutated-7-n11-s1-05.kdoku",
+      "sizes": [23, 13, 9, 6, 4, 12, 4, 10, 13, 23, 4],
+      "min": 4,
+      "median": 10,
+      "max": 23
+    },
+    {
+      "file": "mutated-7-n11-s2-01.kdoku",
+      "sizes": [23, 9, 13, 6, 4, 8, 4, 7, 29, 11, 7],
+      "min": 4,
+      "median": 8,
+      "max": 29
+    },
+    {
+      "file": "mutated-7-n11-s2-02.kdoku",
+      "sizes": [23, 9, 13, 6, 4, 8, 4, 7, 30, 10, 7],
+      "min": 4,
+      "median": 8,
+      "max": 30
+    },
+    {
+      "file": "mutated-7-n11-s2-03.kdoku",
+      "sizes": [24, 8, 13, 6, 4, 8, 4, 7, 31, 10, 6],
+      "min": 4,
+      "median": 8,
+      "max": 31
+    },
+    {
+      "file": "mutated-7-n11-s2-04.kdoku",
+      "sizes": [24, 7, 13, 7, 4, 8, 4, 7, 31, 10, 6],
+      "min": 4,
+      "median": 7,
+      "max": 31
+    },
+    {
+      "file": "mutated-7-n11-s2-05.kdoku",
+      "sizes": [23, 7, 14, 7, 4, 8, 4, 7, 31, 10, 6],
+      "min": 4,
+      "median": 7,
+      "max": 31
+    },
+    {
+      "file": "parallel-7-n11-pool-maze-varied-s1-w1.kdoku",
+      "sizes": [10, 24, 3, 12, 6, 4, 12, 10, 14, 22, 4],
+      "min": 3,
+      "median": 10,
+      "max": 24
+    },
+    {
+      "file": "parallel-7-n11-pool-path-varied-s9-w0.kdoku",
+      "sizes": [22, 8, 8, 28, 7, 9, 6, 4, 4, 11, 14],
+      "min": 4,
+      "median": 8,
+      "max": 28
+    }
+  ]
+}

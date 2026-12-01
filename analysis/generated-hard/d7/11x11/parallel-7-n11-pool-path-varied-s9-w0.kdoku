@@ -1,0 +1,40 @@
+# generated with parallel seed workers
+# target: D7
+# rating: D7
+# method: pool:path:varied
+# worker: 0
+# seedBase: 9
+# seed: 9
+# workerElapsedMs: 4212
+# wallMs: 4382
+
+format knotdoku-level
+version 1
+id parallel-7-n11-pool-path-varied-s9-w0
+size 11
+regions connected4
+colors
+AAAAAAAAAAA
+AAAAAFFFFAA
+AKKGGGGFFAA
+AKKHHHGGFFF
+BKKKKHIEEED
+BKBKJIIEEDD
+BBBKJIJEEDD
+BKKKJJJJDDD
+BCCCCJJDDDD
+CCDCDJJDDDD
+CDDDDDDDDDD
+
+pins
+..*........
+........*..
+......*....
+....*......
+.........*.
+.*.........
+.....*.....
+.......*...
+*..........
+...*.......
+..........*
