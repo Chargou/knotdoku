@@ -6,7 +6,7 @@ import type { RatingResult } from './rating';
 import type { SolverTier } from './solver';
 
 export type GrowthMode = 'uniform' | 'varied' | 'extreme';
-export type TargetedSeedMode = 'connected' | 'wavy' | 'sprawl';
+export type TargetedSeedMode = 'connected' | 'wavy' | 'sprawl' | 'maze';
 
 export interface GeneratorOptions {
   readonly size: number;
@@ -524,6 +524,130 @@ function growWavySeed(size: number, solution: readonly number[], rng: Rng): numb
   return colors;
 }
 
+function buildMazeTree(size: number, rng: Rng): number[][] {
+  const total = size * size;
+  const tree = Array.from({ length: total }, () => [] as number[]);
+  const seen = new Uint8Array(total);
+  const start = randomInt(rng, total);
+  const stack = [start];
+  seen[start] = 1;
+  while (stack.length > 0) {
+    const current = stack[stack.length - 1];
+    if (current === undefined) {
+      break;
+    }
+    const row = Math.floor(current / size);
+    const column = current % size;
+    const options = orthogonalNeighbours(size, row, column).filter((cell) => seen[cell] === 0);
+    if (options.length === 0) {
+      stack.pop();
+      continue;
+    }
+    const next = options[randomInt(rng, options.length)];
+    if (next === undefined) {
+      break;
+    }
+    seen[next] = 1;
+    tree[current]?.push(next);
+    tree[next]?.push(current);
+    stack.push(next);
+  }
+  return tree;
+}
+
+function growMazeSeed(
+  size: number,
+  solution: readonly number[],
+  rng: Rng,
+  growthMode: GrowthMode,
+): number[][] {
+  const tree = buildMazeTree(size, rng);
+  const colors = Array.from({ length: size }, () => Array<number>(size).fill(-1));
+  const frontiers = Array.from({ length: size }, () => new Set<number>());
+  const weights = Array.from({ length: size }, () => {
+    if (growthMode === 'uniform') {
+      return 1;
+    }
+    if (growthMode === 'extreme') {
+      return 0.02 + rng() * 8;
+    }
+    return 0.2 + rng() * 2.8;
+  });
+
+  for (let row = 0; row < size; row += 1) {
+    const column = solution[row];
+    if (column === undefined) {
+      continue;
+    }
+    const cell = row * size + column;
+    colors[row]![column] = row;
+    for (const neighbour of tree[cell] ?? []) {
+      const nr = Math.floor(neighbour / size);
+      const nc = neighbour % size;
+      if (colors[nr]?.[nc] === -1) {
+        frontiers[row]?.add(neighbour);
+      }
+    }
+  }
+
+  let unassigned = size * size - size;
+  while (unassigned > 0) {
+    const active: number[] = [];
+    for (let color = 0; color < size; color += 1) {
+      if ((frontiers[color]?.size ?? 0) > 0) {
+        active.push(color);
+      }
+    }
+    if (active.length === 0) {
+      throw new Error('maze growth became trapped');
+    }
+    let totalWeight = 0;
+    for (const color of active) {
+      totalWeight += weights[color] ?? 1;
+    }
+    let selection = rng() * totalWeight;
+    let chosen = active[active.length - 1];
+    if (chosen === undefined) {
+      throw new Error('maze growth has no active region');
+    }
+    for (const color of active) {
+      selection -= weights[color] ?? 1;
+      if (selection <= 0) {
+        chosen = color;
+        break;
+      }
+    }
+    const frontier = frontiers[chosen];
+    if (frontier === undefined || frontier.size === 0) {
+      continue;
+    }
+    const cells = [...frontier];
+    const cell = cells[randomInt(rng, cells.length)];
+    if (cell === undefined) {
+      continue;
+    }
+    frontier.delete(cell);
+    const row = Math.floor(cell / size);
+    const column = cell % size;
+    if (colors[row]?.[column] !== -1) {
+      continue;
+    }
+    colors[row]![column] = chosen;
+    unassigned -= 1;
+    for (const other of frontiers) {
+      other.delete(cell);
+    }
+    for (const neighbour of tree[cell] ?? []) {
+      const nr = Math.floor(neighbour / size);
+      const nc = neighbour % size;
+      if (colors[nr]?.[nc] === -1) {
+        frontiers[chosen]?.add(neighbour);
+      }
+    }
+  }
+  return colors;
+}
+
 function generateWithSeed(
   options: GeneratorOptions,
   seedFactory: SeedFactory,
@@ -803,7 +927,9 @@ export function generateTargeted(options: TargetedGeneratorOptions): GeneratorRe
     const seed =
       seedMode === 'wavy'
         ? growWavySeed(size, solution, rng)
-        : growConnectedSeed(size, solution, rng, growthMode, seedMode === 'sprawl');
+        : seedMode === 'maze'
+          ? growMazeSeed(size, solution, rng, growthMode)
+          : growConnectedSeed(size, solution, rng, growthMode, seedMode === 'sprawl');
     const repaired = repairTargeted(seed, size, solution, maxMoves, rng);
     moves += repaired.moves;
     nodes += repaired.nodes;

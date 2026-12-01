@@ -53,6 +53,7 @@ npm run generate:level -- 11 1 20 /tmp/generated-11-wavy.kdoku targeted wavy ext
 npm run stats:random -- 8 uniform 5000 309
 npm run stats:corpus
 npm run collect:hard -- 11 4 4 analysis/generated-hard 20
+npm run stats:shape
 ```
 
 The playable test UI, core validation/oracle, D0–D8 solver, hints, rating, translated corpus, and row-band generator prototype are implemented. Remaining work is generator research, packaging, and accessibility polish; see `MILESTONES.md`.

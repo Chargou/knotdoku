@@ -302,6 +302,10 @@ Interpretation:
 
 Twelve D4+/D6 generated levels were saved under `analysis/generated-hard/` (four each at n=9, n=10, n=11) with manifests. They are research samples, not official corpus levels, and are intended for shape/difficulty analysis.
 
+### 4.7.5 Maze seed
+
+A maze seed builds a random spanning tree on the grid and grows regions along tree edges. This produces longer, more winding connected regions than ordinary multi-source growth. Across five seeds, n=9/10/11 found unique levels; examples included D6 at n=9 (seed 2), D6/D4 at n=10 (seeds 4/5), and D6 at n=11 (seed 5). One n=11 seed took 7.7 s, so it is not uniformly fast. The maze seed is another non-compact geometry worth sampling; the saved hard corpus remains the analysis source.
+
 ### 4.8 Conclusion
 
 Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:

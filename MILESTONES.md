@@ -167,6 +167,7 @@ Acceptance:
 - 10×10/11×11/12×12 are attempted; targeted DFS succeeds in most tested seeds, with documented time/failure modes. ✅
 - Metrics are recorded in `RESEARCH.md`, including the fully random non-contiguous baseline. ✅
 - A saved D4+/D6 hard-level research sample exists under `analysis/generated-hard/`. ✅
+- Maze/sprawl non-compact seed modes and shape-metrics tooling are implemented. ✅
 - Generation time and failure modes are understood well enough to design the production path; D6 targeting works with annealing (~1.1–1.4 s at n=11), maximum targeting and phone performance remain open. ⏳
 - The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.
 
