@@ -124,7 +124,7 @@ The generator is the highest-risk component. The architecture is:
 6. **Check aesthetics/options** — region connectivity, optional min/max size, region labels/patterns, no duplicate levels.
 7. **Return or fail** — `found`, `not-found` within budget, `cancelled`, or `unknown`. The UI offers continue/cancel.
 
-Generation runs in a worker/isolate. The generator must not block the UI. Row-band and connected-growth seeds plus greedy and targeted repair are implemented. Connected growth + targeted DFS is the current strongest candidate and reaches 11×11. See `RESEARCH.md`.
+Generation runs in a worker/isolate. The generator must not block the UI. Row-band and connected-growth seeds, greedy/targeted repair, and a rating-targeted hill climb are implemented. Connected growth + targeted DFS reaches 11×11; rating targeting reaches D6 at a cost. See `RESEARCH.md`.
 
 There is no hard size cap. Supported sizes are 5–10; 11+ is experimental with a warning. Very large sizes may be mathematically infeasible for the exhaustive phase even on fast hardware; the UI must fail gracefully and offer “continue.”
 

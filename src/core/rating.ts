@@ -129,3 +129,19 @@ export function ratingLabel(rating: RatingResult): string {
   }
   return `D${rating.rating}`;
 }
+
+export function ratingScore(rating: RatingResult): number {
+  if (rating.rating === null) {
+    return -1;
+  }
+  if (rating.rating === 'max') {
+    return 9;
+  }
+  if (rating.rating === 'D8.1') {
+    return 8.1;
+  }
+  if (rating.rating === 'D8.2') {
+    return 8.2;
+  }
+  return rating.rating;
+}

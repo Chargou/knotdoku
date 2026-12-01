@@ -1,8 +1,9 @@
 import type { Level, Puzzle } from './model';
 import { solveExhaustive } from './exhaustive';
 import type { UniquenessStatus } from './exhaustive';
-import { rate } from './rating';
+import { rate, ratingScore } from './rating';
 import type { RatingResult } from './rating';
+import type { SolverTier } from './solver';
 
 export type GrowthMode = 'uniform' | 'varied' | 'extreme';
 export type TargetedSeedMode = 'connected' | 'wavy';
@@ -19,6 +20,13 @@ export interface GeneratorOptions {
 export interface TargetedGeneratorOptions extends GeneratorOptions {
   readonly growthMode?: GrowthMode;
   readonly seedMode?: TargetedSeedMode;
+}
+
+export interface RatedGeneratorOptions extends TargetedGeneratorOptions {
+  readonly targetTier?: SolverTier;
+  readonly requireMax?: boolean;
+  readonly maxCandidates?: number;
+  readonly maxHillMoves?: number;
 }
 
 export type GeneratorStatus = 'found' | 'failed' | 'unsupported';
@@ -810,5 +818,184 @@ export function generateTargeted(options: TargetedGeneratorOptions): GeneratorRe
       oracleNodes: nodes,
     },
     reason: `no unique level found in ${attempts} attempts`,
+  };
+}
+
+interface HillClimbResult {
+  readonly level: Level;
+  readonly rating: RatingResult;
+  readonly moves: number;
+  readonly nodes: number;
+}
+
+function hillClimb(
+  level: Level,
+  targetScore: number,
+  maxMoves: number,
+  rng: Rng,
+): HillClimbResult | undefined {
+  const solution = level.solution;
+  if (solution === undefined) {
+    return undefined;
+  }
+  const size = level.puzzle.size;
+  const stars = new Set<number>();
+  for (let row = 0; row < size; row += 1) {
+    const column = solution[row];
+    if (column !== undefined) {
+      stars.add(row * size + column);
+    }
+  }
+
+  const colors = level.puzzle.colors.map((row) => [...row]);
+  let rating = rate({ size, colors, connectivity: 'connected4' }, { assumeUnique: true });
+  let score = ratingScore(rating);
+  let moves = 0;
+  let nodes = 0;
+  if (score >= targetScore) {
+    return { level, rating, moves, nodes };
+  }
+
+  for (let attempt = 0; attempt < maxMoves; attempt += 1) {
+    const candidates: { row: number; column: number; color: number }[] = [];
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        if (stars.has(row * size + column)) {
+          continue;
+        }
+        const fromColor = colors[row]?.[column];
+        if (fromColor === undefined || !sourceColorsAfterRemoval(colors, size, row, column)) {
+          continue;
+        }
+        for (const neighbour of orthogonalNeighbours(size, row, column)) {
+          const nr = Math.floor(neighbour / size);
+          const nc = neighbour % size;
+          const toColor = colors[nr]?.[nc];
+          if (toColor !== undefined && toColor !== fromColor) {
+            candidates.push({ row, column, color: toColor });
+          }
+        }
+      }
+    }
+    if (candidates.length === 0) {
+      break;
+    }
+
+    const move = candidates[randomInt(rng, candidates.length)];
+    if (move === undefined) {
+      break;
+    }
+    const previous = colors[move.row]?.[move.column];
+    if (previous === undefined) {
+      continue;
+    }
+    colors[move.row]![move.column] = move.color;
+    const puzzle: Puzzle = { size, colors, connectivity: 'connected4' };
+    const unique = solveExhaustive(puzzle, { maxSolutions: 2, maxNodes: 5_000_000 });
+    nodes += unique.nodes;
+    if (unique.status !== 'unique') {
+      colors[move.row]![move.column] = previous;
+      continue;
+    }
+
+    const candidateRating = rate(puzzle, { assumeUnique: true });
+    const candidateScore = ratingScore(candidateRating);
+    if (candidateScore > score || (candidateScore === score && rng() < 0.05)) {
+      rating = candidateRating;
+      score = candidateScore;
+      moves += 1;
+      if (score >= targetScore) {
+        return { level: { puzzle, solution }, rating, moves, nodes };
+      }
+    } else {
+      colors[move.row]![move.column] = previous;
+    }
+  }
+
+  return undefined;
+}
+
+export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
+  const targetTier = options.targetTier ?? 0;
+  const targetScore = options.requireMax === true ? 9 : targetTier;
+  const maxCandidates = options.maxCandidates ?? 12;
+  const maxHillMoves = options.maxHillMoves ?? 300;
+  const seed = options.seed ?? 1;
+  let attempts = 0;
+  let moves = 0;
+  let nodes = 0;
+
+  for (let candidateIndex = 0; candidateIndex < maxCandidates; candidateIndex += 1) {
+    const candidate = generateTargeted({
+      size: options.size,
+      seed: seed + candidateIndex * 1009,
+      maxAttempts: options.maxAttempts ?? 5,
+      maxMoves: options.maxMoves ?? 250,
+      growthMode: options.growthMode ?? 'varied',
+      seedMode: options.seedMode ?? 'connected',
+      rateResult: true,
+    });
+    attempts += candidate.metrics.attempts;
+    nodes += candidate.metrics.oracleNodes ?? 0;
+    if (
+      candidate.status !== 'found' ||
+      candidate.level === undefined ||
+      candidate.rating === undefined
+    ) {
+      continue;
+    }
+
+    if (ratingScore(candidate.rating) >= targetScore) {
+      return {
+        status: 'found',
+        level: candidate.level,
+        rating: candidate.rating,
+        metrics: {
+          ...candidate.metrics,
+          attempts,
+          oracleNodes: nodes,
+        },
+      };
+    }
+
+    const climbed = hillClimb(
+      candidate.level,
+      targetScore,
+      maxHillMoves,
+      mulberry32(seed + candidateIndex * 7919),
+    );
+    if (climbed === undefined) {
+      continue;
+    }
+    moves += climbed.moves;
+    nodes += climbed.nodes;
+    if (ratingScore(climbed.rating) >= targetScore) {
+      return {
+        status: 'found',
+        level: climbed.level,
+        rating: climbed.rating,
+        metrics: {
+          attempts,
+          moves,
+          placements: 0,
+          initialRainbow: 0,
+          finalRainbow: 1,
+          oracleNodes: nodes,
+        },
+      };
+    }
+  }
+
+  return {
+    status: 'failed',
+    metrics: {
+      attempts,
+      moves,
+      placements: 0,
+      initialRainbow: 0,
+      finalRainbow: 0,
+      oracleNodes: nodes,
+    },
+    reason: `no level reached rating ${targetScore}`,
   };
 }

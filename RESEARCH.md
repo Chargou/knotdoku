@@ -273,6 +273,31 @@ This confirms that targeted DFS scales to 12×12, but not yet to sub-second. The
 
 A small unique-preserving hill-climb experiment started from a D1 n=11 level and reached D4 after ~264 boundary mutations, but not D6. This is promising for a future difficulty-targeting search, but it is not fast enough yet to satisfy the “any difficulty sub-second” bar.
 
+### 4.7.3 Rating-targeted hill climb
+
+`generateRated` implements a first difficulty-targeting prototype:
+
+- generate a targeted unique candidate;
+- if its rating is below the requested tier, apply random boundary moves that preserve uniqueness;
+- keep moves that improve (or occasionally equal) the rating;
+- restart with a new seed/candidate if the budget runs out.
+
+Results with 2–3 candidates and 100–300 hill moves:
+
+|   n | target | result                      |       time |
+| --: | -----: | --------------------------- | ---------: |
+|   9 |  D3–D5 | D6 on seed 1; seed 2 failed | 0.15–0.6 s |
+|  10 |  D3–D5 | D6 on seeds 1–2             | 0.3–0.76 s |
+|  11 |  D4–D6 | D6 on seeds 1–2             |  1.5–3.4 s |
+|   8 |    max | failed                      |      0.3 s |
+|   9 |    max | failed                      |     0.86 s |
+
+Interpretation:
+
+- difficulty targeting up to D6 is now practical in the research prototype, but not sub-second at n=11;
+- maximum difficulty (D8.3+) did not appear in the small max-target sample;
+- the hill climb is a useful hook, but exact/large-difficulty targeting still needs a stronger objective or a constructive method.
+
 ### 4.8 Conclusion
 
 Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
@@ -282,6 +307,7 @@ Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
 - targeted DFS repair avoids full placement enumeration and generated 11×11 levels in 32 ms–1.77 s on the development machine, 5/5 seeds;
 - across 10 seeds/mode at n=11, all growth modes found unique levels; `extreme` had the best median (~193 ms), `varied` the best max (~1.8 s);
 - a 50-seed n=11 sample found 50/50 unique levels (median 219 ms, max 6.8 s), but hard ratings were rare; n=12 found 19/20 (median 3.07 s);
+- difficulty targeting to D6 works in the prototype but costs ~1.5–3.4 s at n=11; maximum (D8.3+) remains open;
 - exact difficulty targeting remains open: unique generation is much easier than generating D6/D7/max on demand.
 - row-band greedy fails at 9×9/10×10; connected growth is promising but still slow/fragile at 10×10;
 - add region-size/balance penalties and difficulty objectives;

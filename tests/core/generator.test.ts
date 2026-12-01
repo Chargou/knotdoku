@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { generateConnected, generateRowBand, generateTargeted } from '../../src/core/generator';
+import {
+  generateConnected,
+  generateRated,
+  generateRowBand,
+  generateTargeted,
+} from '../../src/core/generator';
 import { validateLevel } from '../../src/core/validation';
 
 describe('row-band generator prototype', () => {
@@ -108,6 +113,27 @@ describe('row-band generator prototype', () => {
     expect(validateLevel(extreme.level).uniqueness?.status).toBe('unique');
     expect(wavy.rating?.status).toBe('rated');
     expect(extreme.rating?.status).toBe('rated');
+  });
+
+  it('can hill-climb toward a requested rating', () => {
+    const result = generateRated({
+      size: 9,
+      seed: 1,
+      targetTier: 4,
+      maxCandidates: 2,
+      maxHillMoves: 100,
+      rateResult: true,
+    });
+    expect(result.status).toBe('found');
+    if (result.level === undefined || result.rating === undefined) {
+      throw new Error('expected a rated level');
+    }
+    const validation = validateLevel(result.level);
+    expect(validation.ok).toBe(true);
+    expect(validation.uniqueness?.status).toBe('unique');
+    expect(result.rating.max || Number(String(result.rating.rating).replace('D', '')) >= 4).toBe(
+      true,
+    );
   });
 
   it('is deterministic for a fixed seed', () => {
