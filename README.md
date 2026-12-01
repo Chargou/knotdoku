@@ -31,7 +31,7 @@ This repository contains a playable test UI, a D0–D8 human solver with hints/r
 - Translated Meowdoku corpus: 8×8, 9×9, 10×10, and 11×11 levels bundled; one known multi-solution fixture kept for solver tests.
 - M1c polish (help screen, save/resume, colorblind patterns): not started.
 - M2c: D8 bounded search, rating, and maximum-difficulty classification — done.
-- M3a generator prototype: connected-growth + targeted DFS repair generates unique 5×5–11×11 levels; 11×11 is often sub-second on the dev machine. Random/statistics research is in `RESEARCH.md`.
+- M3a generator prototype: connected-growth + targeted DFS repair generates unique 5×5–11×11 levels (12×12 sometimes), with 11×11 often sub-second on the dev machine. Exact difficulty targeting remains research.
 - Reference images: `data/lvl_img_meow/` (local, git-ignored, not shipped assets).
 
 ## Development

@@ -164,9 +164,9 @@ Deliverables:
 Acceptance:
 
 - The prototype can produce unique 8×8, 9×9, 10×10, and 11×11 levels across growth modes. ✅
-- 10×10/11×11 are attempted; targeted DFS succeeds in the tested seeds, with documented time/failure modes. ✅
+- 10×10/11×11/12×12 are attempted; targeted DFS succeeds in most tested seeds, with documented time/failure modes. ✅
 - Metrics are recorded in `RESEARCH.md`, including the fully random non-contiguous baseline. ✅
-- Generation time and failure modes are understood well enough to design the production path. ⏳
+- Generation time and failure modes are understood well enough to design the production path; exact difficulty targeting and phone performance remain open. ⏳
 - The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.
 
 ## M3b — Production generator

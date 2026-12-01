@@ -253,6 +253,26 @@ Observations:
 - ratings were mostly D1–D4, with a single D6 in several modes; no D7/max appeared in this sample;
 - **difficulty targeting is still unsolved**: uniqueness is easy enough, but landing exactly on a requested tier is not.
 
+### 4.7.2 Larger targeted samples and n=12
+
+A larger targeted sample (extreme growth, n=11, 50 seeds) found a unique level for every seed:
+
+- median: **219 ms**
+- max: **6.8 s**
+- ratings: D0:3, D1:26, D2:16, D3:3, D4:2
+- no D5/D6/D7/max in this sample
+
+For n=12, 20 extreme-growth seeds produced 19 unique levels:
+
+- median: **3.07 s**
+- max: **16 s**
+- one failure after ~18 s
+- ratings: D0:1, D1:8, D2:3, D3:3, D4:3, D5:1
+
+This confirms that targeted DFS scales to 12×12, but not yet to sub-second. The n=11 median is compatible with an on-phone target; the tail and n=12 are not.
+
+A small unique-preserving hill-climb experiment started from a D1 n=11 level and reached D4 after ~264 boundary mutations, but not D6. This is promising for a future difficulty-targeting search, but it is not fast enough yet to satisfy the “any difficulty sub-second” bar.
+
 ### 4.8 Conclusion
 
 Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
@@ -261,6 +281,8 @@ Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:
 - connected-growth seeds produce unique 8×8/9×9 levels readily and sometimes 10×10, with much more difficulty variety;
 - targeted DFS repair avoids full placement enumeration and generated 11×11 levels in 32 ms–1.77 s on the development machine, 5/5 seeds;
 - across 10 seeds/mode at n=11, all growth modes found unique levels; `extreme` had the best median (~193 ms), `varied` the best max (~1.8 s);
+- a 50-seed n=11 sample found 50/50 unique levels (median 219 ms, max 6.8 s), but hard ratings were rare; n=12 found 19/20 (median 3.07 s);
+- exact difficulty targeting remains open: unique generation is much easier than generating D6/D7/max on demand.
 - row-band greedy fails at 9×9/10×10; connected growth is promising but still slow/fragile at 10×10;
 - add region-size/balance penalties and difficulty objectives;
 - test restarts/annealing/local search and alternative seeds;
