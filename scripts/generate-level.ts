@@ -12,7 +12,8 @@ function main(): void {
   const maxAttempts = Number(args[2] ?? 40);
   const output = args[3];
   const method = args[4] === 'connected' || args[4] === 'targeted' ? args[4] : 'row-band';
-  const seedMode: TargetedSeedMode = args[5] === 'wavy' ? 'wavy' : 'connected';
+  const seedMode: TargetedSeedMode =
+    args[5] === 'wavy' || args[5] === 'sprawl' ? args[5] : 'connected';
   const growthMode: GrowthMode =
     args[6] === 'uniform' || args[6] === 'extreme' ? args[6] : 'varied';
 

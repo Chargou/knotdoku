@@ -103,16 +103,27 @@ describe('row-band generator prototype', () => {
       growthMode: 'extreme',
       rateResult: true,
     });
+    const sprawl = generateTargeted({
+      size: 9,
+      seed: 1,
+      maxAttempts: 5,
+      seedMode: 'sprawl',
+      growthMode: 'extreme',
+      rateResult: true,
+    });
 
     expect(wavy.status).toBe('found');
     expect(extreme.status).toBe('found');
-    if (wavy.level === undefined || extreme.level === undefined) {
+    expect(sprawl.status).toBe('found');
+    if (wavy.level === undefined || extreme.level === undefined || sprawl.level === undefined) {
       throw new Error('expected generated levels');
     }
     expect(validateLevel(wavy.level).uniqueness?.status).toBe('unique');
     expect(validateLevel(extreme.level).uniqueness?.status).toBe('unique');
+    expect(validateLevel(sprawl.level).uniqueness?.status).toBe('unique');
     expect(wavy.rating?.status).toBe('rated');
     expect(extreme.rating?.status).toBe('rated');
+    expect(sprawl.rating?.status).toBe('rated');
   });
 
   it('can hill-climb toward a requested rating', () => {

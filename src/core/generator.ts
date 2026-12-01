@@ -6,7 +6,7 @@ import type { RatingResult } from './rating';
 import type { SolverTier } from './solver';
 
 export type GrowthMode = 'uniform' | 'varied' | 'extreme';
-export type TargetedSeedMode = 'connected' | 'wavy';
+export type TargetedSeedMode = 'connected' | 'wavy' | 'sprawl';
 
 export interface GeneratorOptions {
   readonly size: number;
@@ -368,6 +368,7 @@ function growConnectedSeed(
   solution: readonly number[],
   rng: Rng,
   growthMode: GrowthMode = 'varied',
+  sprawl = false,
 ): number[][] {
   const colors = Array.from({ length: size }, () => Array<number>(size).fill(-1));
   const frontiers = Array.from({ length: size }, () => new Set<number>());
@@ -436,7 +437,30 @@ function growConnectedSeed(
       continue;
     }
     const cells = [...frontier];
-    const cell = cells[randomInt(rng, cells.length)];
+    let cell = cells[randomInt(rng, cells.length)];
+    if (sprawl) {
+      let bestOpen = -1;
+      let bestCells: number[] = [];
+      for (const candidate of cells) {
+        const nr = Math.floor(candidate / size);
+        const nc = candidate % size;
+        let open = 0;
+        for (const neighbour of orthogonalNeighbours(size, nr, nc)) {
+          const tr = Math.floor(neighbour / size);
+          const tc = neighbour % size;
+          if (colors[tr]?.[tc] === -1) {
+            open += 1;
+          }
+        }
+        if (open > bestOpen) {
+          bestOpen = open;
+          bestCells = [candidate];
+        } else if (open === bestOpen) {
+          bestCells.push(candidate);
+        }
+      }
+      cell = bestCells[randomInt(rng, bestCells.length)];
+    }
     if (cell === undefined) {
       continue;
     }
@@ -779,7 +803,7 @@ export function generateTargeted(options: TargetedGeneratorOptions): GeneratorRe
     const seed =
       seedMode === 'wavy'
         ? growWavySeed(size, solution, rng)
-        : growConnectedSeed(size, solution, rng, growthMode);
+        : growConnectedSeed(size, solution, rng, growthMode, seedMode === 'sprawl');
     const repaired = repairTargeted(seed, size, solution, maxMoves, rng);
     moves += repaired.moves;
     nodes += repaired.nodes;

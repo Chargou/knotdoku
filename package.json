@@ -22,7 +22,8 @@
     "validate:level": "tsx scripts/validate-level.ts",
     "generate:level": "tsx scripts/generate-level.ts",
     "stats:random": "tsx scripts/random-level-stats.ts",
-    "stats:corpus": "tsx scripts/corpus-stats.ts"
+    "stats:corpus": "tsx scripts/corpus-stats.ts",
+    "collect:hard": "tsx scripts/collect-hard-levels.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

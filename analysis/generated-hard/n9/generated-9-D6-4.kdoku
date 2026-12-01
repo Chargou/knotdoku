@@ -1,0 +1,32 @@
+# generated hard-level sample
+# rating: D6
+# seed: 4
+# method: targeted rated (connected, extreme)
+# sizes: 1,25,9,8,6,7,8,16,1
+
+format knotdoku-level
+version 1
+id generated-9-D6-4
+size 9
+regions connected4
+colors
+CCCCBBBAD
+CBBBBBBDD
+CCEBBFBBD
+CCEEBFFDD
+EEEBBBFDH
+GGBBBHFDH
+GBBBBHFFH
+GBGHHHHHH
+GGGIHHHHH
+
+pins
+.......*.
+....*....
+.*.......
+........*
+..*......
+......*..
+*........
+.....*...
+...*.....

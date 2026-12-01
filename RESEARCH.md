@@ -298,6 +298,10 @@ Interpretation:
 - maximum difficulty (D8.3+) did not appear in the small max-target sample;
 - the hill climb is a useful hook, but exact/large-difficulty targeting still needs a stronger objective or a constructive method.
 
+### 4.7.4 Saved hard-level sample
+
+Twelve D4+/D6 generated levels were saved under `analysis/generated-hard/` (four each at n=9, n=10, n=11) with manifests. They are research samples, not official corpus levels, and are intended for shape/difficulty analysis.
+
 ### 4.8 Conclusion
 
 Uniqueness repair is promising at 5×5–8×8 and unfinished at 9×9–10×10:

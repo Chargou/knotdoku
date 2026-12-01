@@ -1,0 +1,67 @@
+{
+  "generatedAt": "2026-12-01T00:26:07.702Z",
+  "targetTier": 4,
+  "requested": 4,
+  "levels": [
+    {
+      "file": "generated-9-D6-1.kdoku",
+      "id": "generated-9-D6-1",
+      "size": 9,
+      "rating": "D6",
+      "seed": 1,
+      "sizes": [12, 1, 7, 1, 10, 18, 1, 4, 27],
+      "min": 1,
+      "median": 7,
+      "max": 27,
+      "attempts": 3,
+      "moves": 636,
+      "oracleNodes": 2357604,
+      "ms": 724
+    },
+    {
+      "file": "generated-9-D6-2.kdoku",
+      "id": "generated-9-D6-2",
+      "size": 9,
+      "rating": "D6",
+      "seed": 2,
+      "sizes": [18, 11, 9, 1, 1, 26, 6, 1, 8],
+      "min": 1,
+      "median": 8,
+      "max": 26,
+      "attempts": 2,
+      "moves": 289,
+      "oracleNodes": 596885,
+      "ms": 332
+    },
+    {
+      "file": "generated-9-D6-3.kdoku",
+      "id": "generated-9-D6-3",
+      "size": 9,
+      "rating": "D6",
+      "seed": 3,
+      "sizes": [13, 1, 1, 7, 10, 19, 11, 12, 7],
+      "min": 1,
+      "median": 10,
+      "max": 19,
+      "attempts": 1,
+      "moves": 13,
+      "oracleNodes": 41896,
+      "ms": 10
+    },
+    {
+      "file": "generated-9-D6-4.kdoku",
+      "id": "generated-9-D6-4",
+      "size": 9,
+      "rating": "D6",
+      "seed": 4,
+      "sizes": [1, 25, 9, 8, 6, 7, 8, 16, 1],
+      "min": 1,
+      "median": 8,
+      "max": 25,
+      "attempts": 5,
+      "moves": 30,
+      "oracleNodes": 2058472,
+      "ms": 659
+    }
+  ]
+}
