@@ -84,6 +84,12 @@ python3 scripts/level_editor.py
 
 It needs no third-party Python packages. It supports color painting, pin placement, optional pins export, undo/redo, basic validation, and opening reference images in the system image viewer. Keyboard: arrows move the cursor, Space paints, holding Space while moving paints a stroke, Enter toggles a pin, Tab / Shift+Tab cycle the active color, `V` runs basic validation, and `U` runs the uniqueness oracle (via the project's Node toolchain).
 
+## UI mockup
+
+A static play-screen mockup adapted from the Simon Tatham Puzzles shell lives in
+[`mockups/game-screen.html`](mockups/game-screen.html). Open it directly in a
+browser; it has no build step and no wiring.
+
 ## Level previews
 
 Render one level or a whole folder to PNG (standard library only):
