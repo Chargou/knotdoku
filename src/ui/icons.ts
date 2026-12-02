@@ -6,7 +6,7 @@ export const ICONS = {
   options: `<svg ${SVG_ATTRIBUTES}><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 9h17M3.5 15h17M9 3.5v17M15 3.5v17"/><rect x="3.5" y="3.5" width="5.5" height="5.5" fill="currentColor" stroke="none"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/><rect x="15" y="15" width="5.5" height="5.5" fill="currentColor" stroke="none"/></svg>`,
   size: `<svg ${SVG_ATTRIBUTES}><path d="M9 3.5H5.5a2 2 0 00-2 2V9M15 3.5h3.5a2 2 0 012 2V9M9 20.5H5.5a2 2 0 01-2-2V15M15 20.5h3.5a2 2 0 002-2V15"/></svg>`,
   help: `<svg ${SVG_ATTRIBUTES}><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.2a2.5 2.5 0 015 0c0 1.6-2.5 1.9-2.5 3.6"/><circle cx="12" cy="16.8" r=".9" fill="currentColor" stroke="none"/></svg>`,
-  pin: `<svg ${SVG_ATTRIBUTES}><path d="M8.5 3h7l-1.2 6H9.7z" fill="currentColor" stroke="none"/><path d="M12 9v9"/></svg>`,
+  pin: `<svg ${SVG_ATTRIBUTES}><path d="M8.5 3h7l-1.2 6H9.7z" fill="currentColor" stroke="none"/><path d="M12 9l2.4 9"/></svg>`,
   cross: `<svg ${SVG_ATTRIBUTES}><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>`,
   hint: `<svg ${SVG_ATTRIBUTES}><path d="M9 17.5h6M10 20.5h4M12 3a6 6 0 00-3.2 11.1v1.4h6.4v-1.4A6 6 0 0012 3z"/></svg>`,
   undo: `<svg ${SVG_ATTRIBUTES}><path d="M4 5v6h6"/><path d="M4.8 11a8 8 0 111.7 6.2"/></svg>`,

@@ -371,8 +371,8 @@ input:focus-visible {
 .pin-icon {
   position: relative;
   z-index: 2;
-  width: 46%;
-  height: 46%;
+  width: 42%;
+  height: 42%;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 28%, #ff9a9d 0%, #e5484d 38%, #8e1115 100%);
   box-shadow:
@@ -396,13 +396,16 @@ input:focus-visible {
   content: '';
   position: absolute;
   left: 50%;
-  top: 88%;
-  width: 2px;
-  height: 34%;
-  border-radius: 1px;
-  background: linear-gradient(#f0f0f0, #8a8a8a);
-  transform: translateX(-50%);
-  box-shadow: 0 0 1px rgba(0, 0, 0, 0.8);
+  top: 80%;
+  width: 3px;
+  height: 55%;
+  border-radius: 1.5px;
+  background: linear-gradient(#ffffff, #d8d8d8 25%, #777777);
+  transform: translateX(-50%) rotate(25deg);
+  transform-origin: top center;
+  box-shadow:
+    0 0 1px rgba(0, 0, 0, 0.95),
+    0 0 2px rgba(0, 0, 0, 0.6);
 }
 
 .cross-icon {

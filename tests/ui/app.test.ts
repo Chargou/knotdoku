@@ -316,6 +316,35 @@ describe('mountApp', () => {
     expect(labels.size).toBeGreaterThan(1);
   });
 
+  it('uses distinct motifs and labels for a 15×15 level', () => {
+    const text = readFileSync(
+      'analysis/generated-hard/ladder/parallel-n15/parallel-6-n15-rated-connected-varied-s1-w3.kdoku',
+      'utf8',
+    );
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'n15', name: '15×15 sample', text }]);
+
+    openSettings(root);
+    const check = root.querySelector<HTMLInputElement>(
+      'input[aria-label="Colorblind patterns and region labels"]',
+    );
+    if (check === null) throw new Error('colorblind setting not found');
+    check.checked = true;
+    check.dispatchEvent(new Event('change', { bubbles: true }));
+    closeOverlay(root);
+
+    const motifs = new Set(
+      [...root.querySelectorAll<HTMLElement>('.cell')].map((cell) => cell.dataset['motif']),
+    );
+    const labels = new Set(
+      [...root.querySelectorAll('.region-label')].map((label) => label.textContent),
+    );
+    expect(motifs.size).toBe(15);
+    expect(labels.size).toBe(15);
+    expect(labels.has('O')).toBe(true);
+  });
+
   it('resumes the last game from local storage', () => {
     const first = document.createElement('div');
     document.body.append(first);
