@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** M1a/M1b core and real UI are implemented; M1c is done (colorblind motifs/labels, localStorage resume). The human solver covers D0–D7 plus D8 bounded search. The generator produces unique levels and targets D6 reliably, with D7 corpora available. The UI is a vanilla TypeScript mobile-first shell; the framework decision remains open.
+**Status:** M1a/M1b core and real UI are implemented; M1c is done (colorblind motifs/labels, localStorage resume). The human solver covers D0–D7 plus D8 bounded search. The generator produces unique levels and targets D6 reliably, with D7 corpora available. The UI is a vanilla TypeScript mobile-first shell wrapped with Tauri 2 for desktop/Android; the framework decision remains open.
 
 ## 1. Principles
 
@@ -57,6 +57,11 @@ src/
   workers/
     generate.worker.ts # rated generation worker (implemented)
   main.ts             # app entry point (implemented)
+
+src-tauri/            # Tauri 2 Rust shell
+  src/                # Rust entry point
+  gen/android/        # generated Android Studio project
+  icons/              # app icons (desktop + Android/iOS)
 scripts/
   validate-level.ts   # dev CLI (implemented)
 tests/

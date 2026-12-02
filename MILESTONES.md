@@ -207,25 +207,26 @@ Acceptance:
 
 ## M4 — Packaging and accessibility
 
-**Status:** planned (mobile packaging deferred until the PC/web version is satisfactory).
+**Status:** in progress (Tauri 2 desktop/Android shell; emulator run verified, physical phone later).
 
 Deliverables:
 
-- Tauri desktop packaging.
-- Offline assets and storage strategy.
-- Mobile packaging decision (Tauri/Capacitor or other) and implementation.
-- Full accessibility pass: colorblind labels/patterns, keyboard, screen reader, contrast, reduced motion, touch targets.
-- Save migration/versioning.
-- Cross-platform smoke tests.
-- Release/update strategy.
+- Tauri desktop packaging. ✅ scaffold; Linux desktop build is not verified in this container (webkit2gtk dev packages absent).
+- Offline assets and storage strategy. ✅ Vite assets are bundled into the Tauri app; settings and progress use localStorage.
+- Mobile packaging decision (Tauri/Capacitor or other) and implementation. ✅ Tauri 2 Android project generated (`src-tauri/gen/android`); ARM64 and x86_64 debug APKs build, and the x86_64 APK runs on an API 34 emulator with working input, colorblind mode, and autosave/resume.
+- Full accessibility pass: colorblind labels/patterns, keyboard, screen reader, contrast, reduced motion, touch targets. Colourblind motifs/labels and keyboard are done; screen-reader/contrast/touch-target audit remains ⏳.
+- Save migration/versioning. ⏳
+- Cross-platform smoke tests. ⏳ Android emulator smoke test done; desktop build (needs webkit2gtk) and a physical phone remain.
+- Release/update strategy. ⏳
 
 Acceptance:
 
-- The game runs offline on target platforms.
-- No network is required for play.
-- The colorblind mode is usable without color discrimination.
-- A keyboard-only player can complete a level and use all menus.
-- Saves survive app restarts and version upgrades where supported.
+- The game runs offline on target platforms. ✅ Android APK carries the built frontend; no network required.
+- No network is required for play. ✅
+- The colorblind mode is usable without color discrimination. ✅ motifs plus region letters.
+- A keyboard-only player can complete a level and use all menus. ✅ on PC/web.
+- Saves survive app restarts and version upgrades where supported. ✅ restarts via localStorage; migrations ⏳.
+- Phone verification and release signing. ⏳ emulator verified; physical phone and release signing deferred until the PC version is satisfactory.
 
 ## Cross-cutting definition of done
 

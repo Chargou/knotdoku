@@ -91,6 +91,46 @@ Seed modes for `targeted`/`rated`: `connected`, `sprawl`, `maze`, `path`, `spira
 
 The playable UI, core validation/oracle, D0–D8 solver, hints, rating, translated corpus, worker-backed generation, and research generator are implemented. Remaining work is generator research, packaging, and accessibility polish; see `MILESTONES.md`.
 
+## Desktop and mobile (Tauri)
+
+The same Vite app is wrapped by Tauri 2 in `src-tauri/`.
+
+Desktop:
+
+- Linux needs the Tauri system dependencies (`libwebkit2gtk-4.1-dev`, build tools, etc.).
+- `npm run tauri:dev` / `npm run tauri:build`.
+
+Android:
+
+- Requires Rust, Android SDK + NDK, Java 17+, and the four Rust Android targets.
+- Set `ANDROID_HOME`, `NDK_HOME`, and `JAVA_HOME`.
+- `npm run android:init` once (generates `src-tauri/gen/android`).
+- `npm run android:dev` for a dev build.
+- `npm run android:build:debug` for a debug APK.
+- `npx tauri android build --debug --apk --target aarch64 x86_64 --split-per-abi`
+  builds one APK per ABI.
+- Debug APKs are under `src-tauri/gen/android/app/build/outputs/apk/`
+  (`universal/debug/`, `arm64/debug/`, `x86_64/debug/`). Debug builds embed
+  Rust symbols and are very large; set `CARGO_PROFILE_DEV_DEBUG=0` and
+  `CARGO_PROFILE_DEV_STRIP=debuginfo` to build a smaller debug APK.
+- `npm run android:build` builds release APKs/AABs (signing required).
+
+The Android package is `com.chargou.knotdoku` (debug builds install as
+`com.chargou.knotdoku.debug`), minimum SDK 24. The activity draws edge-to-edge
+with transparent bars, and `MainActivity` pads the content view by the system
+bar insets so the board and toolbar stay clear of gesture and 3-button
+navigation. The bars use a dark theme that matches the app.
+
+The ARM64 debug APK has been built and the x86_64 debug APK runs on an API 34
+emulator: board/pin/cross input, the menus, colorblind motifs and region
+letters, and autosave/resume all work. Android WebViews have no download manager
+or file chooser, so Save and Share copy to the clipboard and Load can paste a
+level back. Clipboard access on Android uses
+`tauri-plugin-clipboard-manager`, which is registered in `src-tauri/src/lib.rs`
+and allowed in `src-tauri/capabilities/default.json`. Native file pickers would
+need `tauri-plugin-dialog`/`fs`; that is still open. Release signing and a
+physical-phone pass are also pending.
+
 ## Level editor
 
 A small Tkinter editor is available for translating reference images into `.kdoku` files:
@@ -129,6 +169,7 @@ USER_SPEC_1.md          archived original spec
 data/lvl_img_meow/      reference screenshots (not shipped)
 levels/                 translated/bundled .kdoku levels
 src/                    core (parser/validator/oracle/generator) + vanilla UI
+src-tauri/              Tauri 2 desktop/Android shell, icons, and generated Android project
 scripts/                dev tools (level validator)
 tests/                  core and UI tests
 ```

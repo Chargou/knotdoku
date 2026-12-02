@@ -13,8 +13,28 @@
 - Maximum D8.3+ has never appeared in generated samples; it remains an open constructive problem. D7 is the practical generated ceiling.
 - `scripts/level_editor.py` is a Tkinter level editor for translating reference screenshots.
 - `scripts/render_level.py` renders a level or a folder of levels to PNG previews.
-- Unit/UI tests: 110 passing.
+- Unit/UI tests: 111 passing.
 - `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
+
+## Tauri / Android
+
+- Tauri 2 shell in `src-tauri/`; desktop window 520×900.
+- Android package `com.chargou.knotdoku` (debug suffix `.debug`), minSdk 24.
+- Custom app icon (board plus angled drawing pin) generated for desktop, Android, and iOS.
+- Generated Android project: `src-tauri/gen/android/`.
+- Toolchain used: Rust stable 1.100, Android SDK 37.0, Build-Tools 37.0.0, NDK 28.2.13676358, Java 21.
+- `npm run android:init` once, then `npm run android:dev` or `npm run android:build:debug`.
+- Verified on an API 34 x86_64 emulator (720p and 1080p AVDs): board input, menus, settings,
+  colorblind motifs/letters, and autosave/resume across a force-stop. ARM64 and x86_64 debug
+  APKs build; with `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_STRIP=debuginfo`
+  they are about 29 MB (the default debug build is roughly 140 MB).
+- `MainActivity` pads the WebView content view by system-bar insets because Android WebView
+  only exposes `env(safe-area-inset-top)`, not the navigation bar.
+- Android WebView has no download manager or file chooser: Save/Share copy to the clipboard,
+  Load offers "Paste level or saved game". Clipboard read/write uses
+  `tauri-plugin-clipboard-manager` (capability permissions in `src-tauri/capabilities/default.json`).
+  Native file dialogs need `tauri-plugin-dialog`/`fs`.
+- Desktop Linux build needs webkit2gtk dev packages; not installed in this container.
 
 ## Level editor
 
@@ -38,8 +58,9 @@ Bundled levels live in `levels/`; saved generated/research samples live in `anal
 
 ## Likely next steps
 
+- Install the Android debug APK on a phone, verify safe-area/back-button/share/save behavior.
 - M3b: production packs, continue-after-cancel, cancellation/failure contract tests.
-- M4: PC packaging first; phone verification and packaging after the PC version is satisfactory.
+- M4: desktop packaging on a machine with Tauri system deps, release signing, full accessibility audit.
 - Optional: exact-tier replay and game ID/link sharing.
 
 ## Useful docs
