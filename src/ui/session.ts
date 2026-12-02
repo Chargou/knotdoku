@@ -31,13 +31,12 @@ function solveCrossingsOnly(
   state: BoardState,
   maxTier: SolverTier,
 ): AutoSolveResult {
-  let real = state;
-  let shadow = state;
+  let current = state;
   const steps: Step[] = [];
   let status: SolveStatus = 'stuck';
 
   for (let index = 0; index < 1000; index += 1) {
-    const next = findNextStep(puzzle, shadow, { maxTier });
+    const next = findNextStep(puzzle, current, { maxTier });
     if (next.kind === 'solved') {
       status = 'solved';
       break;
@@ -54,22 +53,26 @@ function solveCrossingsOnly(
       status = 'stuck';
       break;
     }
-    const step = next.step;
-    const advanced = applyStep(shadow, step);
-    if (advanced === shadow) {
+    // Do not look through a placement: crossings would then be justified by a
+    // pin that is not actually on the board yet.
+    if (next.step.placements.length > 0) {
+      status = 'stuck';
       break;
     }
-    if (step.crossings.length > 0) {
-      const crossed = applyStep(real, { ...step, placements: [] });
-      if (crossed !== real) {
-        real = crossed;
-        steps.push(step);
-      }
+    if (next.step.crossings.length === 0) {
+      status = 'stuck';
+      break;
     }
-    shadow = advanced;
+    const crossed = applyStep(current, next.step);
+    if (crossed === current) {
+      status = 'stuck';
+      break;
+    }
+    current = crossed;
+    steps.push(next.step);
   }
 
-  return { state: real, steps, status };
+  return { state: current, steps, status };
 }
 
 export class GameSession {

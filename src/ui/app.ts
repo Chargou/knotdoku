@@ -1043,7 +1043,7 @@ export function mountApp(
       createElement(
         'p',
         'sheet-note',
-        'Choose a size and difficulty. Generation runs in the background; Expert 11×11 can take several minutes.',
+        'Easy D0–D2 · Tricky D3–D4 · Hard D5–D6 · Expert D7. Generation runs in the background; Expert 11×11 can take several minutes.',
       ),
     );
 
@@ -1301,6 +1301,11 @@ export function mountApp(
       createElement(
         'p',
         'sheet-note',
+        'Crossings-only waits for your pins: it will not place pins or cross ahead of them.',
+      ),
+      createElement(
+        'p',
+        'sheet-note',
         'D0/trivial only is recommended. Higher tiers can reveal more of the puzzle than you may want.',
       ),
       checkRow,
@@ -1342,7 +1347,7 @@ export function mountApp(
       <h3>Wrong-pin checking</h3>
       <p>Off by default. Enable “Flag wrong pins immediately” in Settings to outline pins that do not match the stored or computed solution.</p>
       <h3>Auto-apply</h3>
-      <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins. Undo reverts the move and the whole auto-applied batch together.</p>
+      <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins and only crosses what the board already implies; it will not cross ahead of a pin you have not placed. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
       <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text.</p>
     `;

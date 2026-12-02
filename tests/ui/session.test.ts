@@ -120,13 +120,24 @@ describe('GameSession', () => {
     expect(session.state.cells.every((status) => status === 'unknown')).toBe(true);
   });
 
-  it('can auto-apply crossings without placing pins', () => {
+  it('does not cross ahead of pins it would have placed', () => {
     const session = exampleSession();
     session.setCrossingsOnlyAuto(true);
     const result = session.autoApply(7);
 
-    expect(result.changed).toBe(true);
+    expect(result.changed).toBe(false);
     expect(countCells(session.state, 'pin')).toBe(0);
+    expect(countCells(session.state, 'crossed')).toBe(0);
+  });
+
+  it('crosses only from pins already on the board', () => {
+    const session = exampleSession();
+    session.apply(0, 0);
+    session.setCrossingsOnlyAuto(true);
+    const result = session.autoApply(7);
+
+    expect(result.changed).toBe(true);
+    expect(countCells(session.state, 'pin')).toBe(1);
     expect(countCells(session.state, 'crossed')).toBeGreaterThan(0);
   });
 
