@@ -44,7 +44,7 @@ Acceptance:
 - The oracle distinguishes `none`, `unique`, and `multiple`.
 - No UI or solver technique code is required for M1a.
 
-## M1b — Playable test UI
+## M1b — Playable UI
 
 **Status:** done.
 
@@ -69,16 +69,16 @@ Acceptance:
 
 ## M1c — Core player UX
 
-**Status:** planned.
+**Status:** in progress.
 
 Deliverables:
 
-- Rules/help screen.
-- Level picker and level metadata display.
-- Save/resume current board state.
-- Colorblind mode: region labels and/or motifs/patterns; pin shape distinct from color.
-- Settings for input mode and accessibility.
-- Error handling for invalid/imported levels.
+- Rules/help screen. ✅
+- Level picker and level metadata display. ✅
+- Save/resume current board state. ✅ manual save/load bundle; automatic resume remains ⏳
+- Colorblind mode: region labels and/or motifs/patterns; pin shape distinct from color. ⏳
+- Settings for input mode and accessibility. ✅
+- Error handling for invalid/imported levels. ✅
 
 Acceptance:
 
@@ -183,15 +183,15 @@ Acceptance:
 
 ## M3b — Production generator
 
-**Status:** planned.
+**Status:** in progress.
 
 Deliverables:
 
-- Generator API with size, target tier/label, seed, connectivity, budget, cancel, continue.
+- Generator API with size, target tier/label, seed, connectivity, budget, cancel, continue. ✅ (basic worker request)
+- Worker integration, progress UI, cancel/continue. ✅ progress and cancel
+- Region-quality checks (connectivity, optional size balance, no duplicates). ✅ via core validation
 - Unique + rated output; explicit `found/not-found/cancelled/unknown`.
 - Difficulty targeting and fallback policy.
-- Worker integration, progress UI, cancel/continue.
-- Region-quality checks (connectivity, optional size balance, no duplicates).
 - Precomputed/bundled pack path for common size/difficulty combinations.
 - Tests: uniqueness, rating, determinism, size/connectivity, cancellation, failure behavior.
 

@@ -87,7 +87,7 @@ Generator tests cover row-band, connected-growth, wavy/extreme growth modes, and
 - colorblind labels/patterns (later);
 - reduced motion, focus, touch targets (later).
 
-Current tests use `jsdom` for the mounted test UI and pure session tests for move/undo/win logic.
+Current tests use `jsdom` for the mounted UI and pure session tests for move/undo/win logic.
 
 ## 2. Oracles
 

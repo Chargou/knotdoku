@@ -6,10 +6,10 @@
 ## Current state
 
 - M1a core is implemented: model, level/save parsers, validation, conflict/win checks, exhaustive uniqueness oracle, validator CLI.
-- M1b basic test UI is implemented: vanilla TypeScript board, place/cross, keyboard input, undo/redo/restart, conflicts, win state, file loading.
+- M1b real UI is implemented: dark mobile-first shell modeled on the Puzzles app, board with pin/cross switch and D-pad, keyboard/tap/long-press/swipe input, hint previews with contradiction ghosts, conflicts, win state, game menu, new-game presets, settings, help, load/save/share, and worker-based level generation.
 - `scripts/level_editor.py` is a Tkinter level editor for translating reference screenshots.
 - `scripts/render_level.py` renders a level or a folder of levels to PNG previews.
-- Unit/UI tests: 39 passing.
+- Unit/UI tests: 99 passing.
 - `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
 
 ## Level editor

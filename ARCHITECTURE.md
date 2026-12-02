@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** M1a core and the M1b test UI are implemented. The human solver now covers D0–D7 plus D8 bounded search, with Step/hint output and a rating module. The row-band generator prototype is in place; 9×9/10×10 generation is still research. The UI is vanilla TypeScript for testing; the final framework decision remains open.
+**Status:** M1a core and the M1b real UI are implemented. The human solver covers D0–D7 plus D8 bounded search, with Step/hint output and rating. The generator produces unique levels and targets D6 reliably, with D7 corpora available. The UI is a vanilla TypeScript mobile-first shell; the framework decision remains open.
 
 ## 1. Principles
 
@@ -39,22 +39,24 @@ src/
     exhaustive.ts     # uniqueness / none / multiple oracle (implemented)
     solver.ts         # D0–D8 human solver, steps, hints (implemented)
     rating.ts         # rating and maximum-difficulty classification (implemented)
-    generator.ts      # row-band repair prototype (implemented, research)
+    generator.ts      # seeds, repair, rated search (implemented, research)
     rules/            # future split of search techniques
   data/
     bundledLevels.ts # bundled raw `.kdoku` levels (implemented)
     palette.ts        # colors, region labels/patterns (planned)
     levels.ts         # bundled level loading (later)
   ui/
-    app.ts            # vanilla test UI composition (implemented)
+    app.ts            # UI shell, menus, dialogs, interactions (implemented)
+    board.ts          # board and ghost-overlay rendering (implemented)
+    icons.ts          # inline SVG icon set (implemented)
+    generate-client.ts # worker-backed level generation client (implemented)
     session.ts        # mode, moves, undo/redo, win/conflict (implemented)
-    styles.css        # test UI styles (implemented)
+    styles.css        # dark mobile-first UI styles (implemented)
     board/            # rendering/input modules (future split)
     dialogs/          # help, hint, level picker, save/resume (planned)
   workers/
-    solver.worker.ts
-    generator.worker.ts
-  main.ts             # placeholder entry point only
+    generate.worker.ts # rated generation worker (implemented)
+  main.ts             # app entry point (implemented)
 scripts/
   validate-level.ts   # dev CLI (implemented)
 tests/
@@ -164,13 +166,13 @@ The scaffold provides:
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck + production build
-npm run test       # Vitest (no tests yet; configured to pass)
+npm run test       # Vitest
 npm run typecheck
 npm run lint
 npm run format
 ```
 
-No game code is present yet. The placeholder entry point is intentionally trivial.
+The entry point mounts the real UI; the app is fully playable.
 
 ## 11. Testing and performance
 
