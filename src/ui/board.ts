@@ -173,7 +173,7 @@ export function createBoard(options: BoardOptions): RenderedBoard {
 
       if (options.colorblind === true) {
         cell.classList.add('motif');
-        cell.dataset['motif'] = String(color % 14);
+        cell.dataset['motif'] = String(color % 16);
         cell.append(createElement('span', 'region-label', String.fromCharCode(65 + (color % 26))));
       }
 
@@ -182,7 +182,7 @@ export function createBoard(options: BoardOptions): RenderedBoard {
         pin.setAttribute('aria-hidden', 'true');
         cell.append(pin);
       } else if (status === 'crossed') {
-        const cross = createElement('span', 'cross-icon', '×');
+        const cross = createElement('span', 'cross-icon');
         cross.setAttribute('aria-hidden', 'true');
         cell.append(cross);
       }

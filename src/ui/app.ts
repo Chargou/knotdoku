@@ -1393,7 +1393,7 @@ export function mountApp(
       createElement(
         'p',
         'sheet-note',
-        'Adds a motif and a region letter to every cell. Useful when colours are hard to distinguish.',
+        'Adds a motif and a region letter to every cell. Up to 16 regions get distinct motifs; letters keep regions identifiable beyond that.',
       ),
     );
     sheet.append(body);
@@ -1430,7 +1430,7 @@ export function mountApp(
       <h3>Wrong-pin checking</h3>
       <p>Off by default. Enable “Flag wrong pins immediately” in Settings to outline pins that do not match the stored or computed solution.</p>
       <h3>Colourblind mode</h3>
-      <p>Settings → Colourblind patterns and region labels adds a distinct motif plus a letter to each region.</p>
+      <p>Settings → Colourblind patterns and region labels adds a distinct motif plus a letter to each region. The first 16 regions get unique motifs; letters A–Z keep regions identifiable beyond that.</p>
       <h3>Auto-apply</h3>
       <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins and only crosses what the board already implies; it will not cross ahead of a pin you have not placed. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
