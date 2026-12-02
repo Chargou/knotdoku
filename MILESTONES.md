@@ -78,7 +78,8 @@ Deliverables:
 - Save/resume current board state. ✅ manual save/load bundle; automatic resume remains ⏳
 - Colorblind mode: region labels and/or motifs/patterns; pin shape distinct from color. ⏳
 - Settings for input mode and accessibility. ✅
-- Optional wrong-pin checking against the stored solution, off by default. ✅
+- Optional wrong-pin checking against the stored or computed solution, off by default. ✅
+- Crossings-only auto-apply setting (never places pins). ✅
 - Error handling for invalid/imported levels. ✅
 
 Acceptance:
