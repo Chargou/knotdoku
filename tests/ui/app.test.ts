@@ -230,6 +230,69 @@ describe('mountApp', () => {
     expect(root.querySelector('.status')?.textContent).toContain('not in the solution');
   });
 
+  it('uses a single square size and defaults to the current level', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    buttonByLabel(root, 'Size options').click();
+
+    expect(root.querySelector('input[aria-label="Width"]')).toBeNull();
+    expect(root.querySelector('input[aria-label="Height"]')).toBeNull();
+    const size = root.querySelector<HTMLInputElement>('input[aria-label="Size"]');
+    expect(size?.value).toBe('5');
+    const difficulty = root.querySelector<HTMLSelectElement>('select[aria-label="Difficulty"]');
+    expect(difficulty?.value).toBe('easy');
+
+    const active = root.querySelector('.preset-row.active');
+    expect(active?.textContent).toContain('5×5');
+    expect(active?.textContent).toContain('Easy');
+    const hard11 = [...root.querySelectorAll('.preset-row')].some(
+      (row) => row.textContent?.includes('11×11') && row.textContent?.includes('Hard'),
+    );
+    expect(hard11).toBe(true);
+  });
+
+  it('computes a solution for a level without stored pins', () => {
+    const noPins = exampleText.split('\npins')[0] ?? exampleText;
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'no-pins', name: 'No pins', text: noPins }]);
+
+    openMenu(root);
+    buttonByText(root, 'Show solution').click();
+    const show = root.querySelector<HTMLButtonElement>('.dialog .primary-button');
+    if (show === null) throw new Error('show solution confirmation not found');
+    show.click();
+
+    expect(root.querySelectorAll('.pin-icon')).toHaveLength(5);
+    expect(root.querySelector('.status')?.textContent).toBe('Solved.');
+  });
+
+  it('never places pins when auto-apply is crossings-only', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    openSettings(root);
+    const crossings = root.querySelector<HTMLInputElement>(
+      'input[aria-label="Auto-apply crossings only"]',
+    );
+    if (crossings === null) throw new Error('crossings-only setting not found');
+    crossings.checked = true;
+    crossings.dispatchEvent(new Event('change', { bubbles: true }));
+
+    const autoSelect = root.querySelector<HTMLSelectElement>(
+      'select[aria-label="Auto-apply rules"]',
+    );
+    if (autoSelect === null) throw new Error('auto-apply select not found');
+    autoSelect.value = '0';
+    autoSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    closeOverlay(root);
+
+    expect(root.querySelectorAll('.pin-icon')).toHaveLength(0);
+  });
+
   it('shows a ghost contradiction overlay for a D6 hint', () => {
     const meow7 = bundledLevels.find((level) => level.id === 'meow7correct');
     if (meow7 === undefined) {

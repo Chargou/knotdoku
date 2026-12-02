@@ -1,3 +1,4 @@
+import { solveExhaustiveFast } from '../core/exhaustive';
 import { parseLevel } from '../core/level';
 import type { CellRef, Level } from '../core/model';
 import { rate, ratingScore } from '../core/rating';
@@ -38,6 +39,7 @@ const PRESETS: readonly { size: number; difficulty: Difficulty }[] = [
   { size: 10, difficulty: 'easy' },
   { size: 10, difficulty: 'tricky' },
   { size: 10, difficulty: 'hard' },
+  { size: 11, difficulty: 'hard' },
   { size: 11, difficulty: 'expert' },
 ];
 
@@ -50,6 +52,7 @@ const CONFLICT_LABELS = {
 
 const AUTO_STORAGE_KEY = 'knotdoku.autoTier';
 const CHECK_STORAGE_KEY = 'knotdoku.checkPins';
+const AUTO_CROSSINGS_STORAGE_KEY = 'knotdoku.autoCrossingsOnly';
 
 interface BundledInfo {
   readonly bundled: BundledLevel;
@@ -145,6 +148,26 @@ function friendlyDifficulty(rating: RatingResult | undefined): string {
   return 'Expert';
 }
 
+function difficultyKey(rating: RatingResult | undefined): Difficulty | null {
+  if (rating === undefined || rating.status !== 'rated' || rating.rating === null) return null;
+  if (rating.max) return 'expert';
+  const score = ratingScore(rating);
+  if (score <= 2) return 'easy';
+  if (score <= 4) return 'tricky';
+  if (score <= 6) return 'hard';
+  return 'expert';
+}
+
+function isTouchDevice(): boolean {
+  try {
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const noHover = window.matchMedia?.('(hover: none)').matches ?? false;
+    return coarse || noHover || (navigator.maxTouchPoints ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
 function conflictSummary(
   conflicts: readonly { readonly type: keyof typeof CONFLICT_LABELS }[],
 ): string {
@@ -177,6 +200,26 @@ function readStoredCheckPins(): boolean {
     return window.localStorage.getItem(CHECK_STORAGE_KEY) === '1';
   } catch {
     return false;
+  }
+}
+
+function readStoredAutoCrossingsOnly(): boolean {
+  try {
+    return window.localStorage.getItem(AUTO_CROSSINGS_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function storeAutoCrossingsOnly(value: boolean): void {
+  try {
+    if (value) {
+      window.localStorage.setItem(AUTO_CROSSINGS_STORAGE_KEY, '1');
+    } else {
+      window.localStorage.removeItem(AUTO_CROSSINGS_STORAGE_KEY);
+    }
+  } catch {
+    // Storage can be unavailable in private modes; the setting still applies for this session.
   }
 }
 
@@ -262,7 +305,9 @@ export function mountApp(
   let cursor: CellRef = { row: 0, column: 0 };
   let defaultMode: ActionMode = 'place';
   let autoTier: SolverTier | null = readStoredAutoTier();
+  let autoCrossingsOnly = readStoredAutoCrossingsOnly();
   let checkPins = readStoredCheckPins();
+  let currentSolution: readonly number[] | undefined;
   let hintStep: Step | null = null;
   let errorMessage: string | null = null;
   let noticeMessage: string | null = null;
@@ -299,6 +344,19 @@ export function mountApp(
     noticeMessage = null;
   };
 
+  const computeSolution = (level: Level): readonly number[] | undefined => {
+    if (level.solution !== undefined) return level.solution;
+    try {
+      const result = solveExhaustiveFast(level.puzzle, {
+        maxSolutions: 2,
+        maxNodes: 20_000_000,
+      });
+      return result.status === 'unique' ? result.solutions[0] : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
   const loadLevelObject = (
     level: Level,
     id?: string,
@@ -307,8 +365,10 @@ export function mountApp(
   ): void => {
     session = new GameSession(level);
     session.setMode(defaultMode);
+    session.setCrossingsOnlyAuto(autoCrossingsOnly);
     currentLevelId = id ?? level.puzzle.id;
     currentLevelName = name ?? currentLevelId;
+    currentSolution = computeSolution(level);
     currentRating = knownRating;
     if (currentRating === undefined) {
       try {
@@ -396,7 +456,7 @@ export function mountApp(
   const wrongPinSet = (): Set<string> => {
     const wrong = new Set<string>();
     if (!checkPins || session === undefined) return wrong;
-    const solution = session.level.solution;
+    const solution = currentSolution;
     if (solution === undefined) return wrong;
     const size = session.level.puzzle.size;
     for (let row = 0; row < size; row += 1) {
@@ -569,7 +629,7 @@ export function mountApp(
 
   const showSolution = (): void => {
     if (session === undefined) return;
-    if (!session.showSolution()) {
+    if (!session.showSolution(currentSolution)) {
       setError('This level does not have a stored solution.');
       overlay = { kind: 'none' };
       render(false);
@@ -978,13 +1038,44 @@ export function mountApp(
       ),
     );
 
+    const currentSize = session?.level.puzzle.size;
+    const currentDifficulty = difficultyKey(currentRating);
+    const defaultSize = Math.max(5, Math.min(14, currentSize ?? 9));
+    const defaultDifficulty: Difficulty = currentDifficulty ?? 'tricky';
+
+    const currentIsPreset =
+      currentSize !== undefined &&
+      currentDifficulty !== null &&
+      PRESETS.some(
+        (preset) => preset.size === currentSize && preset.difficulty === currentDifficulty,
+      );
     const presetList = createElement('div', 'preset-list');
+    if (currentSize !== undefined && currentDifficulty !== null && !currentIsPreset) {
+      const currentRow = createElement('button', 'preset-row current');
+      currentRow.type = 'button';
+      currentRow.append(
+        createElement('span', 'preset-size', `${currentSize}×${currentSize}`),
+        createElement('span', 'preset-difficulty', friendlyDifficulty(currentRating)),
+        createElement('span', 'preset-chevron', '↻'),
+      );
+      currentRow.setAttribute(
+        'aria-label',
+        `New ${currentSize} by ${currentSize} ${currentDifficulty} level`,
+      );
+      currentRow.addEventListener('click', () => startGeneration(currentSize, currentDifficulty));
+      presetList.append(currentRow);
+    }
     for (const preset of PRESETS) {
       const row = createElement('button', 'preset-row');
       row.type = 'button';
+      const active = preset.size === currentSize && preset.difficulty === currentDifficulty;
+      if (active) {
+        row.classList.add('active');
+        row.setAttribute('aria-current', 'true');
+      }
       const label = createElement('span', 'preset-size', `${preset.size}×${preset.size}`);
       const difficulty = createElement('span', 'preset-difficulty', capitalize(preset.difficulty));
-      const chevron = createElement('span', 'preset-chevron', '›');
+      const chevron = createElement('span', 'preset-chevron', active ? '✓' : '›');
       row.append(label, difficulty, chevron);
       row.addEventListener('click', () => startGeneration(preset.size, preset.difficulty));
       presetList.append(row);
@@ -995,24 +1086,17 @@ export function mountApp(
     custom.append(createElement('h3', undefined, 'Custom'));
     const form = createElement('div', 'custom-form');
     const sizeRow = createElement('div', 'form-row');
-    const widthLabel = createElement('label', undefined, 'Width');
-    const width = createElement('input');
-    width.type = 'number';
-    width.min = '5';
-    width.max = '14';
-    width.value = '9';
-    width.setAttribute('aria-label', 'Width');
-    const heightLabel = createElement('label', undefined, 'Height');
-    const height = createElement('input');
-    height.type = 'number';
-    height.min = '5';
-    height.max = '14';
-    height.value = '9';
-    height.setAttribute('aria-label', 'Height');
-    sizeRow.append(widthLabel, width, heightLabel, height);
+    sizeRow.append(createElement('label', undefined, 'Size'));
+    const size = createElement('input');
+    size.type = 'number';
+    size.min = '5';
+    size.max = '14';
+    size.value = String(defaultSize);
+    size.setAttribute('aria-label', 'Size');
+    sizeRow.append(size);
 
     const difficultyRow = createElement('div', 'form-row');
-    const difficultyLabel = createElement('label', undefined, 'Difficulty');
+    difficultyRow.append(createElement('label', undefined, 'Difficulty'));
     const difficulty = createElement('select');
     difficulty.setAttribute('aria-label', 'Difficulty');
     for (const value of ['easy', 'tricky', 'hard', 'expert'] as Difficulty[]) {
@@ -1020,41 +1104,29 @@ export function mountApp(
       option.value = value;
       difficulty.append(option);
     }
-    difficultyRow.append(difficultyLabel, difficulty);
+    difficulty.value = defaultDifficulty;
+    difficultyRow.append(difficulty);
 
     const seedRow = createElement('div', 'form-row');
-    const seedLabel = createElement('label', undefined, 'Seed');
+    seedRow.append(createElement('label', undefined, 'Seed'));
     const seed = createElement('input');
     seed.type = 'number';
     seed.placeholder = 'random';
     seed.setAttribute('aria-label', 'Seed');
-    seedRow.append(seedLabel, seed);
+    seedRow.append(seed);
 
     const generate = createElement('button', 'primary-button', 'Generate');
     generate.type = 'button';
     generate.addEventListener('click', () => {
-      const widthValue = Number(width.value);
-      const heightValue = Number(height.value);
-      if (
-        !Number.isInteger(widthValue) ||
-        !Number.isInteger(heightValue) ||
-        widthValue < 5 ||
-        widthValue > 14 ||
-        heightValue < 5 ||
-        heightValue > 14
-      ) {
-        setError('Width and height must be integers between 5 and 14.');
-        render(false);
-        return;
-      }
-      if (widthValue !== heightValue) {
-        setError('Knotdoku currently requires a square board.');
+      const sizeValue = Number(size.value);
+      if (!Number.isInteger(sizeValue) || sizeValue < 5 || sizeValue > 14) {
+        setError('Size must be an integer between 5 and 14.');
         render(false);
         return;
       }
       const seedValue = seed.value.trim() === '' ? undefined : Number(seed.value);
       startGeneration(
-        widthValue,
+        sizeValue,
         difficulty.value as Difficulty,
         seedValue !== undefined && Number.isFinite(seedValue) ? seedValue : undefined,
       );
@@ -1174,6 +1246,34 @@ export function mountApp(
       }
       render(false);
     });
+    const crossingsRow = createElement('label', 'toggle-row');
+    const crossings = createElement('input');
+    crossings.type = 'checkbox';
+    crossings.checked = autoCrossingsOnly;
+    crossings.setAttribute('aria-label', 'Auto-apply crossings only');
+    crossings.addEventListener('change', () => {
+      autoCrossingsOnly = crossings.checked;
+      storeAutoCrossingsOnly(autoCrossingsOnly);
+      session?.setCrossingsOnlyAuto(autoCrossingsOnly);
+      if (session !== undefined && autoTier !== null) {
+        const result = session.autoApply(autoTier);
+        if (!session.solved && session.conflicts.length === 0) {
+          if (result.autoSteps.length > 0) {
+            setNotice(
+              `Auto-applied ${result.autoSteps.length} crossing step${result.autoSteps.length === 1 ? '' : 's'}.`,
+            );
+          } else {
+            setNotice('Auto-apply: no crossings to apply.');
+          }
+        }
+      }
+      render(false);
+    });
+    crossingsRow.append(
+      crossings,
+      createElement('span', undefined, 'Auto-apply crossings only (never place pins)'),
+    );
+
     const checkRow = createElement('label', 'toggle-row');
     const check = createElement('input');
     check.type = 'checkbox';
@@ -1188,6 +1288,7 @@ export function mountApp(
     body.append(
       label,
       select,
+      crossingsRow,
       createElement(
         'p',
         'sheet-note',
@@ -1197,7 +1298,7 @@ export function mountApp(
       createElement(
         'p',
         'sheet-note',
-        'Off by default. Wrong pins are checked against levels that have a stored solution.',
+        'Off by default. Wrong pins are checked against the stored or computed solution.',
       ),
     );
     sheet.append(body);
@@ -1213,19 +1314,26 @@ export function mountApp(
     const sheet = createElement('section', 'sheet');
     sheet.append(sheetHeader('How to play'));
     const body = createElement('div', 'sheet-body help-body');
+    const controls = isTouchDevice()
+      ? `
+        <p>Tap a cell to apply the switch's action. Long-press a cell for the other action. Swipe across the board to move the cursor one cell.</p>
+        <p>Use the switch for the default action, the two shortcuts beside the up arrow to place a pin or cross at the cursor, and the D-pad to move.</p>
+      `
+      : `
+        <p>Click a cell to apply the switch's action. Right-click for the other action. Arrow keys or the D-pad move the cursor. <strong>Tab</strong> swaps pin and cross.</p>
+        <p>Hold <strong>Space</strong> while moving with the arrow keys to paint a line. Enter applies at the cursor. The shortcuts beside the up arrow place a pin or cross at the cursor.</p>
+      `;
     body.innerHTML = `
       <h3>Goal</h3>
       <p>Place exactly one pin in every row, every column, and every coloured region. Pins may not touch, including diagonally.</p>
       <h3>Controls</h3>
-      <p>Tap or click a cell to apply the switch's action. Long-press or right-click applies the other action. Arrow keys and the D-pad move the cursor; Space or Enter applies at the cursor.</p>
-      <p><strong>Pin</strong> places a pin, <strong>Cross</strong> crosses a cell out. The switch sets the default action for taps, swipes and Space. The two shortcut buttons beside the up arrow place that symbol at the cursor. Press <strong>Tab</strong> to swap pin and cross.</p>
-      <p>Hold <strong>Space</strong> while moving with the arrow keys or D-pad to paint a line. Enter applies at the cursor. Right-click or long-press applies the other action.</p>
+      ${controls}
       <h3>Hints</h3>
       <p>Hint previews the next deduction. Press Hint again to apply it. For contradiction hints, the ghost overlay shows the trial pins: cyan is the hypothesis, amber is forced, pink marks the contradiction.</p>
       <h3>Wrong-pin checking</h3>
-      <p>Off by default. Enable “Flag wrong pins immediately” in Settings to outline pins that do not match the stored solution.</p>
+      <p>Off by default. Enable “Flag wrong pins immediately” in Settings to outline pins that do not match the stored or computed solution.</p>
       <h3>Auto-apply</h3>
-      <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. Undo reverts the move and the whole auto-applied batch together.</p>
+      <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
       <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text.</p>
     `;

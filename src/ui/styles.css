@@ -626,6 +626,17 @@ input:focus-visible {
   background: rgba(95, 199, 192, 0.08);
 }
 
+.preset-row.active,
+.preset-row.current {
+  border-color: rgba(95, 199, 192, 0.45);
+  background: rgba(95, 199, 192, 0.09);
+}
+
+.preset-row.active .preset-chevron,
+.preset-row.current .preset-chevron {
+  color: var(--accent);
+}
+
 .preset-size {
   font-size: 15px;
   font-weight: 520;

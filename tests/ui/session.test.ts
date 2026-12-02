@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseLevel } from '../../src/core/level';
 import { GameSession, targetStatus } from '../../src/ui/session';
+import { countCells } from '../../src/core/model';
 
 const exampleText = readFileSync(new URL('../../levels/example-5.kdoku', import.meta.url), 'utf8');
 
@@ -117,6 +118,24 @@ describe('GameSession', () => {
 
     expect(session.undo()).toBe(true);
     expect(session.state.cells.every((status) => status === 'unknown')).toBe(true);
+  });
+
+  it('can auto-apply crossings without placing pins', () => {
+    const session = exampleSession();
+    session.setCrossingsOnlyAuto(true);
+    const result = session.autoApply(7);
+
+    expect(result.changed).toBe(true);
+    expect(countCells(session.state, 'pin')).toBe(0);
+    expect(countCells(session.state, 'crossed')).toBeGreaterThan(0);
+  });
+
+  it('shows a provided solution even when the level has none stored', () => {
+    const level = parseLevel(exampleText);
+    const session = new GameSession({ puzzle: level.puzzle, solution: undefined });
+
+    expect(session.showSolution([0, 2, 4, 1, 3])).toBe(true);
+    expect(session.solved).toBe(true);
   });
 
   it('restores a saved board without an undo stack', () => {

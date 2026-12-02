@@ -1,6 +1,6 @@
 import { createEmptyState, getCell, stateFromSolution, withCell } from '../core/model';
 import type { BoardState, CellStatus, Level } from '../core/model';
-import { applyStep, solve } from '../core/solver';
+import { applyStep, findNextStep, solve } from '../core/solver';
 import type { SolveStatus, SolverTier, Step } from '../core/solver';
 import { findConflicts, isSolved } from '../core/validation';
 import type { Conflict } from '../core/validation';
@@ -20,12 +20,65 @@ export function targetStatus(current: CellStatus, mode: ActionMode): CellStatus 
   return current === 'crossed' ? 'unknown' : 'crossed';
 }
 
+interface AutoSolveResult {
+  readonly state: BoardState;
+  readonly steps: readonly Step[];
+  readonly status: SolveStatus;
+}
+
+function solveCrossingsOnly(
+  puzzle: Level['puzzle'],
+  state: BoardState,
+  maxTier: SolverTier,
+): AutoSolveResult {
+  let real = state;
+  let shadow = state;
+  const steps: Step[] = [];
+  let status: SolveStatus = 'stuck';
+
+  for (let index = 0; index < 1000; index += 1) {
+    const next = findNextStep(puzzle, shadow, { maxTier });
+    if (next.kind === 'solved') {
+      status = 'solved';
+      break;
+    }
+    if (next.kind === 'contradiction') {
+      status = 'contradiction';
+      break;
+    }
+    if (next.kind === 'unknown') {
+      status = 'unknown';
+      break;
+    }
+    if (next.kind === 'stuck') {
+      status = 'stuck';
+      break;
+    }
+    const step = next.step;
+    const advanced = applyStep(shadow, step);
+    if (advanced === shadow) {
+      break;
+    }
+    if (step.crossings.length > 0) {
+      const crossed = applyStep(real, { ...step, placements: [] });
+      if (crossed !== real) {
+        real = crossed;
+        steps.push(step);
+      }
+    }
+    shadow = advanced;
+  }
+
+  return { state: real, steps, status };
+}
+
 export class GameSession {
   readonly level: Level;
   private current: BoardState;
   private undoStack: BoardState[] = [];
   private redoStack: BoardState[] = [];
   private actionMode: ActionMode = 'place';
+  private autoCrossingsOnly = false;
 
   constructor(level: Level) {
     this.level = level;
@@ -58,6 +111,18 @@ export class GameSession {
 
   setMode(mode: ActionMode): void {
     this.actionMode = mode;
+  }
+
+  setCrossingsOnlyAuto(value: boolean): void {
+    this.autoCrossingsOnly = value;
+  }
+
+  private autoSolve(state: BoardState, maxTier: SolverTier): AutoSolveResult {
+    if (!this.autoCrossingsOnly) {
+      const result = solve(this.level.puzzle, state, { maxTier });
+      return { state: result.state, steps: result.steps, status: result.status };
+    }
+    return solveCrossingsOnly(this.level.puzzle, state, maxTier);
   }
 
   apply(row: number, column: number, alternate = false): boolean {
@@ -102,7 +167,7 @@ export class GameSession {
 
     const before = this.current;
     const userState = withCell(this.current, row, column, next);
-    const result = solve(this.level.puzzle, userState, { maxTier });
+    const result = this.autoSolve(userState, maxTier);
 
     this.undoStack.push(before);
     this.redoStack = [];
@@ -126,7 +191,7 @@ export class GameSession {
       return { changed: true, autoSteps: [], autoStatus: null };
     }
 
-    const result = solve(this.level.puzzle, userState, { maxTier });
+    const result = this.autoSolve(userState, maxTier);
     this.undoStack.push(before);
     this.redoStack = [];
     this.current = result.state;
@@ -135,7 +200,7 @@ export class GameSession {
 
   autoApply(maxTier: SolverTier): MoveResult {
     const before = this.current;
-    const result = solve(this.level.puzzle, before, { maxTier });
+    const result = this.autoSolve(before, maxTier);
     if (result.steps.length === 0) {
       return { changed: false, autoSteps: [], autoStatus: result.status };
     }
@@ -161,7 +226,7 @@ export class GameSession {
     let autoStatus: SolveStatus | null = null;
 
     if (maxTier !== null) {
-      const result = solve(this.level.puzzle, next, { maxTier });
+      const result = this.autoSolve(next, maxTier);
       next = result.state;
       autoSteps = result.steps;
       autoStatus = result.status;
@@ -199,14 +264,14 @@ export class GameSession {
     this.redoStack = [];
   }
 
-  showSolution(): boolean {
-    const solution = this.level.solution;
-    if (solution === undefined) {
+  showSolution(solution?: readonly number[]): boolean {
+    const chosen = solution ?? this.level.solution;
+    if (chosen === undefined) {
       return false;
     }
     this.undoStack.push(this.current);
     this.redoStack = [];
-    this.current = stateFromSolution(this.level.puzzle.size, solution);
+    this.current = stateFromSolution(this.level.puzzle.size, chosen);
     return true;
   }
 
