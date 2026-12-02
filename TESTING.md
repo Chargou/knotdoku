@@ -82,10 +82,11 @@ Generator tests cover row-band, connected-growth, wavy/extreme growth modes, and
 - conflict highlighting and win detection;
 - hint display, including the D3/D6/D7 ghost contradiction overlay;
 - auto-apply tier selection and grouped undo;
-- file loading and parse errors (later);
-- save/resume and migrations (later);
-- colorblind labels/patterns (later);
-- reduced motion, focus, touch targets (later).
+- file loading and parse errors (level picker and bundle path tested; raw file parse path remains);
+- save/resume and migrations (bundle and localStorage autosave tested; migrations later);
+- colorblind motifs and region labels; ✅
+- crossings-only auto-apply and wrong-pin checking; ✅
+- reduced motion, focus, touch targets, and real-device touch gestures (later).
 
 Current tests use `jsdom` for the mounted UI and pure session tests for move/undo/win logic.
 

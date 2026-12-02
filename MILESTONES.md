@@ -6,7 +6,7 @@ Status legend: `planned`, `in progress`, `done`.
 
 ## M0 — Foundations and scaffold
 
-**Status:** in progress.
+**Status:** done.
 
 Deliverables:
 
@@ -19,7 +19,7 @@ Acceptance:
 
 - `npm install`, `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build` succeed on the scaffold.
 - Documentation is internally consistent and linked from `README.md`.
-- No game rules or UI behavior implemented yet.
+- The scaffold itself contains only foundations; game rules and UI arrive in later milestones.
 
 ## M1a — Core model, format, validator
 
@@ -55,7 +55,8 @@ Deliverables:
 - Primary/secondary action switch. ✅
 - Keyboard-only input: cursor, focus, movement, place, cross, undo, restart. ✅
 - Undo/redo and restart. ✅
-- Temporary file loader and a minimal dev level picker. ✅ (bundled select + file input)
+- Level picker, file loading, and saved-game loading. ✅
+- Dark Puzzles-style shell with game menu, new-game presets, settings, help, save/share, and worker-backed generation. ✅
 - Conflict highlighting for duplicate units and touching pins. ✅
 - Win state. ✅
 - At least one 10×10 level playable end-to-end. ✅ (translated Meowdoku levels are bundled)
@@ -69,14 +70,14 @@ Acceptance:
 
 ## M1c — Core player UX
 
-**Status:** in progress.
+**Status:** done.
 
 Deliverables:
 
 - Rules/help screen. ✅
 - Level picker and level metadata display. ✅
-- Save/resume current board state. ✅ manual save/load bundle; automatic resume remains ⏳
-- Colorblind mode: region labels and/or motifs/patterns; pin shape distinct from color. ⏳
+- Save/resume current board state. ✅ manual bundles + automatic localStorage resume.
+- Colorblind mode: region labels and/or motifs/patterns; pin shape distinct from color. ✅ motifs + region labels; the pin shape is unchanged but distinct.
 - Settings for input mode and accessibility. ✅
 - Optional wrong-pin checking against the stored or computed solution, off by default. ✅
 - Crossings-only auto-apply setting (never places pins). ✅
@@ -158,9 +159,9 @@ Deliverables:
 
 - Prototype generation experiments in `src/core/generator.ts`. ✅
 - Solution-first construction with row-band and connected-growth seeds, plus greedy and targeted DFS repair. ✅
-- Metrics: uniqueness acceptance rate, time, size, region-size distribution, difficulty distribution, connectivity. ✅ (core metrics; region distribution still TODO)
+- Metrics: uniqueness acceptance rate, time, size, region-size distribution, difficulty distribution, connectivity. ✅
 - Measurements at 5×5 through 10×10; exploratory beyond 10. ✅
-- Comparison of seed strategies and repair strategies. ✅ (row-band, connected growth, wavy seed, greed/DFS targeted repair, growth-weight modes; annealing still pending)
+- Comparison of seed strategies and repair strategies. ✅ (row-band, connected growth, wavy seed, greed/DFS targeted repair, growth-weight modes, annealing)
 - A documented recommendation for M3b. ⏳
 
 Acceptance:
@@ -178,36 +179,35 @@ Acceptance:
 - Validation and rating now use the memoized DP oracle, so deep-but-regular levels are verified instead of reported as `unknown`. ✅
 - Worker-thread seed search is implemented (`generate:parallel`). Five 14×14 D6 runs with 8 workers all succeeded in 7.5–46.4 s (median 15.7 s), versus 198 s single-threaded. A 15×15 D6 level succeeded in 283.8 s with the same setup. ✅
 - D7 mutation is implemented (`mutate:level`). A known D7 stays D7 under ~82% of uniqueness-preserving boundary moves, producing an 11-level 11×11 D7 corpus and a 5-level 12×12 D7 corpus cheaply. The 12×12 pool seeds took 63.6 s (path) and 536.7 s (maze) with parallel workers. ✅
-- Maximum D8.3+ has never appeared in generated samples; it is treated as unsupported by generation rather than a planned tier. ⏳
-- Maximum difficulty (D8.3+) was not found in thousands of generated/random samples; it remains an open constructive problem. ⏳
+- Maximum difficulty (D8.3+) has never appeared in generated samples; it remains an open constructive problem. ⏳
 - Sub-second n=11 D6 on a phone remains open. ⏳
-- The prototype's placement-enumeration cap (`maxPlacements`, default 1M) is a safety limit, not a game rule; it currently prevents safe 11+ research. M3b must replace or raise it.
+- The legacy row-band/connected enumeration still has a placement cap; the targeted/rated path avoids full enumeration.
 
 ## M3b — Production generator
 
-**Status:** in progress.
+**Status:** in progress (worker-backed UI integration done; production packs and continue remain).
 
 Deliverables:
 
 - Generator API with size, target tier/label, seed, connectivity, budget, cancel, continue. ✅ (basic worker request)
 - Worker integration, progress UI, cancel/continue. ✅ progress and cancel
 - Region-quality checks (connectivity, optional size balance, no duplicates). ✅ via core validation
-- Unique + rated output; explicit `found/not-found/cancelled/unknown`.
-- Difficulty targeting and fallback policy.
+- Unique + rated output; explicit `found/not-found/cancelled/unknown`. ✅ found/failed/cancelled; `continue` ⏳
+- Difficulty targeting and fallback policy. ✅ friendly ranges with retries; failures report honestly
 - Precomputed/bundled pack path for common size/difficulty combinations.
-- Tests: uniqueness, rating, determinism, size/connectivity, cancellation, failure behavior.
+- Tests: uniqueness, rating, determinism, size/connectivity, cancellation, failure behavior. ⏳ core/UI tests exist; cancellation/failure contract tests remain
 
 Acceptance:
 
 - Generated official levels are unique and correctly rated.
-- The UI can cancel and continue a long search.
+- The UI can cancel and continue a long search. Cancel ✅; continue ⏳
 - The generator never blocks the UI.
 - Failure is reported honestly; no silent fallback to the wrong size/difficulty.
 - Supported sizes 5–10 work; 11+ warns and is allowed.
 
 ## M4 — Packaging and accessibility
 
-**Status:** planned.
+**Status:** planned (mobile packaging deferred until the PC/web version is satisfactory).
 
 Deliverables:
 

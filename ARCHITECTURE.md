@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** M1a core and the M1b real UI are implemented. The human solver covers D0–D7 plus D8 bounded search, with Step/hint output and rating. The generator produces unique levels and targets D6 reliably, with D7 corpora available. The UI is a vanilla TypeScript mobile-first shell; the framework decision remains open.
+**Status:** M1a/M1b core and real UI are implemented; M1c is done (colorblind motifs/labels, localStorage resume). The human solver covers D0–D7 plus D8 bounded search. The generator produces unique levels and targets D6 reliably, with D7 corpora available. The UI is a vanilla TypeScript mobile-first shell; the framework decision remains open.
 
 ## 1. Principles
 
@@ -53,7 +53,7 @@ src/
     session.ts        # mode, moves, undo/redo, win/conflict (implemented)
     styles.css        # dark mobile-first UI styles (implemented)
     board/            # rendering/input modules (future split)
-    dialogs/          # help, hint, level picker, save/resume (planned)
+    dialogs/          # future split of help, level picker, save/resume
   workers/
     generate.worker.ts # rated generation worker (implemented)
   main.ts             # app entry point (implemented)
