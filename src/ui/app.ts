@@ -772,6 +772,17 @@ export function mountApp(
       });
   };
 
+  const startCurrentGeneration = (): void => {
+    if (session !== undefined) {
+      const difficulty = difficultyKey(currentRating);
+      if (difficulty !== null) {
+        startGeneration(session.level.puzzle.size, difficulty);
+        return;
+      }
+    }
+    openOverlay({ kind: 'new-game' });
+  };
+
   const cancelGeneration = (): void => {
     if (generation === undefined) return;
     generation.handle.cancel();
@@ -996,7 +1007,7 @@ export function mountApp(
     header.append(iconButton('close', 'Close menu', closeOverlay));
     const list = createElement('div', 'menu-list');
     list.append(
-      menuItem('newGame', 'New game', () => openOverlay({ kind: 'new-game' })),
+      menuItem('newGame', 'New game', startCurrentGeneration),
       menuItem('restart', 'Restart', () => {
         overlay = { kind: 'none' };
         restart();
@@ -1342,6 +1353,8 @@ export function mountApp(
       <p>Place exactly one pin in every row, every column, and every coloured region. Pins may not touch, including diagonally.</p>
       <h3>Controls</h3>
       ${controls}
+      <h3>New games</h3>
+      <p>New game from the menu reuses the current size and difficulty. Use the size icon in the top bar to choose a preset or a custom setup.</p>
       <h3>Hints</h3>
       <p>Hint previews the next deduction. Press Hint again to apply it. For contradiction hints, the ghost overlay shows the trial pins: cyan is the hypothesis, amber is forced, pink marks the contradiction.</p>
       <h3>Wrong-pin checking</h3>
