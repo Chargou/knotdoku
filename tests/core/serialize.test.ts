@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseLevel } from '../../src/core/level';
+import { boardStateFromSave, parseSave, validateSaveForLevel } from '../../src/core/save';
 import { hashLevel, serializeLevel } from '../../src/core/serialize';
 
 const exampleText = readFileSync('levels/example-5.kdoku', 'utf8');
@@ -13,6 +14,29 @@ describe('serializeLevel', () => {
     expect(roundTripped.puzzle.size).toBe(level.puzzle.size);
     expect(roundTripped.puzzle.colors).toEqual(level.puzzle.colors);
     expect(roundTripped.solution).toEqual(level.solution);
+  });
+
+  it('builds a save bundle that matches a serialized level', () => {
+    const level = parseLevel(exampleText);
+    const text = serializeLevel(level, 'test-level');
+    const roundTripped = parseLevel(text);
+    const save = parseSave(
+      JSON.stringify({
+        format: 'knotdoku-save',
+        version: 1,
+        levelId: 'test-level',
+        levelHash: hashLevel(level),
+        size: 5,
+        cells: ['*xxxx', 'xxxxx', 'xxxxx', 'xxxxx', 'xxxxx'],
+        selected: { row: 0, column: 0 },
+        mode: 'place',
+      }),
+    );
+
+    expect(validateSaveForLevel(save, roundTripped)).toEqual([]);
+    const state = boardStateFromSave(save);
+    expect(state.cells[0]).toBe('pin');
+    expect(state.cells[1]).toBe('crossed');
   });
 
   it('produces a stable hash per level', () => {

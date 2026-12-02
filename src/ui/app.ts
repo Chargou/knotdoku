@@ -135,7 +135,7 @@ function autoValue(tier: SolverTier | null): string {
 }
 
 function friendlyDifficulty(rating: RatingResult | undefined): string {
-  if (rating === undefined || rating.status === 'unknown') return 'Unknown';
+  if (rating === undefined || rating.status !== 'rated' || rating.rating === null) return 'Unknown';
   if (rating.max) return 'Max';
   const score = ratingScore(rating);
   if (score <= 2) return 'Easy';
