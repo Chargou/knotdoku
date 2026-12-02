@@ -1,29 +1,46 @@
-import { colorAt } from '../core/model';
-import type { BoardState, CellRef, CellStatus, Puzzle } from '../core/model';
 import { parseLevel } from '../core/level';
+import type { CellRef, Level } from '../core/model';
+import { rate, ratingScore } from '../core/rating';
+import type { RatingResult } from '../core/rating';
+import { serializeLevel, hashLevel } from '../core/serialize';
 import { findNextStep } from '../core/solver';
-import type { ContradictionInfo, SolverTier, Step } from '../core/solver';
+import type { SolverTier, Step } from '../core/solver';
+import { boardStateFromSave, parseSave, validateSaveForLevel } from '../core/save';
+import type { SaveMode, SaveState } from '../core/save';
 import type { BundledLevel } from '../data/bundledLevels';
+import { createBoard } from './board';
+import { generateLevel } from './generate-client';
+import type { Difficulty, GeneratedLevel, GenerationHandle } from './generate-client';
+import { icon } from './icons';
+import type { IconName } from './icons';
 import { GameSession } from './session';
 import type { ActionMode } from './session';
 
-const PALETTE = [
-  '#9ecae1',
-  '#f6bd60',
-  '#90be6d',
-  '#cdb4db',
-  '#f4a261',
-  '#e9c46a',
-  '#2a9d8f',
-  '#e76f51',
-  '#a8dadc',
-  '#bde0fe',
-  '#f1c0e8',
-  '#caffbf',
+const AUTO_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: '', label: 'Off' },
+  { value: '0', label: 'D0 · trivial (recommended)' },
+  { value: '1', label: 'D1 · easy' },
+  { value: '2', label: 'D2 · 2-line clusters' },
+  { value: '3', label: 'D3 · blind contradiction' },
+  { value: '4', label: 'D4 · 3-line clusters' },
+  { value: '5', label: 'D5 · 4+-line clusters' },
+  { value: '6', label: 'D6 · forced contradiction' },
+  { value: '7', label: 'D7 · deep contradiction' },
 ];
 
-const STRONG_BORDER = '2px solid #2b2b2b';
-const WEAK_BORDER = '1px solid rgba(0, 0, 0, 0.14)';
+const PRESETS: readonly { size: number; difficulty: Difficulty }[] = [
+  { size: 5, difficulty: 'easy' },
+  { size: 7, difficulty: 'easy' },
+  { size: 7, difficulty: 'tricky' },
+  { size: 9, difficulty: 'easy' },
+  { size: 9, difficulty: 'tricky' },
+  { size: 9, difficulty: 'hard' },
+  { size: 10, difficulty: 'easy' },
+  { size: 10, difficulty: 'tricky' },
+  { size: 10, difficulty: 'hard' },
+  { size: 11, difficulty: 'expert' },
+];
+
 const CONFLICT_LABELS = {
   row: 'row',
   column: 'column',
@@ -31,23 +48,41 @@ const CONFLICT_LABELS = {
   touch: 'touching pins',
 } as const;
 
-function regionColor(index: number): string {
-  const paletteColor = PALETTE[index];
-  if (paletteColor !== undefined) {
-    return paletteColor;
-  }
-  const hue = Math.round((index * 137.508) % 360);
-  return `hsl(${hue} 50% 76%)`;
+const AUTO_STORAGE_KEY = 'knotdoku.autoTier';
+
+interface BundledInfo {
+  readonly bundled: BundledLevel;
+  readonly level: Level;
+  readonly rating: RatingResult | undefined;
 }
 
-function cellStatusLabel(status: CellStatus): string {
-  if (status === 'pin') {
-    return 'pin';
-  }
-  if (status === 'crossed') {
-    return 'crossed out';
-  }
-  return 'empty';
+interface GenerationState {
+  readonly handle: GenerationHandle;
+  readonly label: string;
+  readonly size: number;
+  readonly difficulty: Difficulty;
+  attempt: number;
+  elapsedMs: number;
+}
+
+type Overlay =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'menu' }
+  | { readonly kind: 'new-game' }
+  | { readonly kind: 'load' }
+  | { readonly kind: 'settings' }
+  | { readonly kind: 'help' }
+  | {
+      readonly kind: 'confirm';
+      readonly title: string;
+      readonly message: string;
+      readonly confirmLabel: string;
+      readonly action: () => void;
+    }
+  | { readonly kind: 'generating' };
+
+export interface MountOptions {
+  readonly initialLevelId?: string;
 }
 
 function createElement<K extends keyof HTMLElementTagNameMap>(
@@ -56,67 +91,57 @@ function createElement<K extends keyof HTMLElementTagNameMap>(
   text?: string,
 ): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
-  if (className !== undefined) {
-    element.className = className;
-  }
-  if (text !== undefined) {
-    element.textContent = text;
-  }
+  if (className !== undefined) element.className = className;
+  if (text !== undefined) element.textContent = text;
   return element;
 }
 
-function cellKey(row: number, column: number): string {
-  return `${row},${column}`;
+function button(
+  className: string,
+  label: string,
+  onClick: () => void,
+  content?: Node | string,
+): HTMLButtonElement {
+  const element = createElement('button', className);
+  element.type = 'button';
+  element.setAttribute('aria-label', label);
+  if (content !== undefined) element.append(content);
+  element.addEventListener('click', onClick);
+  return element;
 }
 
-function createGhostBoard(
-  puzzle: Puzzle,
-  current: BoardState,
-  contradiction: ContradictionInfo,
-): HTMLElement {
-  const size = puzzle.size;
-  const ghost = createElement('div', 'ghost-board');
-  ghost.setAttribute('aria-hidden', 'true');
-  ghost.style.setProperty('--size', String(size));
+function iconButton(
+  name: IconName,
+  label: string,
+  onClick: () => void,
+  className = 'icon-button',
+): HTMLButtonElement {
+  return button(className, label, onClick, icon(name));
+}
 
-  const issueCells = new Set<string>();
-  for (const issue of contradiction.issues) {
-    for (const cell of issue.cells) {
-      issueCells.add(cellKey(cell.row, cell.column));
-    }
-  }
-  const hypothesisKey = cellKey(contradiction.hypothesis.row, contradiction.hypothesis.column);
+function capitalize(value: string): string {
+  return value.length === 0 ? value : value.charAt(0).toUpperCase() + value.slice(1);
+}
 
-  for (let row = 0; row < size; row += 1) {
-    for (let column = 0; column < size; column += 1) {
-      const index = row * size + column;
-      const trial = contradiction.state.cells[index] ?? 'unknown';
-      const currentStatus = current.cells[index] ?? 'unknown';
-      const key = cellKey(row, column);
-      const cell = createElement('div', 'ghost-cell');
+function parseAutoTier(value: string): SolverTier | null {
+  if (value === '') return null;
+  const numeric = Number(value);
+  if (!Number.isInteger(numeric) || numeric < 0 || numeric > 7) return null;
+  return numeric as SolverTier;
+}
 
-      if (trial !== currentStatus) {
-        if (trial === 'pin') {
-          const pin = createElement('span', 'ghost-pin');
-          if (key === hypothesisKey) {
-            pin.classList.add('root');
-          } else {
-            pin.classList.add('forced');
-          }
-          cell.append(pin);
-        } else if (trial === 'crossed') {
-          const cross = createElement('span', 'ghost-cross', '×');
-          cell.append(cross);
-        }
-      }
-      if (issueCells.has(key)) {
-        cell.classList.add('ghost-issue');
-      }
-      ghost.append(cell);
-    }
-  }
+function autoValue(tier: SolverTier | null): string {
+  return tier === null ? '' : String(tier);
+}
 
-  return ghost;
+function friendlyDifficulty(rating: RatingResult | undefined): string {
+  if (rating === undefined || rating.status === 'unknown') return 'Unknown';
+  if (rating.max) return 'Max';
+  const score = ratingScore(rating);
+  if (score <= 2) return 'Easy';
+  if (score <= 4) return 'Tricky';
+  if (score <= 6) return 'Hard';
+  return 'Expert';
 }
 
 function conflictSummary(
@@ -126,130 +151,103 @@ function conflictSummary(
   return [...types].map((type) => CONFLICT_LABELS[type]).join(', ');
 }
 
-function parseAutoTier(value: string): SolverTier | null {
-  switch (value) {
-    case '':
-      return null;
-    case '0':
-      return 0;
-    case '1':
-      return 1;
-    case '2':
-      return 2;
-    case '3':
-      return 3;
-    case '4':
-      return 4;
-    case '5':
-      return 5;
-    case '6':
-      return 6;
-    case '7':
-      return 7;
-    default:
-      return null;
+function readStoredAutoTier(): SolverTier | null {
+  try {
+    return parseAutoTier(window.localStorage.getItem(AUTO_STORAGE_KEY) ?? '');
+  } catch {
+    return null;
   }
 }
 
-export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): void {
-  const app = createElement('div', 'app');
-  const header = createElement('header', 'topbar');
-  const brand = createElement('div', 'brand');
-  const title = createElement('h1', undefined, 'Knotdoku');
-  const tagline = createElement(
-    'p',
-    undefined,
-    'One pin per row, column, and color. Pins cannot touch.',
-  );
-  brand.append(title, tagline);
-
-  const controls = createElement('div', 'controls');
-  const modeGroup = createElement('div', 'control-group');
-  modeGroup.setAttribute('aria-label', 'Action mode');
-  const placeButton = createElement('button', undefined, 'Place pin');
-  placeButton.type = 'button';
-  const crossButton = createElement('button', undefined, 'Cross out');
-  crossButton.type = 'button';
-  modeGroup.append(placeButton, crossButton);
-
-  const historyGroup = createElement('div', 'control-group');
-  const undoButton = createElement('button', undefined, 'Undo');
-  undoButton.type = 'button';
-  const redoButton = createElement('button', undefined, 'Redo');
-  redoButton.type = 'button';
-  const restartButton = createElement('button', undefined, 'Restart');
-  restartButton.type = 'button';
-  const hintButton = createElement('button', undefined, 'Hint');
-  hintButton.type = 'button';
-  historyGroup.append(undoButton, redoButton, restartButton, hintButton);
-
-  const autoGroup = createElement('div', 'control-group');
-  const autoSelect = createElement('select');
-  autoSelect.setAttribute('aria-label', 'Auto-apply rules');
-  for (const [value, label] of [
-    ['', 'Auto: Off'],
-    ['0', 'Auto: D0 trivial'],
-    ['1', 'Auto: D1 easy'],
-    ['2', 'Auto: D2 clusters (2-line)'],
-    ['3', 'Auto: D3 blind'],
-    ['4', 'Auto: D4 clusters (3-line)'],
-    ['5', 'Auto: D5 clusters (4+)'],
-    ['6', 'Auto: D6 forced'],
-    ['7', 'Auto: D7 deep'],
-  ] as const) {
-    const option = createElement('option', undefined, label);
-    option.value = value;
-    autoSelect.append(option);
+function storeAutoTier(tier: SolverTier | null): void {
+  try {
+    if (tier === null) {
+      window.localStorage.removeItem(AUTO_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(AUTO_STORAGE_KEY, String(tier));
+    }
+  } catch {
+    // Storage can be unavailable in private modes; settings still apply for this session.
   }
-  autoGroup.append(autoSelect);
+}
 
-  const levelGroup = createElement('div', 'control-group');
-  const levelSelect = createElement('select');
-  levelSelect.setAttribute('aria-label', 'Level');
+function downloadText(filename: string, text: string, type: string): boolean {
+  try {
+    const blob = new Blob([text], { type });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.style.display = 'none';
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard !== undefined) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fall through to the legacy path
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const copied = document.execCommand('copy');
+    area.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
+export function mountApp(
+  root: HTMLElement,
+  levels: readonly BundledLevel[],
+  options: MountOptions = {},
+): void {
+  const bundledInfos: BundledInfo[] = [];
   for (const bundled of levels) {
-    const option = createElement('option', undefined, bundled.name);
-    option.value = bundled.id;
-    levelSelect.append(option);
+    try {
+      const level = parseLevel(bundled.text);
+      let rating: RatingResult | undefined;
+      try {
+        rating = rate(level.puzzle);
+      } catch {
+        rating = undefined;
+      }
+      bundledInfos.push({ bundled, level, rating });
+    } catch {
+      // Skip malformed bundled levels; the app still works with the rest.
+    }
   }
-  const fileButton = createElement('button', undefined, 'Load level…');
-  fileButton.type = 'button';
-  const fileInput = createElement('input');
-  fileInput.type = 'file';
-  fileInput.accept = '.kdoku,.txt,text/plain';
-  fileInput.className = 'visually-hidden';
-  levelGroup.append(levelSelect, fileButton, fileInput);
-
-  controls.append(modeGroup, historyGroup, autoGroup, levelGroup);
-  header.append(brand, controls);
-
-  const status = createElement('p', 'status');
-  status.setAttribute('role', 'status');
-  status.setAttribute('aria-live', 'polite');
-
-  const hintDetail = createElement('p', 'hint-detail');
-  hintDetail.hidden = true;
-
-  const boardHost = createElement('div', 'board-host');
-
-  const rules = createElement('details', 'rules');
-  const rulesSummary = createElement('summary', undefined, 'Rules');
-  const rulesText = createElement(
-    'p',
-    undefined,
-    'Place exactly one pin in every row, every column, and every colored region. Pins may not touch each other, including diagonally. Use the mode switch or right-click for the alternate action. Hint once to preview; click Hint again to apply it. Auto applies rules up to the selected tier after each move; undo reverts the whole batch.',
-  );
-  rules.append(rulesSummary, rulesText);
-
-  app.append(header, status, hintDetail, boardHost, rules);
-  root.replaceChildren(app);
 
   let session: GameSession | undefined;
+  let currentLevelId: string | undefined;
+  let currentLevelName: string | undefined;
+  let currentRating: RatingResult | undefined;
   let cursor: CellRef = { row: 0, column: 0 };
+  let defaultMode: ActionMode = 'place';
+  let autoTier: SolverTier | null = readStoredAutoTier();
+  let hintStep: Step | null = null;
   let errorMessage: string | null = null;
   let noticeMessage: string | null = null;
-  let hintStep: Step | null = null;
-  let currentLevelId: string | undefined;
-  let autoTier: SolverTier | null = null;
+  let overlay: Overlay = { kind: 'none' };
+  let generation: GenerationState | undefined;
+  let renderedBoard: ReturnType<typeof createBoard> | undefined;
+  let lastGestureAt = 0;
 
   const clearTransient = (): void => {
     errorMessage = null;
@@ -257,45 +255,138 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     hintStep = null;
   };
 
-  const loadText = (text: string, levelId?: string): void => {
+  const setError = (message: string): void => {
+    errorMessage = message;
+    noticeMessage = null;
+    hintStep = null;
+  };
+
+  const setNotice = (message: string): void => {
+    noticeMessage = message;
+    errorMessage = null;
+  };
+
+  const loadLevelObject = (
+    level: Level,
+    id?: string,
+    knownRating?: RatingResult,
+    name?: string,
+  ): void => {
+    session = new GameSession(level);
+    session.setMode(defaultMode);
+    currentLevelId = id ?? level.puzzle.id;
+    currentLevelName = name ?? currentLevelId;
+    currentRating = knownRating;
+    if (currentRating === undefined) {
+      try {
+        currentRating = rate(level.puzzle);
+      } catch {
+        currentRating = undefined;
+      }
+    }
+    cursor = { row: 0, column: 0 };
+    clearTransient();
+  };
+
+  const loadBundled = (info: BundledInfo): void => {
+    loadLevelObject(info.level, info.bundled.id, info.rating, info.bundled.name);
+    overlay = { kind: 'none' };
+    setNotice(`Loaded ${info.bundled.name}.`);
+    render(true);
+  };
+
+  const loadFromText = (text: string, name?: string): void => {
+    const trimmed = text.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed) as {
+          format?: string;
+          level?: string;
+          save?: unknown;
+        };
+        if (parsed.format === 'knotdoku-bundle' && typeof parsed.level === 'string') {
+          const level = parseLevel(parsed.level);
+          const save = parseSave(JSON.stringify(parsed.save));
+          const issues = validateSaveForLevel(save, level);
+          if (issues.length > 0) {
+            throw new Error(issues[0]?.message ?? 'Save does not match the level.');
+          }
+          loadLevelObject(level, save.levelId, undefined, name ?? save.levelId);
+          session?.restore(boardStateFromSave(save));
+          defaultMode = save.mode;
+          session?.setMode(defaultMode);
+          if (save.selected !== undefined) {
+            cursor = save.selected;
+          }
+          overlay = { kind: 'none' };
+          setNotice('Saved game loaded.');
+          render(true);
+          return;
+        }
+        if (parsed.format === 'knotdoku-save' && session !== undefined) {
+          const save = parseSave(trimmed);
+          const issues = validateSaveForLevel(save, session.level);
+          if (issues.length > 0) {
+            throw new Error(issues[0]?.message ?? 'Save does not match the current level.');
+          }
+          session.restore(boardStateFromSave(save));
+          defaultMode = save.mode;
+          session.setMode(defaultMode);
+          if (save.selected !== undefined) {
+            cursor = save.selected;
+          }
+          overlay = { kind: 'none' };
+          setNotice('Saved game loaded.');
+          render(true);
+          return;
+        }
+        throw new Error('Unknown JSON file.');
+      } catch (error) {
+        setError(error instanceof Error ? error.message : String(error));
+        render(false);
+        return;
+      }
+    }
+
     try {
-      const level = parseLevel(text);
-      session = new GameSession(level);
-      cursor = { row: 0, column: 0 };
-      currentLevelId = levelId ?? level.puzzle.id;
-      clearTransient();
-      levelSelect.value = currentLevelId ?? '';
+      const level = parseLevel(trimmed);
+      loadLevelObject(level, level.puzzle.id, undefined, name ?? level.puzzle.id);
+      overlay = { kind: 'none' };
+      setNotice('Level loaded.');
       render(true);
     } catch (error) {
-      errorMessage = error instanceof Error ? error.message : String(error);
-      noticeMessage = null;
+      setError(error instanceof Error ? error.message : String(error));
       render(false);
     }
   };
 
   const applyAt = (row: number, column: number, alternate: boolean): void => {
-    if (session === undefined) {
-      return;
-    }
+    if (session === undefined) return;
+    if (Date.now() - lastGestureAt < 350) return;
+    session.setMode(defaultMode);
     clearTransient();
     cursor = { row, column };
     const result = session.applyWithAuto(row, column, alternate, autoTier);
-    if (result.changed) {
-      if (!session.solved && session.conflicts.length === 0) {
-        if (result.autoStatus === 'contradiction') {
-          noticeMessage = 'Auto-apply reached a contradiction.';
-        } else if (result.autoSteps.length > 0) {
-          noticeMessage = `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`;
-        }
-      }
+    if (!result.changed) {
       render(true);
+      return;
     }
+    if (session.solved) {
+      setNotice('Solved.');
+    } else if (session.conflicts.length > 0) {
+      setNotice(`Conflict: ${conflictSummary(session.conflicts)}.`);
+    } else if (result.autoStatus === 'contradiction') {
+      setNotice('Auto-apply reached a contradiction.');
+    } else if (result.autoSteps.length > 0) {
+      setNotice(
+        `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`,
+      );
+    }
+    render(true);
   };
 
   const moveCursor = (rowDelta: number, columnDelta: number): void => {
-    if (session === undefined) {
-      return;
-    }
+    if (session === undefined) return;
     const size = session.level.puzzle.size;
     cursor = {
       row: Math.max(0, Math.min(size - 1, cursor.row + rowDelta)),
@@ -304,18 +395,40 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     render(true);
   };
 
-  const setMode = (mode: ActionMode): void => {
-    if (session === undefined) {
-      return;
-    }
-    session.setMode(mode);
+  const setDefaultMode = (mode: ActionMode): void => {
+    defaultMode = mode;
+    session?.setMode(mode);
     render(false);
   };
 
-  const applyCurrentHint = (): void => {
-    if (session === undefined || hintStep === null) {
+  const showHint = (): void => {
+    if (session === undefined) return;
+    if (hintStep !== null) {
+      applyCurrentHint();
       return;
     }
+    const next = findNextStep(session.level.puzzle, session.state);
+    clearTransient();
+    if (next.kind === 'step') {
+      hintStep = next.step;
+      setNotice(`${next.step.explanation} Tap Hint again to apply.`);
+      const target = next.step.placements[0] ?? next.step.crossings[0];
+      if (target !== undefined) cursor = target;
+      render(true);
+    } else if (next.kind === 'solved') {
+      setNotice('Already solved.');
+      render(false);
+    } else if (next.kind === 'contradiction') {
+      setError(next.issues.map((issue) => issue.message).join('; '));
+      render(false);
+    } else {
+      setNotice('No hint is available at the current search budget.');
+      render(false);
+    }
+  };
+
+  const applyCurrentHint = (): void => {
+    if (session === undefined || hintStep === null) return;
     const step = hintStep;
     try {
       const result = session.applyHintWithAuto(step, autoTier);
@@ -325,277 +438,789 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
           result.autoSteps.length > 0
             ? ` Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`
             : '';
-        noticeMessage = `Applied ${step.technique} · ${step.name}.${autoSuffix}`;
+        setNotice(`Applied ${step.technique} · ${step.name}.${autoSuffix}`);
       }
       const target =
         step.crossings[step.crossings.length - 1] ?? step.placements[step.placements.length - 1];
-      if (target !== undefined) {
-        cursor = target;
-      }
+      if (target !== undefined) cursor = target;
       render(true);
     } catch (error) {
-      clearTransient();
-      errorMessage = error instanceof Error ? error.message : String(error);
+      setError(error instanceof Error ? error.message : String(error));
       render(false);
     }
   };
 
-  const showHint = (): void => {
-    if (session === undefined) {
-      return;
-    }
-    if (hintStep !== null) {
-      applyCurrentHint();
-      return;
-    }
-    const next = findNextStep(session.level.puzzle, session.state);
-    clearTransient();
-    if (next.kind === 'step') {
-      hintStep = next.step;
-      noticeMessage = `${next.step.explanation} Click Hint again to apply.`;
-      const target = next.step.placements[0] ?? next.step.crossings[0];
-      if (target !== undefined) {
-        cursor = target;
-      }
-      render(true);
-    } else if (next.kind === 'solved') {
-      noticeMessage = 'Already solved.';
-      render(false);
-    } else if (next.kind === 'contradiction') {
-      errorMessage = next.issues.map((issue) => issue.message).join('; ');
-      render(false);
-    } else {
-      noticeMessage = 'No hint is available at the current search budget.';
-      render(false);
-    }
-  };
-
-  const renderBoard = (focusBoard: boolean): void => {
-    boardHost.replaceChildren();
-    if (session === undefined) {
-      status.className = 'status error';
-      status.textContent = errorMessage ?? 'No level loaded.';
-      hintDetail.hidden = true;
-      hintDetail.textContent = '';
-      undoButton.disabled = true;
-      redoButton.disabled = true;
-      hintButton.disabled = true;
-      placeButton.setAttribute('aria-pressed', 'false');
-      crossButton.setAttribute('aria-pressed', 'false');
-      return;
-    }
-
-    const level = session.level;
-    const size = level.puzzle.size;
-    const conflicts = session.conflicts;
-    const conflictCells = new Set<string>();
-    for (const conflict of conflicts) {
-      for (const cell of conflict.cells) {
-        conflictCells.add(cellKey(cell.row, cell.column));
-      }
-    }
-    const hintCells = new Set<string>();
-    if (hintStep !== null) {
-      for (const cell of [...hintStep.placements, ...hintStep.crossings]) {
-        hintCells.add(cellKey(cell.row, cell.column));
-      }
-    }
-
-    const contradiction = hintStep?.contradiction;
-    if (contradiction === undefined) {
-      hintDetail.hidden = true;
-      hintDetail.textContent = '';
-    } else {
-      const currentPins = session.state.cells.filter((status) => status === 'pin').length;
-      const trialPins = contradiction.state.cells.filter((status) => status === 'pin').length;
-      const addedPins = trialPins - currentPins;
-      const issueText = contradiction.issues.map((issue) => issue.message).join('; ');
-      hintDetail.hidden = false;
-      hintDetail.textContent = `Trial adds ${addedPins} pin${addedPins === 1 ? '' : 's'} before the contradiction: ${issueText} (cyan = hypothesis, amber = forced pins, pink = contradiction)`;
-    }
-
-    status.className = 'status';
-    if (errorMessage !== null) {
-      status.textContent = errorMessage;
-      status.classList.add('error');
-    } else if (noticeMessage !== null) {
-      status.textContent = noticeMessage;
-    } else if (session.solved) {
-      status.textContent = 'Solved.';
-      status.classList.add('solved');
-    } else if (conflicts.length > 0) {
-      status.textContent = `Conflict: ${conflictSummary(conflicts)}.`;
-      status.classList.add('conflict');
-    } else {
-      const id = level.puzzle.id ?? currentLevelId ?? 'untitled';
-      status.textContent = `${id} · ${size}×${size}`;
-    }
-
-    placeButton.setAttribute('aria-pressed', String(session.mode === 'place'));
-    crossButton.setAttribute('aria-pressed', String(session.mode === 'cross'));
-    undoButton.disabled = !session.canUndo;
-    redoButton.disabled = !session.canRedo;
-    hintButton.disabled = false;
-
-    const board = createElement('div', 'board');
-    board.setAttribute('role', 'grid');
-    board.setAttribute('aria-rowcount', String(size));
-    board.setAttribute('aria-colcount', String(size));
-    board.setAttribute('aria-label', `Knotdoku board, ${size} by ${size}`);
-    board.style.setProperty('--size', String(size));
-
-    let focusTarget: HTMLButtonElement | undefined;
-
-    for (let row = 0; row < size; row += 1) {
-      for (let column = 0; column < size; column += 1) {
-        const color = colorAt(level.puzzle, row, column);
-        const cellStatus = session.state.cells[row * size + column] ?? 'unknown';
-        const isConflict = conflictCells.has(cellKey(row, column));
-        const cell = createElement('button', 'cell');
-        cell.type = 'button';
-        cell.setAttribute('role', 'gridcell');
-        cell.dataset['row'] = String(row);
-        cell.dataset['column'] = String(column);
-        cell.style.setProperty('--region', regionColor(color));
-        cell.style.borderTop =
-          row === 0 || color !== colorAt(level.puzzle, row - 1, column)
-            ? STRONG_BORDER
-            : WEAK_BORDER;
-        cell.style.borderLeft =
-          column === 0 || color !== colorAt(level.puzzle, row, column - 1)
-            ? STRONG_BORDER
-            : WEAK_BORDER;
-        cell.style.borderRight = '0';
-        cell.style.borderBottom = '0';
-        cell.tabIndex = cursor.row === row && cursor.column === column ? 0 : -1;
-        cell.classList.toggle('conflict', isConflict);
-        cell.classList.toggle('hint', hintCells.has(cellKey(row, column)));
-
-        if (cellStatus === 'pin') {
-          const icon = createElement('span', 'pin-icon');
-          icon.setAttribute('aria-hidden', 'true');
-          cell.append(icon);
-        } else if (cellStatus === 'crossed') {
-          const icon = createElement('span', 'cross-icon', '×');
-          icon.setAttribute('aria-hidden', 'true');
-          cell.append(icon);
-        }
-
-        cell.setAttribute(
-          'aria-label',
-          `Row ${row + 1}, column ${column + 1}, region ${color + 1}, ${cellStatusLabel(cellStatus)}${isConflict ? ', conflict' : ''}`,
-        );
-
-        cell.addEventListener('focus', () => {
-          cursor = { row, column };
-        });
-        cell.addEventListener('click', () => {
-          applyAt(row, column, false);
-        });
-        cell.addEventListener('contextmenu', (event) => {
-          event.preventDefault();
-          applyAt(row, column, true);
-        });
-
-        if (cursor.row === row && cursor.column === column) {
-          focusTarget = cell;
-        }
-        board.append(cell);
-      }
-    }
-
-    const boardWrap = createElement('div', 'board-wrap');
-    boardWrap.append(board);
-    if (contradiction !== undefined) {
-      boardWrap.append(createGhostBoard(level.puzzle, session.state, contradiction));
-    }
-    boardHost.append(boardWrap);
-    if (focusBoard) {
-      focusTarget?.focus();
-    }
-  };
-
-  function render(focusBoard: boolean): void {
-    renderBoard(focusBoard);
-  }
-
-  placeButton.addEventListener('click', () => {
-    setMode('place');
-  });
-  crossButton.addEventListener('click', () => {
-    setMode('cross');
-  });
-  undoButton.addEventListener('click', () => {
+  const undo = (): void => {
     if (session?.undo() === true) {
       clearTransient();
       render(true);
     }
-  });
-  redoButton.addEventListener('click', () => {
+  };
+
+  const redo = (): void => {
     if (session?.redo() === true) {
       clearTransient();
       render(true);
     }
-  });
-  restartButton.addEventListener('click', () => {
-    if (session === undefined) {
-      return;
-    }
+  };
+
+  const restart = (): void => {
+    if (session === undefined) return;
     session.restart();
     cursor = { row: 0, column: 0 };
     clearTransient();
+    overlay = { kind: 'none' };
+    setNotice('Restarted.');
     render(true);
-  });
-  hintButton.addEventListener('click', () => {
-    showHint();
-  });
-  fileButton.addEventListener('click', () => {
-    fileInput.click();
-  });
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    if (file === undefined) {
+  };
+
+  const showSolution = (): void => {
+    if (session === undefined) return;
+    if (!session.showSolution()) {
+      setError('This level does not have a stored solution.');
+      overlay = { kind: 'none' };
+      render(false);
       return;
     }
-    void file
-      .text()
-      .then((text) => {
-        loadText(text);
+    clearTransient();
+    overlay = { kind: 'none' };
+    setNotice('Solution shown.');
+    render(true);
+  };
+
+  const buildBundle = (): { level: string; save: SaveState } | undefined => {
+    if (session === undefined) return undefined;
+    const level = session.level;
+    const size = level.puzzle.size;
+    const rows: string[] = [];
+    for (let row = 0; row < size; row += 1) {
+      let text = '';
+      for (let column = 0; column < size; column += 1) {
+        const status = session.state.cells[row * size + column] ?? 'unknown';
+        text += status === 'pin' ? '*' : status === 'crossed' ? 'x' : '.';
+      }
+      rows.push(text);
+    }
+    const levelId = currentLevelId ?? level.puzzle.id ?? 'knotdoku-level';
+    const save: SaveState = {
+      format: 'knotdoku-save',
+      version: 1,
+      levelId,
+      levelHash: hashLevel(level),
+      size,
+      cells: rows,
+      selected: cursor,
+      mode: defaultMode as SaveMode,
+    };
+    return { level: serializeLevel(level, levelId), save };
+  };
+
+  const saveGame = (): void => {
+    const bundle = buildBundle();
+    if (bundle === undefined) return;
+    const id = currentLevelId ?? 'knotdoku';
+    const saved = downloadText(
+      `${id}.knotdoku.json`,
+      JSON.stringify({ format: 'knotdoku-bundle', version: 1, ...bundle }, null, 2),
+      'application/json',
+    );
+    overlay = { kind: 'none' };
+    if (saved) {
+      setNotice('Game saved.');
+    } else {
+      setError('Saving is not available in this browser.');
+    }
+    render(false);
+  };
+
+  const shareGame = (): void => {
+    if (session === undefined) return;
+    const text = serializeLevel(session.level, currentLevelId ?? session.level.puzzle.id);
+    const navigatorWithShare = navigator as Navigator & {
+      share?: (data: { title?: string; text?: string }) => Promise<void>;
+    };
+    overlay = { kind: 'none' };
+    if (navigatorWithShare.share !== undefined) {
+      void navigatorWithShare
+        .share({ title: 'Knotdoku', text })
+        .then(() => {
+          setNotice('Shared.');
+          render(false);
+        })
+        .catch(() => {
+          void copyText(text).then((copied) => {
+            if (copied) {
+              setNotice('Level copied to clipboard.');
+            } else {
+              setNotice('Share cancelled.');
+            }
+            render(false);
+          });
+        });
+      return;
+    }
+    void copyText(text).then((copied) => {
+      if (copied) {
+        setNotice('Level copied to clipboard.');
+      } else {
+        setError('Sharing is not available in this browser.');
+      }
+      render(false);
+    });
+  };
+
+  const startGeneration = (size: number, difficulty: Difficulty, seed?: number): void => {
+    const label = `${size}×${size} · ${capitalize(difficulty)}`;
+    const handle = generateLevel({
+      size,
+      difficulty,
+      ...(seed === undefined ? {} : { seed }),
+      onProgress: (progress) => {
+        if (generation?.handle !== handle) return;
+        generation.attempt = progress.attempt;
+        generation.elapsedMs = progress.elapsedMs;
+        updateGenerationProgress();
+      },
+    });
+    generation = { handle, label, size, difficulty, attempt: 0, elapsedMs: 0 };
+    overlay = { kind: 'generating' };
+    render(false);
+    void handle.promise
+      .then((result: GeneratedLevel) => {
+        if (generation?.handle !== handle) return;
+        generation = undefined;
+        try {
+          const level = parseLevel(result.text);
+          loadLevelObject(level, level.puzzle.id, undefined, `Generated ${label}`);
+          overlay = { kind: 'none' };
+          setNotice(`Generated ${label}.`);
+          render(true);
+        } catch (error) {
+          overlay = { kind: 'none' };
+          setError(error instanceof Error ? error.message : String(error));
+          render(false);
+        }
       })
       .catch((error: unknown) => {
-        errorMessage = error instanceof Error ? error.message : String(error);
+        if (generation?.handle !== handle) return;
+        generation = undefined;
+        overlay = { kind: 'none' };
+        setError(error instanceof Error ? error.message : String(error));
         render(false);
       });
-    fileInput.value = '';
-  });
-  autoSelect.addEventListener('change', () => {
-    autoTier = parseAutoTier(autoSelect.value);
-    clearTransient();
-    if (session !== undefined && autoTier !== null) {
-      const result = session.autoApply(autoTier);
-      if (!session.solved && session.conflicts.length === 0) {
-        if (result.autoStatus === 'contradiction') {
-          noticeMessage = 'Auto-apply reached a contradiction.';
-        } else if (result.autoSteps.length > 0) {
-          noticeMessage = `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'} through D${autoTier}.`;
-        } else {
-          noticeMessage = `Auto D${autoTier}: no deductions.`;
-        }
-      }
-      render(result.changed);
+  };
+
+  const cancelGeneration = (): void => {
+    if (generation === undefined) return;
+    generation.handle.cancel();
+    generation = undefined;
+    overlay = { kind: 'none' };
+    setError('Generation cancelled.');
+    render(false);
+  };
+
+  const updateGenerationProgress = (): void => {
+    const element = root.querySelector<HTMLElement>('.generation-progress');
+    if (element === null || generation === undefined) return;
+    const seconds = Math.round(generation.elapsedMs / 1000);
+    element.textContent =
+      generation.attempt > 0 ? `Attempt ${generation.attempt} · ${seconds}s` : 'Starting…';
+  };
+
+  const openOverlay = (next: Overlay): void => {
+    overlay = next;
+    render(false);
+  };
+
+  const closeOverlay = (): void => {
+    if (overlay.kind === 'generating') {
+      cancelGeneration();
+      return;
+    }
+    overlay = { kind: 'none' };
+    render(false);
+  };
+
+  const renderStatus = (): HTMLElement => {
+    const status = createElement('div', 'status');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    if (errorMessage !== null) {
+      status.textContent = errorMessage;
+      status.classList.add('error');
+    } else if (session?.solved === true) {
+      status.textContent = 'Solved.';
+      status.classList.add('solved');
+    } else if (session !== undefined && session.conflicts.length > 0) {
+      status.textContent = `Conflict: ${conflictSummary(session.conflicts)}.`;
+      status.classList.add('conflict');
+    } else if (noticeMessage !== null) {
+      status.textContent = noticeMessage;
+      status.classList.add('notice');
+    } else if (session !== undefined) {
+      status.textContent =
+        currentLevelName ?? currentLevelId ?? session.level.puzzle.id ?? 'untitled';
     } else {
-      noticeMessage = autoTier === null ? 'Auto-apply off.' : `Auto-apply through D${autoTier}.`;
+      status.textContent = 'No level loaded.';
+      status.classList.add('error');
+    }
+    return status;
+  };
+
+  const renderHintDetail = (): HTMLElement => {
+    const contradiction = hintStep?.contradiction;
+    if (contradiction === undefined || session === undefined) {
+      const detail = createElement('div', 'hint-detail');
+      detail.hidden = true;
+      return detail;
+    }
+    const currentPins = session.state.cells.filter((status) => status === 'pin').length;
+    const trialPins = contradiction.state.cells.filter((status) => status === 'pin').length;
+    const addedPins = trialPins - currentPins;
+    const issueText = contradiction.issues.map((issue) => issue.message).join('; ');
+    return createElement(
+      'div',
+      'hint-detail',
+      `Trial adds ${addedPins} pin${addedPins === 1 ? '' : 's'} before the contradiction: ${issueText} (cyan = hypothesis, amber = forced pins, pink = contradiction)`,
+    );
+  };
+
+  const renderAppBar = (): HTMLElement => {
+    const appbar = createElement('header', 'appbar');
+    const back = iconButton('back', 'Back', () => {
+      if (overlay.kind !== 'none') {
+        closeOverlay();
+      } else {
+        openOverlay({ kind: 'new-game' });
+      }
+    });
+    const titleBlock = createElement('div', 'title-block');
+    const size = session?.level.puzzle.size;
+    const title = createElement('div', 'title', 'Knotdoku');
+    const subtitle = createElement(
+      'div',
+      'subtitle',
+      size === undefined
+        ? 'Choose a game'
+        : `${size}×${size} · ${friendlyDifficulty(currentRating)}`,
+    );
+    titleBlock.append(title, subtitle);
+    const actions = createElement('div', 'app-actions');
+    actions.append(
+      iconButton('options', 'Game options', () => openOverlay({ kind: 'menu' })),
+      iconButton('size', 'Size options', () => openOverlay({ kind: 'new-game' })),
+      iconButton('help', 'How to play', () => openOverlay({ kind: 'help' })),
+    );
+    appbar.append(back, titleBlock, actions);
+    return appbar;
+  };
+
+  const renderToolbar = (): HTMLElement => {
+    const toolbar = createElement('footer', 'toolbar');
+    const top = createElement('div', 'tool-row toolbar-top');
+    const modeSwitch = createElement('div', 'mode-switch');
+    modeSwitch.setAttribute('role', 'group');
+    modeSwitch.setAttribute('aria-label', 'Default action');
+    const pinSwitch = button(
+      `switch-option${defaultMode === 'place' ? ' active' : ''}`,
+      'Pin',
+      () => setDefaultMode('place'),
+      icon('pin'),
+    );
+    pinSwitch.setAttribute('aria-pressed', String(defaultMode === 'place'));
+    const crossSwitch = button(
+      `switch-option${defaultMode === 'cross' ? ' active' : ''}`,
+      'Cross',
+      () => setDefaultMode('cross'),
+      icon('cross'),
+    );
+    crossSwitch.setAttribute('aria-pressed', String(defaultMode === 'cross'));
+    modeSwitch.append(pinSwitch, crossSwitch);
+
+    const shortcuts = createElement('div', 'tool-group shortcut-group');
+    shortcuts.append(
+      button('tool subtle', 'Pin shortcut', () => setDefaultMode('place'), icon('pin')),
+      button('tool', 'Move up', () => moveCursor(-1, 0), icon('up')),
+      button('tool subtle', 'Cross shortcut', () => setDefaultMode('cross'), icon('cross')),
+    );
+    top.append(modeSwitch, shortcuts);
+
+    const bottom = createElement('div', 'tool-row toolbar-bottom');
+    const left = createElement('div', 'tool-group');
+    const hint = button('tool', 'Hint', showHint, icon('hint'));
+    const undoButton = button('tool', 'Undo', undo, icon('undo'));
+    undoButton.disabled = session?.canUndo !== true;
+    const redoButton = button('tool', 'Redo', redo, icon('redo'));
+    redoButton.disabled = session?.canRedo !== true;
+    left.append(hint, undoButton, redoButton);
+
+    const dpad = createElement('div', 'tool-group dpad');
+    dpad.append(
+      button('tool', 'Move left', () => moveCursor(0, -1), icon('left')),
+      button('tool', 'Move down', () => moveCursor(1, 0), icon('down')),
+      button('tool', 'Move right', () => moveCursor(0, 1), icon('right')),
+    );
+    bottom.append(left, dpad);
+
+    toolbar.append(top, bottom);
+    return toolbar;
+  };
+
+  const renderMain = (): HTMLElement => {
+    const main = createElement('main', 'board-area');
+    if (session !== undefined) {
+      renderedBoard = createBoard({
+        level: session.level,
+        state: session.state,
+        cursor,
+        conflicts: session.conflicts,
+        hintStep,
+        onApply: applyAt,
+        onMove: moveCursor,
+        onFocus: (row, column) => {
+          cursor = { row, column };
+        },
+        onGesture: () => {
+          lastGestureAt = Date.now();
+        },
+      });
+      main.append(renderedBoard.element);
+    } else {
+      main.append(createElement('p', 'empty-state', 'No level loaded. Choose a game.'));
+    }
+    const status = renderStatus();
+    const detail = renderHintDetail();
+    const statusRow = createElement('div', 'status-row');
+    statusRow.append(status, detail);
+    main.append(statusRow);
+    return main;
+  };
+
+  const menuItem = (name: IconName, label: string, action: () => void): HTMLButtonElement => {
+    const content = createElement('span', 'menu-item-content');
+    content.append(icon(name), createElement('span', undefined, label));
+    return button('menu-item', label, action, content);
+  };
+
+  const renderMenu = (): HTMLElement => {
+    const overlayRoot = createElement('div', 'overlay');
+    overlayRoot.dataset['overlay'] = 'menu';
+    const scrim = createElement('div', 'scrim');
+    scrim.addEventListener('click', closeOverlay);
+    const drawer = createElement('aside', 'drawer');
+    const header = createElement('div', 'drawer-header');
+    header.append(createElement('span', 'drawer-title', 'Knotdoku'));
+    header.append(iconButton('close', 'Close menu', closeOverlay));
+    const list = createElement('div', 'menu-list');
+    list.append(
+      menuItem('newGame', 'New game', () => openOverlay({ kind: 'new-game' })),
+      menuItem('restart', 'Restart', () => {
+        overlay = { kind: 'none' };
+        restart();
+      }),
+      menuItem('solution', 'Show solution', () =>
+        openOverlay({
+          kind: 'confirm',
+          title: 'Show solution?',
+          message: 'This fills the board with the solution. You can undo it.',
+          confirmLabel: 'Show',
+          action: showSolution,
+        }),
+      ),
+      menuItem('load', 'Load…', () => openOverlay({ kind: 'load' })),
+      menuItem('save', 'Save…', saveGame),
+      menuItem('share', 'Share…', shareGame),
+      menuItem('settings', 'Settings', () => openOverlay({ kind: 'settings' })),
+      menuItem('help', 'How to play', () => openOverlay({ kind: 'help' })),
+    );
+    drawer.append(header, list);
+    overlayRoot.append(scrim, drawer);
+    return overlayRoot;
+  };
+
+  const sheetHeader = (title: string): HTMLElement => {
+    const header = createElement('header', 'sheet-header');
+    header.append(
+      createElement('h2', undefined, title),
+      iconButton('close', 'Close', closeOverlay),
+    );
+    return header;
+  };
+
+  const renderNewGame = (): HTMLElement => {
+    const overlayRoot = createElement('div', 'overlay');
+    overlayRoot.dataset['overlay'] = 'new-game';
+    const scrim = createElement('div', 'scrim');
+    scrim.addEventListener('click', closeOverlay);
+    const sheet = createElement('section', 'sheet');
+    sheet.append(sheetHeader('New game'));
+    const body = createElement('div', 'sheet-body');
+
+    body.append(
+      createElement(
+        'p',
+        'sheet-note',
+        'Choose a size and difficulty. Generation runs in the background; Expert 11×11 can take several minutes.',
+      ),
+    );
+
+    const presetList = createElement('div', 'preset-list');
+    for (const preset of PRESETS) {
+      const row = createElement('button', 'preset-row');
+      row.type = 'button';
+      const label = createElement('span', 'preset-size', `${preset.size}×${preset.size}`);
+      const difficulty = createElement('span', 'preset-difficulty', capitalize(preset.difficulty));
+      const chevron = createElement('span', 'preset-chevron', '›');
+      row.append(label, difficulty, chevron);
+      row.addEventListener('click', () => startGeneration(preset.size, preset.difficulty));
+      presetList.append(row);
+    }
+    body.append(presetList);
+
+    const custom = createElement('div', 'custom-block');
+    custom.append(createElement('h3', undefined, 'Custom'));
+    const form = createElement('div', 'custom-form');
+    const sizeRow = createElement('div', 'form-row');
+    const widthLabel = createElement('label', undefined, 'Width');
+    const width = createElement('input');
+    width.type = 'number';
+    width.min = '5';
+    width.max = '14';
+    width.value = '9';
+    width.setAttribute('aria-label', 'Width');
+    const heightLabel = createElement('label', undefined, 'Height');
+    const height = createElement('input');
+    height.type = 'number';
+    height.min = '5';
+    height.max = '14';
+    height.value = '9';
+    height.setAttribute('aria-label', 'Height');
+    sizeRow.append(widthLabel, width, heightLabel, height);
+
+    const difficultyRow = createElement('div', 'form-row');
+    const difficultyLabel = createElement('label', undefined, 'Difficulty');
+    const difficulty = createElement('select');
+    difficulty.setAttribute('aria-label', 'Difficulty');
+    for (const value of ['easy', 'tricky', 'hard', 'expert'] as Difficulty[]) {
+      const option = createElement('option', undefined, capitalize(value));
+      option.value = value;
+      difficulty.append(option);
+    }
+    difficultyRow.append(difficultyLabel, difficulty);
+
+    const seedRow = createElement('div', 'form-row');
+    const seedLabel = createElement('label', undefined, 'Seed');
+    const seed = createElement('input');
+    seed.type = 'number';
+    seed.placeholder = 'random';
+    seed.setAttribute('aria-label', 'Seed');
+    seedRow.append(seedLabel, seed);
+
+    const generate = createElement('button', 'primary-button', 'Generate');
+    generate.type = 'button';
+    generate.addEventListener('click', () => {
+      const widthValue = Number(width.value);
+      const heightValue = Number(height.value);
+      if (
+        !Number.isInteger(widthValue) ||
+        !Number.isInteger(heightValue) ||
+        widthValue < 5 ||
+        widthValue > 14 ||
+        heightValue < 5 ||
+        heightValue > 14
+      ) {
+        setError('Width and height must be integers between 5 and 14.');
+        render(false);
+        return;
+      }
+      if (widthValue !== heightValue) {
+        setError('Knotdoku currently requires a square board.');
+        render(false);
+        return;
+      }
+      const seedValue = seed.value.trim() === '' ? undefined : Number(seed.value);
+      startGeneration(
+        widthValue,
+        difficulty.value as Difficulty,
+        seedValue !== undefined && Number.isFinite(seedValue) ? seedValue : undefined,
+      );
+    });
+
+    form.append(sizeRow, difficultyRow, seedRow, generate);
+    custom.append(form);
+    body.append(custom);
+    sheet.append(body);
+    overlayRoot.append(scrim, sheet);
+    return overlayRoot;
+  };
+
+  const renderLoad = (): HTMLElement => {
+    const overlayRoot = createElement('div', 'overlay');
+    overlayRoot.dataset['overlay'] = 'load';
+    const scrim = createElement('div', 'scrim');
+    scrim.addEventListener('click', closeOverlay);
+    const sheet = createElement('section', 'sheet');
+    sheet.append(sheetHeader('Load'));
+    const body = createElement('div', 'sheet-body');
+
+    const select = createElement('select');
+    select.setAttribute('aria-label', 'Level');
+    for (const info of bundledInfos) {
+      const option = createElement(
+        'option',
+        undefined,
+        `${info.bundled.name}${info.rating === undefined ? '' : ` · ${friendlyDifficulty(info.rating)}`}`,
+      );
+      option.value = info.bundled.id;
+      select.append(option);
+    }
+    select.value = currentLevelId ?? bundledInfos[0]?.bundled.id ?? '';
+    select.addEventListener('change', () => {
+      const info = bundledInfos.find((candidate) => candidate.bundled.id === select.value);
+      if (info !== undefined) loadBundled(info);
+    });
+    body.append(select);
+
+    const list = createElement('div', 'level-list');
+    for (const info of bundledInfos) {
+      const row = createElement('button', 'level-row');
+      row.type = 'button';
+      const name = createElement('span', 'level-name', info.bundled.name);
+      const difficulty = createElement(
+        'span',
+        'level-difficulty',
+        info.rating === undefined ? 'Unknown' : friendlyDifficulty(info.rating),
+      );
+      row.append(name, difficulty);
+      row.addEventListener('click', () => loadBundled(info));
+      list.append(row);
+    }
+    body.append(list);
+
+    const fileLabel = createElement('label', 'file-button', 'Open .kdoku or saved game');
+    const fileInput = createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = '.kdoku,.json,text/plain,application/json';
+    fileInput.className = 'visually-hidden';
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (file === undefined) return;
+      void file
+        .text()
+        .then((text) => loadFromText(text, file.name))
+        .catch((error: unknown) => {
+          setError(error instanceof Error ? error.message : String(error));
+          render(false);
+        });
+      fileInput.value = '';
+    });
+    fileLabel.append(fileInput);
+    body.append(fileLabel);
+    sheet.append(body);
+    overlayRoot.append(scrim, sheet);
+    return overlayRoot;
+  };
+
+  const renderSettings = (): HTMLElement => {
+    const overlayRoot = createElement('div', 'overlay');
+    overlayRoot.dataset['overlay'] = 'settings';
+    const scrim = createElement('div', 'scrim');
+    scrim.addEventListener('click', closeOverlay);
+    const sheet = createElement('section', 'sheet');
+    sheet.append(sheetHeader('Settings'));
+    const body = createElement('div', 'sheet-body');
+
+    const label = createElement('label', 'settings-label', 'Auto-apply after each move');
+    const select = createElement('select');
+    select.setAttribute('aria-label', 'Auto-apply rules');
+    for (const option of AUTO_OPTIONS) {
+      const element = createElement('option', undefined, option.label);
+      element.value = option.value;
+      select.append(element);
+    }
+    select.value = autoValue(autoTier);
+    select.addEventListener('change', () => {
+      autoTier = parseAutoTier(select.value);
+      storeAutoTier(autoTier);
+      if (session !== undefined && autoTier !== null) {
+        const result = session.autoApply(autoTier);
+        if (!session.solved && session.conflicts.length === 0) {
+          if (result.autoStatus === 'contradiction') {
+            setNotice('Auto-apply reached a contradiction.');
+          } else if (result.autoSteps.length > 0) {
+            setNotice(
+              `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`,
+            );
+          } else {
+            setNotice(`Auto D${autoTier}: no deductions.`);
+          }
+        }
+      } else {
+        setNotice(autoTier === null ? 'Auto-apply off.' : `Auto-apply through D${autoTier}.`);
+      }
       render(false);
+    });
+    body.append(
+      label,
+      select,
+      createElement(
+        'p',
+        'sheet-note',
+        'D0/trivial only is recommended. Higher tiers can reveal more of the puzzle than you may want.',
+      ),
+    );
+    sheet.append(body);
+    overlayRoot.append(scrim, sheet);
+    return overlayRoot;
+  };
+
+  const renderHelp = (): HTMLElement => {
+    const overlayRoot = createElement('div', 'overlay');
+    overlayRoot.dataset['overlay'] = 'help';
+    const scrim = createElement('div', 'scrim');
+    scrim.addEventListener('click', closeOverlay);
+    const sheet = createElement('section', 'sheet');
+    sheet.append(sheetHeader('How to play'));
+    const body = createElement('div', 'sheet-body help-body');
+    body.innerHTML = `
+      <h3>Goal</h3>
+      <p>Place exactly one pin in every row, every column, and every coloured region. Pins may not touch, including diagonally.</p>
+      <h3>Controls</h3>
+      <p>Tap or click a cell to apply the switch's action. Long-press or right-click applies the other action. Arrow keys and the D-pad move the cursor; Space or Enter applies at the cursor.</p>
+      <p><strong>Pin</strong> places a pin, <strong>Cross</strong> crosses a cell out. The switch sets the default; the two shortcuts beside the up arrow are temporary.</p>
+      <h3>Hints</h3>
+      <p>Hint previews the next deduction. Press Hint again to apply it. For contradiction hints, the ghost overlay shows the trial pins: cyan is the hypothesis, amber is forced, pink marks the contradiction.</p>
+      <h3>Auto-apply</h3>
+      <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. Undo reverts the move and the whole auto-applied batch together.</p>
+      <h3>Saving and sharing</h3>
+      <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text.</p>
+    `;
+    sheet.append(body);
+    overlayRoot.append(scrim, sheet);
+    return overlayRoot;
+  };
+
+  const renderConfirm = (state: Extract<Overlay, { kind: 'confirm' }>): HTMLElement => {
+    const overlayRoot = createElement('div', 'overlay');
+    overlayRoot.dataset['overlay'] = 'confirm';
+    const scrim = createElement('div', 'scrim');
+    scrim.addEventListener('click', closeOverlay);
+    const dialog = createElement('section', 'dialog');
+    dialog.append(
+      createElement('h2', undefined, state.title),
+      createElement('p', undefined, state.message),
+    );
+    const actions = createElement('div', 'dialog-actions');
+    const cancel = button('secondary-button', 'Cancel', closeOverlay, 'Cancel');
+    const confirm = button(
+      'primary-button',
+      state.confirmLabel,
+      () => {
+        overlay = { kind: 'none' };
+        state.action();
+      },
+      state.confirmLabel,
+    );
+    actions.append(cancel, confirm);
+    dialog.append(actions);
+    overlayRoot.append(scrim, dialog);
+    return overlayRoot;
+  };
+
+  const renderGenerating = (): HTMLElement => {
+    const overlayRoot = createElement('div', 'overlay');
+    overlayRoot.dataset['overlay'] = 'generating';
+    const scrim = createElement('div', 'scrim');
+    const dialog = createElement('section', 'dialog generation-dialog');
+    const spinner = createElement('div', 'spinner');
+    spinner.setAttribute('aria-hidden', 'true');
+    const title = createElement(
+      'h2',
+      undefined,
+      generation === undefined ? 'Generating…' : `Generating ${generation.label}…`,
+    );
+    const progress = createElement(
+      'p',
+      'generation-progress',
+      generation === undefined || generation.attempt === 0
+        ? 'Starting…'
+        : `Attempt ${generation.attempt} · ${Math.round(generation.elapsedMs / 1000)}s`,
+    );
+    const note = createElement(
+      'p',
+      'sheet-note',
+      generation !== undefined && generation.size >= 11
+        ? 'Experimental size. You can cancel at any time.'
+        : 'You can cancel at any time.',
+    );
+    const cancel = button('secondary-button', 'Cancel generation', cancelGeneration, 'Cancel');
+    dialog.append(spinner, title, progress, note, cancel);
+    overlayRoot.append(scrim, dialog);
+    return overlayRoot;
+  };
+
+  const renderOverlay = (): HTMLElement | null => {
+    switch (overlay.kind) {
+      case 'none':
+        return null;
+      case 'menu':
+        return renderMenu();
+      case 'new-game':
+        return renderNewGame();
+      case 'load':
+        return renderLoad();
+      case 'settings':
+        return renderSettings();
+      case 'help':
+        return renderHelp();
+      case 'confirm':
+        return renderConfirm(overlay);
+      case 'generating':
+        return renderGenerating();
     }
-  });
-  levelSelect.addEventListener('change', () => {
-    const selected = levels.find((level) => level.id === levelSelect.value);
-    if (selected !== undefined) {
-      loadText(selected.text, selected.id);
+  };
+
+  const render = (focusBoard: boolean): void => {
+    const app = createElement('div', 'app');
+    app.append(renderAppBar(), renderMain(), renderToolbar());
+    const overlayElement = renderOverlay();
+    if (overlayElement !== null) app.append(overlayElement);
+    root.replaceChildren(app);
+
+    if (overlayElement !== null) {
+      const focusable = overlayElement.querySelector<HTMLElement>(
+        'button, select, input, [tabindex="0"]',
+      );
+      focusable?.focus();
+    } else if (focusBoard) {
+      renderedBoard?.focus();
     }
-  });
+    if (overlay.kind === 'generating') {
+      updateGenerationProgress();
+    }
+  };
+
+  placeInitialLevel: {
+    const initial =
+      bundledInfos.find((info) => info.bundled.id === options.initialLevelId) ?? bundledInfos[0];
+    if (initial === undefined) {
+      setError('No bundled levels are available.');
+      render(false);
+      break placeInitialLevel;
+    }
+    loadLevelObject(initial.level, initial.bundled.id, initial.rating, initial.bundled.name);
+    render(false);
+  }
 
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      if (overlay.kind !== 'none') {
+        event.preventDefault();
+        closeOverlay();
+      }
+      return;
+    }
+    if (overlay.kind !== 'none') return;
     const target = event.target;
     if (
       target instanceof HTMLInputElement ||
@@ -604,26 +1229,22 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     ) {
       return;
     }
-    if (session === undefined) {
-      return;
-    }
+    if (session === undefined) return;
     const key = event.key;
     const lower = key.toLowerCase();
 
     if (event.ctrlKey || event.metaKey) {
       if (lower === 'z') {
         event.preventDefault();
-        clearTransient();
-        const changed = event.shiftKey ? session.redo() : session.undo();
-        if (changed) {
-          render(true);
+        if (event.shiftKey) {
+          redo();
+        } else {
+          undo();
         }
       }
       return;
     }
-    if (event.altKey) {
-      return;
-    }
+    if (event.altKey) return;
 
     if (key === 'ArrowUp') {
       event.preventDefault();
@@ -637,38 +1258,27 @@ export function mountApp(root: HTMLElement, levels: readonly BundledLevel[]): vo
     } else if (key === 'ArrowRight') {
       event.preventDefault();
       moveCursor(0, 1);
+    } else if (key === ' ' || key === 'Enter') {
+      event.preventDefault();
+      applyAt(cursor.row, cursor.column, false);
     } else if (lower === 'x' || key === 'Backspace') {
       event.preventDefault();
       applyAt(cursor.row, cursor.column, true);
     } else if (lower === 'u') {
       event.preventDefault();
-      if (session.undo()) {
-        clearTransient();
-        render(true);
-      }
+      undo();
     } else if (lower === 'r') {
       event.preventDefault();
-      session.restart();
-      cursor = { row: 0, column: 0 };
-      clearTransient();
-      render(true);
+      restart();
     } else if (key === '1') {
       event.preventDefault();
-      setMode('place');
+      setDefaultMode('place');
     } else if (key === '2') {
       event.preventDefault();
-      setMode('cross');
+      setDefaultMode('cross');
     } else if (lower === 'h') {
       event.preventDefault();
       showHint();
     }
   });
-
-  const initial = levels[0];
-  if (initial === undefined) {
-    errorMessage = 'No level is bundled. Load a .kdoku file.';
-    render(false);
-  } else {
-    loadText(initial.text, initial.id);
-  }
 }

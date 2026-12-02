@@ -109,6 +109,26 @@ describe('GameSession', () => {
     expect(session.solved).toBe(true);
   });
 
+  it('shows the solution and undoes it', () => {
+    const session = exampleSession();
+    expect(session.showSolution()).toBe(true);
+    expect(session.solved).toBe(true);
+    expect(session.canUndo).toBe(true);
+
+    expect(session.undo()).toBe(true);
+    expect(session.state.cells.every((status) => status === 'unknown')).toBe(true);
+  });
+
+  it('restores a saved board without an undo stack', () => {
+    const session = exampleSession();
+    session.apply(0, 0);
+    session.restore({ size: 5, cells: Array.from({ length: 25 }, () => 'crossed') });
+
+    expect(session.state.cells.every((status) => status === 'crossed')).toBe(true);
+    expect(session.canUndo).toBe(false);
+    expect(session.canRedo).toBe(false);
+  });
+
   it('auto-applies the current board when a tier is selected', () => {
     const session = exampleSession();
     const result = session.autoApply(0);

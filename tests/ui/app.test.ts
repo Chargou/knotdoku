@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { mountApp } from '../../src/ui/app';
 import { bundledLevels } from '../../src/data/bundledLevels';
 import { parseLevel } from '../../src/core/level';
@@ -20,6 +20,14 @@ function cellAt(root: HTMLElement, row: number, column: number): HTMLButtonEleme
   return cell;
 }
 
+function buttonByLabel(root: HTMLElement, label: string): HTMLButtonElement {
+  const button = root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  if (button === null) {
+    throw new Error(`button '${label}' not found`);
+  }
+  return button;
+}
+
 function buttonByText(root: HTMLElement, text: string): HTMLButtonElement {
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('button')];
   const button = buttons.find((candidate) => candidate.textContent === text);
@@ -29,15 +37,34 @@ function buttonByText(root: HTMLElement, text: string): HTMLButtonElement {
   return button;
 }
 
+function openMenu(root: HTMLElement): void {
+  buttonByLabel(root, 'Game options').click();
+}
+
+function openSettings(root: HTMLElement): void {
+  openMenu(root);
+  buttonByText(root, 'Settings').click();
+}
+
+function openLoad(root: HTMLElement): void {
+  openMenu(root);
+  buttonByText(root, 'Load…').click();
+}
+
+function closeOverlay(root: HTMLElement): void {
+  const close = root.querySelector<HTMLButtonElement>('.overlay button[aria-label="Close"]');
+  close?.click();
+}
+
 function applyStepViaUi(root: HTMLElement, step: Step): void {
   if (step.placements.length > 0) {
-    buttonByText(root, 'Place pin').click();
+    buttonByLabel(root, 'Pin').click();
   }
   for (const placement of step.placements) {
     cellAt(root, placement.row, placement.column).click();
   }
   if (step.crossings.length > 0) {
-    buttonByText(root, 'Cross out').click();
+    buttonByLabel(root, 'Cross').click();
   }
   for (const crossing of step.crossings) {
     cellAt(root, crossing.row, crossing.column).click();
@@ -45,6 +72,10 @@ function applyStepViaUi(root: HTMLElement, step: Step): void {
 }
 
 describe('mountApp', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
   it('renders the board, supports place/cross, undo/redo, and winning', () => {
     const root = document.createElement('div');
     document.body.append(root);
@@ -61,37 +92,39 @@ describe('mountApp', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' }));
     expect(cellAt(root, 0, 1).querySelector('.cross-icon')).toBeNull();
 
-    buttonByText(root, 'Hint').click();
+    buttonByLabel(root, 'Hint').click();
     expect(root.querySelectorAll('button.cell.hint').length).toBeGreaterThan(0);
     expect(root.querySelector('.status')?.textContent).toContain('only one candidate');
     expect(root.querySelector<HTMLElement>('.hint-detail')?.hidden).toBe(true);
     expect(root.querySelector('.ghost-board')).toBeNull();
 
-    buttonByText(root, 'Hint').click();
+    buttonByLabel(root, 'Hint').click();
     expect(cellAt(root, 1, 2).querySelector('.pin-icon')).not.toBeNull();
     expect(root.querySelectorAll('button.cell.hint')).toHaveLength(0);
     expect(root.querySelector('.ghost-board')).toBeNull();
     expect(root.querySelector<HTMLElement>('.hint-detail')?.hidden).toBe(true);
     expect(root.querySelector('.status')?.textContent).toContain('Applied D0.1');
 
+    openMenu(root);
     buttonByText(root, 'Restart').click();
     cellAt(root, 0, 0).click();
     expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
 
-    buttonByText(root, 'Cross out').click();
+    buttonByLabel(root, 'Cross').click();
     cellAt(root, 0, 0).click();
     expect(cellAt(root, 0, 0).querySelector('.cross-icon')).not.toBeNull();
 
-    buttonByText(root, 'Undo').click();
+    buttonByLabel(root, 'Undo').click();
     expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
-    buttonByText(root, 'Redo').click();
+    buttonByLabel(root, 'Redo').click();
     expect(cellAt(root, 0, 0).querySelector('.cross-icon')).not.toBeNull();
 
+    openMenu(root);
     buttonByText(root, 'Restart').click();
     expect(cellAt(root, 0, 0).querySelector('.pin-icon')).toBeNull();
     expect(cellAt(root, 0, 0).querySelector('.cross-icon')).toBeNull();
 
-    buttonByText(root, 'Place pin').click();
+    buttonByLabel(root, 'Pin').click();
     const solution = [0, 2, 4, 1, 3];
     for (let row = 0; row < solution.length; row += 1) {
       const column = solution[row];
@@ -111,6 +144,7 @@ describe('mountApp', () => {
     document.body.append(root);
     mountApp(root, bundledLevels);
 
+    openLoad(root);
     const select = root.querySelector<HTMLSelectElement>('select[aria-label="Level"]');
     if (select === null) {
       throw new Error('level select not found');
@@ -119,7 +153,7 @@ describe('mountApp', () => {
     select.dispatchEvent(new Event('change', { bubbles: true }));
 
     expect(root.querySelectorAll('button.cell')).toHaveLength(100);
-    expect(root.querySelector('.status')?.textContent).toContain('meow1');
+    expect(root.querySelector('.status')?.textContent).toContain('Meow 1');
   });
 
   it('auto-applies a selected tier and undoes the whole batch', () => {
@@ -131,6 +165,7 @@ describe('mountApp', () => {
     document.body.append(root);
     mountApp(root, [example]);
 
+    openSettings(root);
     const autoSelect = root.querySelector<HTMLSelectElement>(
       'select[aria-label="Auto-apply rules"]',
     );
@@ -143,7 +178,8 @@ describe('mountApp', () => {
     expect(root.querySelector('.status')?.textContent).toBe('Solved.');
     expect(root.querySelectorAll('.pin-icon').length).toBeGreaterThan(0);
 
-    buttonByText(root, 'Undo').click();
+    closeOverlay(root);
+    buttonByLabel(root, 'Undo').click();
     expect(root.querySelectorAll('.pin-icon')).toHaveLength(0);
     expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
   });
@@ -168,7 +204,7 @@ describe('mountApp', () => {
 
     for (const step of result.steps) {
       if (step === contradictionStep) {
-        buttonByText(root, 'Hint').click();
+        buttonByLabel(root, 'Hint').click();
         expect(root.querySelector('.ghost-board')).not.toBeNull();
         expect(root.querySelector('.ghost-pin.root')).not.toBeNull();
         expect(root.querySelectorAll('.ghost-pin.forced').length).toBeGreaterThan(0);
@@ -180,7 +216,7 @@ describe('mountApp', () => {
         if (target === undefined) {
           throw new Error('expected a contradiction crossing');
         }
-        buttonByText(root, 'Hint').click();
+        buttonByLabel(root, 'Hint').click();
         expect(root.querySelector('.ghost-board')).toBeNull();
         expect(cellAt(root, target.row, target.column).querySelector('.cross-icon')).not.toBeNull();
         return;

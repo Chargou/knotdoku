@@ -1,4 +1,4 @@
-import { createEmptyState, getCell, withCell } from '../core/model';
+import { createEmptyState, getCell, stateFromSolution, withCell } from '../core/model';
 import type { BoardState, CellStatus, Level } from '../core/model';
 import { applyStep, solve } from '../core/solver';
 import type { SolveStatus, SolverTier, Step } from '../core/solver';
@@ -172,6 +172,26 @@ export class GameSession {
 
   restart(): void {
     this.current = createEmptyState(this.level.puzzle.size);
+    this.undoStack = [];
+    this.redoStack = [];
+  }
+
+  showSolution(): boolean {
+    const solution = this.level.solution;
+    if (solution === undefined) {
+      return false;
+    }
+    this.undoStack.push(this.current);
+    this.redoStack = [];
+    this.current = stateFromSolution(this.level.puzzle.size, solution);
+    return true;
+  }
+
+  restore(state: BoardState): void {
+    if (state.size !== this.level.puzzle.size) {
+      throw new RangeError('Restored state size does not match the level');
+    }
+    this.current = state;
     this.undoStack = [];
     this.redoStack = [];
   }

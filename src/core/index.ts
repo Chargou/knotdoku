@@ -3,6 +3,7 @@ export * from './level';
 export * from './exhaustive';
 export * from './validation';
 export * from './save';
+export * from './serialize';
 export * from './solver';
 export * from './rating';
 export * from './generator';

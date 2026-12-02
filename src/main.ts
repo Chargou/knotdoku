@@ -7,4 +7,4 @@ if (root === null) {
   throw new Error('Missing #app element');
 }
 
-mountApp(root, bundledLevels);
+mountApp(root, bundledLevels, { initialLevelId: 'meow1' });
