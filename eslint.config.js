@@ -4,7 +4,7 @@ import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'data/**', 'levels/**'],
+    ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'data/**', 'levels/**', 'src-tauri/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

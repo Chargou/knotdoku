@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Knotdoku \u2014 a minimalist deduction puzzle (design scaffold)",
+  "description": "Knotdoku — a minimalist deduction puzzle (design scaffold)",
   "engines": {
     "node": ">=20"
   },
@@ -30,10 +30,18 @@
     "ladder:one": "tsx scripts/ladder-one.ts",
     "bench:methods": "tsx scripts/benchmark-methods.ts",
     "generate:parallel": "tsx scripts/parallel-generate.ts",
-    "mutate:level": "tsx scripts/mutate-level.ts"
+    "mutate:level": "tsx scripts/mutate-level.ts",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "android:init": "tauri android init",
+    "android:dev": "tauri android dev",
+    "android:build": "tauri android build --apk",
+    "android:build:debug": "tauri android build --debug --apk"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.15.0",
@@ -45,5 +53,8 @@
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@tauri-apps/plugin-clipboard-manager": "^2.5.0"
   }
 }
