@@ -275,7 +275,47 @@ function downloadText(filename: string, text: string, type: string): boolean {
   }
 }
 
+// Android WebViews (the Tauri app) have no download manager and no file chooser,
+// so transfers go through the clipboard there.
+export function isAndroidWebView(): boolean {
+  return /Android/i.test(navigator.userAgent) && /;\s*wv\)/.test(navigator.userAgent);
+}
+
+function isTauri(): boolean {
+  return '__TAURI_INTERNALS__' in window;
+}
+
+async function readClipboardText(): Promise<string | undefined> {
+  if (isTauri()) {
+    try {
+      const { readText } = await import('@tauri-apps/plugin-clipboard-manager');
+      const text = await readText();
+      return text !== null && text.trim() !== '' ? text : undefined;
+    } catch {
+      // Fall back to the Web Clipboard API.
+    }
+  }
+  try {
+    if (navigator.clipboard?.readText !== undefined) {
+      const text = await navigator.clipboard.readText();
+      return text.trim() === '' ? undefined : text;
+    }
+  } catch {
+    // Clipboard access can be denied; the caller reports the failure.
+  }
+  return undefined;
+}
+
 async function copyText(text: string): Promise<boolean> {
+  if (isTauri()) {
+    try {
+      const { writeText } = await import('@tauri-apps/plugin-clipboard-manager');
+      await writeText(text);
+      return true;
+    } catch {
+      // Fall back to the Web Clipboard API.
+    }
+  }
   try {
     if (navigator.clipboard !== undefined) {
       await navigator.clipboard.writeText(text);
@@ -728,12 +768,20 @@ export function mountApp(
     const bundle = buildBundle();
     if (bundle === undefined) return;
     const id = currentLevelId ?? 'knotdoku';
-    const saved = downloadText(
-      `${id}.knotdoku.json`,
-      JSON.stringify({ format: 'knotdoku-bundle', version: 1, ...bundle }, null, 2),
-      'application/json',
-    );
+    const text = JSON.stringify({ format: 'knotdoku-bundle', version: 1, ...bundle }, null, 2);
     overlay = { kind: 'none' };
+    if (isAndroidWebView()) {
+      void copyText(text).then((copied) => {
+        if (copied) {
+          setNotice('Game bundle copied to clipboard.');
+        } else {
+          setError('Saving is not available on this device.');
+        }
+        render(false);
+      });
+      return;
+    }
+    const saved = downloadText(`${id}.knotdoku.json`, text, 'application/json');
     if (saved) {
       setNotice('Game saved.');
     } else {
@@ -1251,25 +1299,40 @@ export function mountApp(
     }
     body.append(list);
 
-    const fileLabel = createElement('label', 'file-button', 'Open .kdoku or saved game');
-    const fileInput = createElement('input');
-    fileInput.type = 'file';
-    fileInput.accept = '.kdoku,.json,text/plain,application/json';
-    fileInput.className = 'visually-hidden';
-    fileInput.addEventListener('change', () => {
-      const file = fileInput.files?.[0];
-      if (file === undefined) return;
-      void file
-        .text()
-        .then((text) => loadFromText(text, file.name))
-        .catch((error: unknown) => {
-          setError(error instanceof Error ? error.message : String(error));
-          render(false);
+    if (isAndroidWebView()) {
+      const pasteButton = createElement('button', 'file-button', 'Paste level or saved game');
+      pasteButton.addEventListener('click', () => {
+        void readClipboardText().then((text) => {
+          if (text === undefined) {
+            setError('The clipboard is empty or unavailable.');
+            render(false);
+            return;
+          }
+          loadFromText(text);
         });
-      fileInput.value = '';
-    });
-    fileLabel.append(fileInput);
-    body.append(fileLabel);
+      });
+      body.append(pasteButton);
+    } else {
+      const fileLabel = createElement('label', 'file-button', 'Open .kdoku or saved game');
+      const fileInput = createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = '.kdoku,.json,text/plain,application/json';
+      fileInput.className = 'visually-hidden';
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (file === undefined) return;
+        void file
+          .text()
+          .then((text) => loadFromText(text, file.name))
+          .catch((error: unknown) => {
+            setError(error instanceof Error ? error.message : String(error));
+            render(false);
+          });
+        fileInput.value = '';
+      });
+      fileLabel.append(fileInput);
+      body.append(fileLabel);
+    }
     sheet.append(body);
     overlayRoot.append(scrim, sheet);
     return overlayRoot;
@@ -1434,7 +1497,7 @@ export function mountApp(
       <h3>Auto-apply</h3>
       <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins and only crosses what the board already implies; it will not cross ahead of a pin you have not placed. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
-      <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text.</p>
+      <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text. In the Android app, Save and Share copy to the clipboard and Load can paste a level back in.</p>
     `;
     sheet.append(body);
     overlayRoot.append(scrim, sheet);

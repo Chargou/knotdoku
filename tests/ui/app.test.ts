@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountApp } from '../../src/ui/app';
 import { bundledLevels } from '../../src/data/bundledLevels';
 import { parseLevel } from '../../src/core/level';
@@ -71,9 +71,28 @@ function applyStepViaUi(root: HTMLElement, step: Step): void {
   }
 }
 
+const androidWebViewUserAgent =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 7 Build/AP1A.240505.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/113.0.5672.136 Mobile Safari/537.36';
+
+function mockClipboard(clipboard: { writeText?: unknown; readText?: unknown }): void {
+  Object.defineProperty(window.navigator, 'userAgent', {
+    value: androidWebViewUserAgent,
+    configurable: true,
+  });
+  Object.defineProperty(window.navigator, 'clipboard', {
+    value: clipboard,
+    configurable: true,
+  });
+}
+
 describe('mountApp', () => {
   beforeEach(() => {
     window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    delete (window.navigator as { userAgent?: string }).userAgent;
+    delete (window.navigator as { clipboard?: unknown }).clipboard;
   });
 
   it('renders the board, supports place/cross, undo/redo, and winning', () => {
@@ -399,5 +418,37 @@ describe('mountApp', () => {
     }
 
     throw new Error('did not reach the contradiction step');
+  });
+
+  it('copies the game bundle instead of downloading in the Android WebView', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    mockClipboard({ writeText });
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    openMenu(root);
+    buttonByText(root, 'Save…').click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0]?.[0]).toContain('"format": "knotdoku-bundle"');
+    expect(root.querySelector('.status')?.textContent).toBe('Game bundle copied to clipboard.');
+  });
+
+  it('pastes a level from the clipboard in the Android WebView', async () => {
+    mockClipboard({ readText: vi.fn().mockResolvedValue(exampleText) });
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, bundledLevels);
+
+    openLoad(root);
+    expect(root.querySelector('input[type="file"]')).toBeNull();
+    buttonByText(root, 'Paste level or saved game').click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(root.querySelector('.status')?.textContent).toBe('Level loaded.');
   });
 });
