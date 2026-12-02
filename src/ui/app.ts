@@ -49,6 +49,7 @@ const CONFLICT_LABELS = {
 } as const;
 
 const AUTO_STORAGE_KEY = 'knotdoku.autoTier';
+const CHECK_STORAGE_KEY = 'knotdoku.checkPins';
 
 interface BundledInfo {
   readonly bundled: BundledLevel;
@@ -171,6 +172,26 @@ function storeAutoTier(tier: SolverTier | null): void {
   }
 }
 
+function readStoredCheckPins(): boolean {
+  try {
+    return window.localStorage.getItem(CHECK_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function storeCheckPins(value: boolean): void {
+  try {
+    if (value) {
+      window.localStorage.setItem(CHECK_STORAGE_KEY, '1');
+    } else {
+      window.localStorage.removeItem(CHECK_STORAGE_KEY);
+    }
+  } catch {
+    // Storage can be unavailable in private modes; the setting still applies for this session.
+  }
+}
+
 function downloadText(filename: string, text: string, type: string): boolean {
   try {
     const blob = new Blob([text], { type });
@@ -241,9 +262,12 @@ export function mountApp(
   let cursor: CellRef = { row: 0, column: 0 };
   let defaultMode: ActionMode = 'place';
   let autoTier: SolverTier | null = readStoredAutoTier();
+  let checkPins = readStoredCheckPins();
   let hintStep: Step | null = null;
   let errorMessage: string | null = null;
   let noticeMessage: string | null = null;
+  let warningMessage: string | null = null;
+  let spaceHeld = false;
   let overlay: Overlay = { kind: 'none' };
   let generation: GenerationState | undefined;
   let renderedBoard: ReturnType<typeof createBoard> | undefined;
@@ -252,18 +276,27 @@ export function mountApp(
   const clearTransient = (): void => {
     errorMessage = null;
     noticeMessage = null;
+    warningMessage = null;
     hintStep = null;
   };
 
   const setError = (message: string): void => {
     errorMessage = message;
     noticeMessage = null;
+    warningMessage = null;
     hintStep = null;
   };
 
   const setNotice = (message: string): void => {
     noticeMessage = message;
     errorMessage = null;
+    warningMessage = null;
+  };
+
+  const setWarning = (message: string): void => {
+    warningMessage = message;
+    errorMessage = null;
+    noticeMessage = null;
   };
 
   const loadLevelObject = (
@@ -360,18 +393,74 @@ export function mountApp(
     }
   };
 
-  const applyAt = (row: number, column: number, alternate: boolean): void => {
+  const wrongPinSet = (): Set<string> => {
+    const wrong = new Set<string>();
+    if (!checkPins || session === undefined) return wrong;
+    const solution = session.level.solution;
+    if (solution === undefined) return wrong;
+    const size = session.level.puzzle.size;
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        if (session.state.cells[row * size + column] === 'pin' && solution[row] !== column) {
+          wrong.add(`${row},${column}`);
+        }
+      }
+    }
+    return wrong;
+  };
+
+  const isWrongPin = (row: number, column: number): boolean =>
+    wrongPinSet().has(`${row},${column}`);
+
+  const applyAt = (
+    row: number,
+    column: number,
+    alternate: boolean,
+    modeOverride?: ActionMode,
+  ): void => {
     if (session === undefined) return;
     if (Date.now() - lastGestureAt < 350) return;
-    session.setMode(defaultMode);
+    const mode = modeOverride ?? defaultMode;
+    session.setMode(mode);
     clearTransient();
     cursor = { row, column };
     const result = session.applyWithAuto(row, column, alternate, autoTier);
+    session.setMode(defaultMode);
     if (!result.changed) {
       render(true);
       return;
     }
-    if (session.solved) {
+    if (isWrongPin(row, column)) {
+      setWarning('That pin is not in the solution.');
+    } else if (session.solved) {
+      setNotice('Solved.');
+    } else if (session.conflicts.length > 0) {
+      setNotice(`Conflict: ${conflictSummary(session.conflicts)}.`);
+    } else if (result.autoStatus === 'contradiction') {
+      setNotice('Auto-apply reached a contradiction.');
+    } else if (result.autoSteps.length > 0) {
+      setNotice(
+        `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`,
+      );
+    }
+    render(true);
+  };
+
+  const paintAt = (row: number, column: number, modeOverride?: ActionMode): void => {
+    if (session === undefined) return;
+    const mode = modeOverride ?? defaultMode;
+    session.setMode(mode);
+    clearTransient();
+    cursor = { row, column };
+    const result = session.paintWithAuto(row, column, autoTier);
+    session.setMode(defaultMode);
+    if (!result.changed) {
+      render(true);
+      return;
+    }
+    if (isWrongPin(row, column)) {
+      setWarning('That pin is not in the solution.');
+    } else if (session.solved) {
       setNotice('Solved.');
     } else if (session.conflicts.length > 0) {
       setNotice(`Conflict: ${conflictSummary(session.conflicts)}.`);
@@ -392,7 +481,11 @@ export function mountApp(
       row: Math.max(0, Math.min(size - 1, cursor.row + rowDelta)),
       column: Math.max(0, Math.min(size - 1, cursor.column + columnDelta)),
     };
-    render(true);
+    if (spaceHeld) {
+      paintAt(cursor.row, cursor.column);
+    } else {
+      render(true);
+    }
   };
 
   const setDefaultMode = (mode: ActionMode): void => {
@@ -628,6 +721,7 @@ export function mountApp(
   };
 
   const openOverlay = (next: Overlay): void => {
+    spaceHeld = false;
     overlay = next;
     render(false);
   };
@@ -651,6 +745,13 @@ export function mountApp(
     } else if (session?.solved === true) {
       status.textContent = 'Solved.';
       status.classList.add('solved');
+    } else if (warningMessage !== null) {
+      status.textContent = warningMessage;
+      status.classList.add('warning');
+    } else if (wrongPinSet().size > 0) {
+      const count = wrongPinSet().size;
+      status.textContent = `Warning: ${count} pin${count === 1 ? '' : 's'} not in the solution.`;
+      status.classList.add('warning');
     } else if (session !== undefined && session.conflicts.length > 0) {
       status.textContent = `Conflict: ${conflictSummary(session.conflicts)}.`;
       status.classList.add('conflict');
@@ -739,9 +840,9 @@ export function mountApp(
 
     const shortcuts = createElement('div', 'tool-group shortcut-group');
     shortcuts.append(
-      button('tool subtle', 'Pin shortcut', () => setDefaultMode('place'), icon('pin')),
+      button('tool', 'Place pin', () => paintAt(cursor.row, cursor.column, 'place'), icon('pin')),
       button('tool', 'Move up', () => moveCursor(-1, 0), icon('up')),
-      button('tool subtle', 'Cross shortcut', () => setDefaultMode('cross'), icon('cross')),
+      button('tool', 'Cross out', () => paintAt(cursor.row, cursor.column, 'cross'), icon('cross')),
     );
     top.append(modeSwitch, shortcuts);
 
@@ -769,12 +870,25 @@ export function mountApp(
   const renderMain = (): HTMLElement => {
     const main = createElement('main', 'board-area');
     if (session !== undefined) {
+      const wrongPinCells = new Set<string>();
+      const solution = session.level.solution;
+      if (checkPins && solution !== undefined) {
+        const size = session.level.puzzle.size;
+        for (let row = 0; row < size; row += 1) {
+          for (let column = 0; column < size; column += 1) {
+            if (session.state.cells[row * size + column] === 'pin' && solution[row] !== column) {
+              wrongPinCells.add(`${row},${column}`);
+            }
+          }
+        }
+      }
       renderedBoard = createBoard({
         level: session.level,
         state: session.state,
         cursor,
         conflicts: session.conflicts,
         hintStep,
+        wrongPinCells,
         onApply: applyAt,
         onMove: moveCursor,
         onFocus: (row, column) => {
@@ -1060,6 +1174,17 @@ export function mountApp(
       }
       render(false);
     });
+    const checkRow = createElement('label', 'toggle-row');
+    const check = createElement('input');
+    check.type = 'checkbox';
+    check.checked = checkPins;
+    check.setAttribute('aria-label', 'Flag wrong pins immediately');
+    check.addEventListener('change', () => {
+      checkPins = check.checked;
+      storeCheckPins(checkPins);
+      render(false);
+    });
+    checkRow.append(check, createElement('span', undefined, 'Flag wrong pins immediately'));
     body.append(
       label,
       select,
@@ -1067,6 +1192,12 @@ export function mountApp(
         'p',
         'sheet-note',
         'D0/trivial only is recommended. Higher tiers can reveal more of the puzzle than you may want.',
+      ),
+      checkRow,
+      createElement(
+        'p',
+        'sheet-note',
+        'Off by default. Wrong pins are checked against levels that have a stored solution.',
       ),
     );
     sheet.append(body);
@@ -1087,9 +1218,12 @@ export function mountApp(
       <p>Place exactly one pin in every row, every column, and every coloured region. Pins may not touch, including diagonally.</p>
       <h3>Controls</h3>
       <p>Tap or click a cell to apply the switch's action. Long-press or right-click applies the other action. Arrow keys and the D-pad move the cursor; Space or Enter applies at the cursor.</p>
-      <p><strong>Pin</strong> places a pin, <strong>Cross</strong> crosses a cell out. The switch sets the default; the two shortcuts beside the up arrow are temporary.</p>
+      <p><strong>Pin</strong> places a pin, <strong>Cross</strong> crosses a cell out. The switch sets the default action for taps, swipes and Space. The two shortcut buttons beside the up arrow place that symbol at the cursor. Press <strong>Tab</strong> to swap pin and cross.</p>
+      <p>Hold <strong>Space</strong> while moving with the arrow keys or D-pad to paint a line. Enter applies at the cursor. Right-click or long-press applies the other action.</p>
       <h3>Hints</h3>
       <p>Hint previews the next deduction. Press Hint again to apply it. For contradiction hints, the ghost overlay shows the trial pins: cyan is the hypothesis, amber is forced, pink marks the contradiction.</p>
+      <h3>Wrong-pin checking</h3>
+      <p>Off by default. Enable “Flag wrong pins immediately” in Settings to outline pins that do not match the stored solution.</p>
       <h3>Auto-apply</h3>
       <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
@@ -1246,6 +1380,12 @@ export function mountApp(
     }
     if (event.altKey) return;
 
+    if (key === 'Tab') {
+      event.preventDefault();
+      setDefaultMode(defaultMode === 'place' ? 'cross' : 'place');
+      return;
+    }
+
     if (key === 'ArrowUp') {
       event.preventDefault();
       moveCursor(-1, 0);
@@ -1258,7 +1398,11 @@ export function mountApp(
     } else if (key === 'ArrowRight') {
       event.preventDefault();
       moveCursor(0, 1);
-    } else if (key === ' ' || key === 'Enter') {
+    } else if (key === ' ') {
+      event.preventDefault();
+      spaceHeld = true;
+      paintAt(cursor.row, cursor.column);
+    } else if (key === 'Enter') {
       event.preventDefault();
       applyAt(cursor.row, cursor.column, false);
     } else if (lower === 'x' || key === 'Backspace') {
@@ -1280,5 +1424,15 @@ export function mountApp(
       event.preventDefault();
       showHint();
     }
+  });
+
+  document.addEventListener('keyup', (event) => {
+    if (event.key === ' ') {
+      spaceHeld = false;
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    spaceHeld = false;
   });
 }

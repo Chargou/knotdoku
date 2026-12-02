@@ -184,6 +184,52 @@ describe('mountApp', () => {
     expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
   });
 
+  it('toggles with Tab, paints while Space is held, and shortcuts place at the cursor', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(buttonByLabel(root, 'Cross').getAttribute('aria-pressed')).toBe('true');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    expect(buttonByLabel(root, 'Pin').getAttribute('aria-pressed')).toBe('true');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(cellAt(root, 0, 1).querySelector('.pin-icon')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(cellAt(root, 0, 2).querySelector('.pin-icon')).toBeNull();
+
+    buttonByLabel(root, 'Place pin').click();
+    expect(cellAt(root, 0, 2).querySelector('.pin-icon')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    buttonByLabel(root, 'Cross out').click();
+    expect(cellAt(root, 1, 2).querySelector('.cross-icon')).not.toBeNull();
+  });
+
+  it('flags wrong pins only when the setting is enabled', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    cellAt(root, 0, 1).click();
+    expect(root.querySelector('.cell.wrong-pin')).toBeNull();
+
+    openSettings(root);
+    const check = root.querySelector<HTMLInputElement>(
+      'input[aria-label="Flag wrong pins immediately"]',
+    );
+    if (check === null) throw new Error('wrong-pin setting not found');
+    check.checked = true;
+    check.dispatchEvent(new Event('change', { bubbles: true }));
+    closeOverlay(root);
+
+    expect(cellAt(root, 0, 1).classList.contains('wrong-pin')).toBe(true);
+    expect(root.querySelector('.status')?.textContent).toContain('not in the solution');
+  });
+
   it('shows a ghost contradiction overlay for a D6 hint', () => {
     const meow7 = bundledLevels.find((level) => level.id === 'meow7correct');
     if (meow7 === undefined) {

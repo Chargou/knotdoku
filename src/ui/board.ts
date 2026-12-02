@@ -27,6 +27,7 @@ export interface BoardOptions {
   readonly cursor: CellRef;
   readonly conflicts: readonly Conflict[];
   readonly hintStep: Step | null;
+  readonly wrongPinCells?: ReadonlySet<string>;
   readonly onApply: (row: number, column: number, alternate: boolean) => void;
   readonly onMove: (rowDelta: number, columnDelta: number) => void;
   readonly onFocus: (row: number, column: number) => void;
@@ -166,6 +167,7 @@ export function createBoard(options: BoardOptions): RenderedBoard {
       cell.tabIndex = cursor.row === row && cursor.column === column ? 0 : -1;
       cell.classList.toggle('conflict', isConflict);
       cell.classList.toggle('hint', hintCells.has(cellKey(row, column)));
+      cell.classList.toggle('wrong-pin', options.wrongPinCells?.has(cellKey(row, column)) === true);
       cell.classList.toggle('selected', cursor.row === row && cursor.column === column);
 
       if (status === 'pin') {
@@ -180,7 +182,7 @@ export function createBoard(options: BoardOptions): RenderedBoard {
 
       cell.setAttribute(
         'aria-label',
-        `Row ${row + 1}, column ${column + 1}, region ${color + 1}, ${statusLabel(status)}${isConflict ? ', conflict' : ''}`,
+        `Row ${row + 1}, column ${column + 1}, region ${color + 1}, ${statusLabel(status)}${isConflict ? ', conflict' : ''}${options.wrongPinCells?.has(cellKey(row, column)) === true ? ', wrong pin' : ''}`,
       );
 
       cell.addEventListener('focus', () => {
