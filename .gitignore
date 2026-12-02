@@ -13,6 +13,7 @@ __pycache__/
 
 # Third-party reference screenshots: keep local unless redistribution rights are confirmed.
 data/lvl_img_meow/
+data/ui-reference/
 
 # Generated level previews: reproduce with scripts/render_level.py.
 analysis/11x11imgs/
