@@ -53,6 +53,8 @@ const CONFLICT_LABELS = {
 const AUTO_STORAGE_KEY = 'knotdoku.autoTier';
 const CHECK_STORAGE_KEY = 'knotdoku.checkPins';
 const AUTO_CROSSINGS_STORAGE_KEY = 'knotdoku.autoCrossingsOnly';
+const COLORBLIND_STORAGE_KEY = 'knotdoku.colorblind';
+const AUTOSAVE_KEY = 'knotdoku.autosave';
 
 interface BundledInfo {
   readonly bundled: BundledLevel;
@@ -211,6 +213,26 @@ function readStoredAutoCrossingsOnly(): boolean {
   }
 }
 
+function readStoredColorblind(): boolean {
+  try {
+    return window.localStorage.getItem(COLORBLIND_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function storeColorblind(value: boolean): void {
+  try {
+    if (value) {
+      window.localStorage.setItem(COLORBLIND_STORAGE_KEY, '1');
+    } else {
+      window.localStorage.removeItem(COLORBLIND_STORAGE_KEY);
+    }
+  } catch {
+    // Storage can be unavailable in private modes; the setting still applies for this session.
+  }
+}
+
 function storeAutoCrossingsOnly(value: boolean): void {
   try {
     if (value) {
@@ -307,6 +329,7 @@ export function mountApp(
   let autoTier: SolverTier | null = readStoredAutoTier();
   let autoCrossingsOnly = readStoredAutoCrossingsOnly();
   let checkPins = readStoredCheckPins();
+  let colorblind = readStoredColorblind();
   let currentSolution: readonly number[] | undefined;
   let solutionComputed = false;
   let hintStep: Step | null = null;
@@ -398,6 +421,7 @@ export function mountApp(
           format?: string;
           level?: string;
           save?: unknown;
+          name?: string;
         };
         if (parsed.format === 'knotdoku-bundle' && typeof parsed.level === 'string') {
           const level = parseLevel(parsed.level);
@@ -406,7 +430,7 @@ export function mountApp(
           if (issues.length > 0) {
             throw new Error(issues[0]?.message ?? 'Save does not match the level.');
           }
-          loadLevelObject(level, save.levelId, undefined, name ?? save.levelId);
+          loadLevelObject(level, save.levelId, undefined, parsed.name ?? name ?? save.levelId);
           session?.restore(boardStateFromSave(save));
           defaultMode = save.mode;
           session?.setMode(defaultMode);
@@ -650,7 +674,7 @@ export function mountApp(
     render(true);
   };
 
-  const buildBundle = (): { level: string; save: SaveState } | undefined => {
+  const buildBundle = (): { level: string; save: SaveState; name?: string } | undefined => {
     if (session === undefined) return undefined;
     const level = session.level;
     const size = level.puzzle.size;
@@ -674,7 +698,30 @@ export function mountApp(
       selected: cursor,
       mode: defaultMode as SaveMode,
     };
-    return { level: serializeLevel(level, levelId), save };
+    return {
+      level: serializeLevel(level, levelId),
+      save,
+      ...(currentLevelName === undefined ? {} : { name: currentLevelName }),
+    };
+  };
+
+  const autoSave = (): void => {
+    if (session === undefined) return;
+    const bundle = buildBundle();
+    if (bundle === undefined) return;
+    try {
+      window.localStorage.setItem(
+        AUTOSAVE_KEY,
+        JSON.stringify({
+          format: 'knotdoku-bundle',
+          version: 1,
+          ...bundle,
+          savedAt: new Date().toISOString(),
+        }),
+      );
+    } catch {
+      // Storage can be unavailable; autosave is best-effort.
+    }
   };
 
   const saveGame = (): void => {
@@ -969,6 +1016,7 @@ export function mountApp(
         conflicts: session.conflicts,
         hintStep,
         wrongPinCells,
+        colorblind,
         onApply: applyAt,
         onMove: moveCursor,
         onFocus: (row, column) => {
@@ -1305,6 +1353,22 @@ export function mountApp(
       render(false);
     });
     checkRow.append(check, createElement('span', undefined, 'Flag wrong pins immediately'));
+
+    const colorRow = createElement('label', 'toggle-row');
+    const colorCheck = createElement('input');
+    colorCheck.type = 'checkbox';
+    colorCheck.checked = colorblind;
+    colorCheck.setAttribute('aria-label', 'Colorblind patterns and region labels');
+    colorCheck.addEventListener('change', () => {
+      colorblind = colorCheck.checked;
+      storeColorblind(colorblind);
+      render(false);
+    });
+    colorRow.append(
+      colorCheck,
+      createElement('span', undefined, 'Colorblind patterns and region labels'),
+    );
+
     body.append(
       label,
       select,
@@ -1324,6 +1388,12 @@ export function mountApp(
         'p',
         'sheet-note',
         'Off by default. Wrong pins are checked against the stored or computed solution.',
+      ),
+      colorRow,
+      createElement(
+        'p',
+        'sheet-note',
+        'Adds a motif and a region letter to every cell. Useful when colours are hard to distinguish.',
       ),
     );
     sheet.append(body);
@@ -1359,6 +1429,8 @@ export function mountApp(
       <p>Hint previews the next deduction. Press Hint again to apply it. For contradiction hints, the ghost overlay shows the trial pins: cyan is the hypothesis, amber is forced, pink marks the contradiction.</p>
       <h3>Wrong-pin checking</h3>
       <p>Off by default. Enable “Flag wrong pins immediately” in Settings to outline pins that do not match the stored or computed solution.</p>
+      <h3>Colourblind mode</h3>
+      <p>Settings → Colourblind patterns and region labels adds a distinct motif plus a letter to each region.</p>
       <h3>Auto-apply</h3>
       <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins and only crosses what the board already implies; it will not cross ahead of a pin you have not placed. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
@@ -1467,9 +1539,31 @@ export function mountApp(
     if (overlay.kind === 'generating') {
       updateGenerationProgress();
     }
+    if (session !== undefined) {
+      autoSave();
+    }
+  };
+
+  const tryRestoreAutosave = (): boolean => {
+    try {
+      const text = window.localStorage.getItem(AUTOSAVE_KEY);
+      if (text === null) return false;
+      const before = session;
+      loadFromText(text);
+      if (session !== undefined && session !== before) {
+        return true;
+      }
+      window.localStorage.removeItem(AUTOSAVE_KEY);
+      return false;
+    } catch {
+      return false;
+    }
   };
 
   placeInitialLevel: {
+    if (tryRestoreAutosave()) {
+      break placeInitialLevel;
+    }
     const initial =
       bundledInfos.find((info) => info.bundled.id === options.initialLevelId) ?? bundledInfos[0];
     if (initial === undefined) {

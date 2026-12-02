@@ -28,6 +28,7 @@ export interface BoardOptions {
   readonly conflicts: readonly Conflict[];
   readonly hintStep: Step | null;
   readonly wrongPinCells?: ReadonlySet<string>;
+  readonly colorblind?: boolean;
   readonly onApply: (row: number, column: number, alternate: boolean) => void;
   readonly onMove: (rowDelta: number, columnDelta: number) => void;
   readonly onFocus: (row: number, column: number) => void;
@@ -169,6 +170,12 @@ export function createBoard(options: BoardOptions): RenderedBoard {
       cell.classList.toggle('hint', hintCells.has(cellKey(row, column)));
       cell.classList.toggle('wrong-pin', options.wrongPinCells?.has(cellKey(row, column)) === true);
       cell.classList.toggle('selected', cursor.row === row && cursor.column === column);
+
+      if (options.colorblind === true) {
+        cell.classList.add('motif');
+        cell.dataset['motif'] = String(color % 14);
+        cell.append(createElement('span', 'region-label', String.fromCharCode(65 + (color % 26))));
+      }
 
       if (status === 'pin') {
         const pin = createElement('span', 'pin-icon');

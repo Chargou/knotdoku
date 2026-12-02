@@ -293,6 +293,42 @@ describe('mountApp', () => {
     expect(root.querySelectorAll('.pin-icon')).toHaveLength(0);
   });
 
+  it('adds motifs and region labels in colorblind mode', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    openSettings(root);
+    const check = root.querySelector<HTMLInputElement>(
+      'input[aria-label="Colorblind patterns and region labels"]',
+    );
+    if (check === null) throw new Error('colorblind setting not found');
+    check.checked = true;
+    check.dispatchEvent(new Event('change', { bubbles: true }));
+    closeOverlay(root);
+
+    expect(root.querySelectorAll('.cell.motif')).toHaveLength(25);
+    expect(root.querySelectorAll('.region-label')).toHaveLength(25);
+    const labels = new Set(
+      [...root.querySelectorAll('.region-label')].map((label) => label.textContent),
+    );
+    expect(labels.has('A')).toBe(true);
+    expect(labels.size).toBeGreaterThan(1);
+  });
+
+  it('resumes the last game from local storage', () => {
+    const first = document.createElement('div');
+    document.body.append(first);
+    mountApp(first, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+    cellAt(first, 0, 0).click();
+    expect(cellAt(first, 0, 0).querySelector('.pin-icon')).not.toBeNull();
+
+    const second = document.createElement('div');
+    document.body.append(second);
+    mountApp(second, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+    expect(cellAt(second, 0, 0).querySelector('.pin-icon')).not.toBeNull();
+  });
+
   it('shows a ghost contradiction overlay for a D6 hint', () => {
     const meow7 = bundledLevels.find((level) => level.id === 'meow7correct');
     if (meow7 === undefined) {
