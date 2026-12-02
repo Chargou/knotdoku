@@ -308,6 +308,7 @@ export function mountApp(
   let autoCrossingsOnly = readStoredAutoCrossingsOnly();
   let checkPins = readStoredCheckPins();
   let currentSolution: readonly number[] | undefined;
+  let solutionComputed = false;
   let hintStep: Step | null = null;
   let errorMessage: string | null = null;
   let noticeMessage: string | null = null;
@@ -368,7 +369,8 @@ export function mountApp(
     session.setCrossingsOnlyAuto(autoCrossingsOnly);
     currentLevelId = id ?? level.puzzle.id;
     currentLevelName = name ?? currentLevelId;
-    currentSolution = computeSolution(level);
+    currentSolution = level.solution;
+    solutionComputed = currentSolution !== undefined;
     currentRating = knownRating;
     if (currentRating === undefined) {
       try {
@@ -453,10 +455,17 @@ export function mountApp(
     }
   };
 
+  const ensureSolution = (): readonly number[] | undefined => {
+    if (solutionComputed) return currentSolution;
+    solutionComputed = true;
+    currentSolution = session === undefined ? undefined : computeSolution(session.level);
+    return currentSolution;
+  };
+
   const wrongPinSet = (): Set<string> => {
     const wrong = new Set<string>();
     if (!checkPins || session === undefined) return wrong;
-    const solution = currentSolution;
+    const solution = ensureSolution();
     if (solution === undefined) return wrong;
     const size = session.level.puzzle.size;
     for (let row = 0; row < size; row += 1) {
@@ -629,7 +638,7 @@ export function mountApp(
 
   const showSolution = (): void => {
     if (session === undefined) return;
-    if (!session.showSolution(currentSolution)) {
+    if (!session.showSolution(ensureSolution())) {
       setError('This level does not have a stored solution.');
       overlay = { kind: 'none' };
       render(false);
