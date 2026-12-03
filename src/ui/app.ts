@@ -50,6 +50,23 @@ const CONFLICT_LABELS = {
   touch: 'touching pins',
 } as const;
 
+interface KnotdokuNativeBridge {
+  saveText(fileName: string, text: string): void;
+  openText(): void;
+  shareText(subject: string, text: string): void;
+}
+
+declare global {
+  interface Window {
+    KnotdokuNative?: KnotdokuNativeBridge;
+    knotdokuBackPressed?: () => boolean;
+    knotdokuNativeSaveResult?: (saved: boolean) => void;
+    knotdokuNativeSaveError?: (message: string) => void;
+    knotdokuNativeOpenResult?: (text: string, name: string) => void;
+    knotdokuNativeOpenError?: (message: string) => void;
+  }
+}
+
 const AUTO_STORAGE_KEY = 'knotdoku.autoTier';
 const CHECK_STORAGE_KEY = 'knotdoku.checkPins';
 const AUTO_CROSSINGS_STORAGE_KEY = 'knotdoku.autoCrossingsOnly';
@@ -279,6 +296,10 @@ function downloadText(filename: string, text: string, type: string): boolean {
 // so transfers go through the clipboard there.
 export function isAndroidWebView(): boolean {
   return /Android/i.test(navigator.userAgent) && /;\s*wv\)/.test(navigator.userAgent);
+}
+
+function nativeBridge(): KnotdokuNativeBridge | undefined {
+  return window.KnotdokuNative;
 }
 
 function isTauri(): boolean {
@@ -770,6 +791,12 @@ export function mountApp(
     const id = currentLevelId ?? 'knotdoku';
     const text = JSON.stringify({ format: 'knotdoku-bundle', version: 1, ...bundle }, null, 2);
     overlay = { kind: 'none' };
+    const native = nativeBridge();
+    if (native !== undefined) {
+      native.saveText(`${id}.knotdoku.json`, text);
+      render(false);
+      return;
+    }
     if (isAndroidWebView()) {
       void copyText(text).then((copied) => {
         if (copied) {
@@ -793,10 +820,16 @@ export function mountApp(
   const shareGame = (): void => {
     if (session === undefined) return;
     const text = serializeLevel(session.level, currentLevelId ?? session.level.puzzle.id);
+    const native = nativeBridge();
+    overlay = { kind: 'none' };
+    if (native !== undefined) {
+      native.shareText('Knotdoku', text);
+      render(false);
+      return;
+    }
     const navigatorWithShare = navigator as Navigator & {
       share?: (data: { title?: string; text?: string }) => Promise<void>;
     };
-    overlay = { kind: 'none' };
     if (navigatorWithShare.share !== undefined) {
       void navigatorWithShare
         .share({ title: 'Knotdoku', text })
@@ -1310,6 +1343,16 @@ export function mountApp(
     }
     body.append(list);
 
+    const native = nativeBridge();
+    if (native !== undefined) {
+      const openButton = createElement('button', 'file-button', 'Open .kdoku or saved game');
+      openButton.addEventListener('click', () => {
+        overlay = { kind: 'none' };
+        render(false);
+        native.openText();
+      });
+      body.append(openButton);
+    }
     if (isAndroidWebView()) {
       const pasteButton = createElement('button', 'file-button', 'Paste level or saved game');
       pasteButton.addEventListener('click', () => {
@@ -1323,7 +1366,7 @@ export function mountApp(
         });
       });
       body.append(pasteButton);
-    } else {
+    } else if (native === undefined) {
       const fileLabel = createElement('label', 'file-button', 'Open .kdoku or saved game');
       const fileInput = createElement('input');
       fileInput.type = 'file';
@@ -1508,7 +1551,7 @@ export function mountApp(
       <h3>Auto-apply</h3>
       <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins: when a pin is forced it leaves it for you and keeps applying the crossings that do not depend on it. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
-      <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text. In the Android app, Save and Share copy to the clipboard and Load can paste a level back in.</p>
+      <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text. In the Android app, Save and Load use the system file picker, Share opens the share sheet, and clipboard paste is also available.</p>
     `;
     sheet.append(body);
     overlayRoot.append(scrim, sheet);
@@ -1728,6 +1771,33 @@ export function mountApp(
       showHint();
     }
   });
+
+  window.knotdokuBackPressed = (): boolean => {
+    if (overlay.kind !== 'none') {
+      closeOverlay();
+      return true;
+    }
+    return false;
+  };
+
+  window.knotdokuNativeSaveResult = (saved: boolean): void => {
+    setNotice(saved ? 'Game saved.' : 'Save cancelled.');
+    render(false);
+  };
+
+  window.knotdokuNativeSaveError = (message: string): void => {
+    setError(message);
+    render(false);
+  };
+
+  window.knotdokuNativeOpenResult = (text: string, name: string): void => {
+    loadFromText(text, name);
+  };
+
+  window.knotdokuNativeOpenError = (message: string): void => {
+    setError(message);
+    render(false);
+  };
 
   document.addEventListener('keyup', (event) => {
     if (event.key === ' ') {

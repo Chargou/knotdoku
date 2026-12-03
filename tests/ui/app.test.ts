@@ -478,6 +478,59 @@ describe('mountApp', () => {
     }
   });
 
+  it('uses the native bridge for save, open, and share', () => {
+    const bridge = { saveText: vi.fn(), openText: vi.fn(), shareText: vi.fn() };
+    window.KnotdokuNative = bridge;
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+      openMenu(root);
+      buttonByText(root, 'Save…').click();
+      expect(bridge.saveText).toHaveBeenCalledTimes(1);
+      const [fileName, savedText] = bridge.saveText.mock.calls[0] ?? [];
+      expect(String(fileName)).toMatch(/\.knotdoku\.json$/);
+      expect(String(savedText)).toContain('"format": "knotdoku-bundle"');
+
+      openLoad(root);
+      buttonByText(root, 'Open .kdoku or saved game').click();
+      expect(bridge.openText).toHaveBeenCalledTimes(1);
+
+      window.knotdokuNativeOpenResult?.(exampleText, 'example.kdoku');
+      expect(root.querySelector('.status')?.textContent).toBe('Level loaded.');
+
+      openMenu(root);
+      buttonByText(root, 'Share…').click();
+      expect(bridge.shareText).toHaveBeenCalledTimes(1);
+    } finally {
+      delete window.KnotdokuNative;
+    }
+  });
+
+  it('reports native save results', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    window.knotdokuNativeSaveResult?.(true);
+    expect(root.querySelector('.status')?.textContent).toBe('Game saved.');
+    window.knotdokuNativeSaveResult?.(false);
+    expect(root.querySelector('.status')?.textContent).toBe('Save cancelled.');
+  });
+
+  it('closes an overlay before exiting on Android back', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    openMenu(root);
+    expect(root.querySelector('.overlay')).not.toBeNull();
+    expect(window.knotdokuBackPressed?.()).toBe(true);
+    expect(root.querySelector('.overlay')).toBeNull();
+    expect(window.knotdokuBackPressed?.()).toBe(false);
+  });
+
   it('copies the game bundle instead of downloading in the Android WebView', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     mockClipboard({ writeText });
