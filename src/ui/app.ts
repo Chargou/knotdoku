@@ -1073,6 +1073,17 @@ export function mountApp(
         onGesture: () => {
           lastGestureAt = Date.now();
         },
+        onDragStart: () => {
+          session?.beginStroke();
+        },
+        onDragPaint: (row, column) => {
+          paintAt(row, column);
+        },
+        onDragEnd: () => {
+          if (session?.endStroke() === true) {
+            render(false);
+          }
+        },
       });
       main.append(renderedBoard.element);
     } else {
@@ -1474,7 +1485,7 @@ export function mountApp(
     const body = createElement('div', 'sheet-body help-body');
     const controls = isTouchDevice()
       ? `
-        <p>Tap a cell to apply the switch's action. Long-press a cell for the other action. Swipe across the board to move the cursor one cell.</p>
+        <p>Tap a cell to apply the switch's action. Long-press a cell for the other action. Drag across the board to paint the current tool along your finger; one drag undoes as a single step.</p>
         <p>Use the switch for the default action, the two shortcuts beside the up arrow to place a pin or cross at the cursor, and the D-pad to move.</p>
       `
       : `

@@ -37,6 +37,13 @@ function buttonByText(root: HTMLElement, text: string): HTMLButtonElement {
   return button;
 }
 
+function touchPointer(type: string, x: number, y: number, pointerId = 1): Event {
+  const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+  Object.defineProperty(event, 'pointerId', { value: pointerId });
+  Object.defineProperty(event, 'pointerType', { value: 'touch' });
+  return event;
+}
+
 function openMenu(root: HTMLElement): void {
   buttonByLabel(root, 'Game options').click();
 }
@@ -418,6 +425,57 @@ describe('mountApp', () => {
     }
 
     throw new Error('did not reach the contradiction step');
+  });
+
+  it('paints with a drag and undoes the whole stroke at once', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    buttonByLabel(root, 'Cross').click();
+    cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerdown', 10, 10));
+    expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
+
+    const next = cellAt(root, 0, 1);
+    next.dispatchEvent(touchPointer('pointermove', 100, 10));
+    expect(cellAt(root, 0, 0).querySelector('.cross-icon')).not.toBeNull();
+    expect(cellAt(root, 0, 1).querySelector('.cross-icon')).not.toBeNull();
+    expect(cellAt(root, 0, 1).classList.contains('selected')).toBe(true);
+    cellAt(root, 0, 1).dispatchEvent(touchPointer('pointerup', 100, 10));
+
+    // The click that follows a drag is swallowed instead of toggling the cell.
+    cellAt(root, 2, 2).click();
+    expect(cellAt(root, 2, 2).querySelector('.cross-icon')).toBeNull();
+
+    buttonByLabel(root, 'Undo').click();
+    expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
+
+    // Fast swipes can jump several cells between pointer samples.
+    cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerdown', 10, 10));
+    cellAt(root, 0, 3).dispatchEvent(touchPointer('pointermove', 400, 10));
+    cellAt(root, 0, 3).dispatchEvent(touchPointer('pointerup', 400, 10));
+    for (let column = 0; column < 4; column += 1) {
+      expect(cellAt(root, 0, column).querySelector('.cross-icon')).not.toBeNull();
+    }
+    buttonByLabel(root, 'Undo').click();
+    expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
+  });
+
+  it('applies the alternate action on a long press', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+      cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerdown', 10, 10));
+      vi.advanceTimersByTime(500);
+
+      expect(cellAt(root, 0, 0).querySelector('.cross-icon')).not.toBeNull();
+      cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerup', 10, 10));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('copies the game bundle instead of downloading in the Android WebView', async () => {

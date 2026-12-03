@@ -80,6 +80,7 @@ export class GameSession {
   private current: BoardState;
   private undoStack: BoardState[] = [];
   private redoStack: BoardState[] = [];
+  private strokeStart: BoardState | null = null;
   private actionMode: ActionMode = 'place';
   private autoCrossingsOnly = false;
 
@@ -140,8 +141,7 @@ export class GameSession {
       return false;
     }
 
-    this.undoStack.push(this.current);
-    this.redoStack = [];
+    this.recordUndo(this.current);
     this.current = withCell(this.current, row, column, next);
     return true;
   }
@@ -172,8 +172,7 @@ export class GameSession {
     const userState = withCell(this.current, row, column, next);
     const result = this.autoSolve(userState, maxTier);
 
-    this.undoStack.push(before);
-    this.redoStack = [];
+    this.recordUndo(before);
     this.current = result.state;
     return { changed: true, autoSteps: result.steps, autoStatus: result.status };
   }
@@ -188,15 +187,13 @@ export class GameSession {
     const before = this.current;
     const userState = withCell(this.current, row, column, desired);
     if (maxTier === null) {
-      this.undoStack.push(before);
-      this.redoStack = [];
+      this.recordUndo(before);
       this.current = userState;
       return { changed: true, autoSteps: [], autoStatus: null };
     }
 
     const result = this.autoSolve(userState, maxTier);
-    this.undoStack.push(before);
-    this.redoStack = [];
+    this.recordUndo(before);
     this.current = result.state;
     return { changed: true, autoSteps: result.steps, autoStatus: result.status };
   }
@@ -208,8 +205,7 @@ export class GameSession {
       return { changed: false, autoSteps: [], autoStatus: result.status };
     }
 
-    this.undoStack.push(before);
-    this.redoStack = [];
+    this.recordUndo(before);
     this.current = result.state;
     return { changed: true, autoSteps: result.steps, autoStatus: result.status };
   }
@@ -235,10 +231,33 @@ export class GameSession {
       autoStatus = result.status;
     }
 
-    this.undoStack.push(before);
-    this.redoStack = [];
+    this.recordUndo(before);
     this.current = next;
     return { changed: true, autoSteps, autoStatus };
+  }
+
+  beginStroke(): void {
+    if (this.strokeStart === null) {
+      this.strokeStart = this.current;
+    }
+  }
+
+  endStroke(): boolean {
+    const start = this.strokeStart;
+    this.strokeStart = null;
+    if (start === null || start === this.current) {
+      return false;
+    }
+    this.undoStack.push(start);
+    this.redoStack = [];
+    return true;
+  }
+
+  private recordUndo(before: BoardState): void {
+    if (this.strokeStart === null) {
+      this.undoStack.push(before);
+    }
+    this.redoStack = [];
   }
 
   undo(): boolean {
@@ -265,6 +284,7 @@ export class GameSession {
     this.current = createEmptyState(this.level.puzzle.size);
     this.undoStack = [];
     this.redoStack = [];
+    this.strokeStart = null;
   }
 
   showSolution(solution?: readonly number[]): boolean {
@@ -285,5 +305,6 @@ export class GameSession {
     this.current = state;
     this.undoStack = [];
     this.redoStack = [];
+    this.strokeStart = null;
   }
 }

@@ -33,12 +33,162 @@ export interface BoardOptions {
   readonly onMove: (rowDelta: number, columnDelta: number) => void;
   readonly onFocus: (row: number, column: number) => void;
   readonly onGesture?: () => void;
+  readonly onDragStart?: () => void;
+  readonly onDragPaint?: (row: number, column: number) => void;
+  readonly onDragEnd?: () => void;
 }
 
 export interface RenderedBoard {
   readonly element: HTMLElement;
   readonly focus: () => void;
 }
+
+interface TouchGesture {
+  readonly pointerId: number;
+  readonly startRow: number;
+  readonly startColumn: number;
+  readonly startX: number;
+  readonly startY: number;
+  lastRow: number;
+  lastColumn: number;
+  moved: boolean;
+  longPressed: boolean;
+  timer: number | null;
+}
+
+// Gesture state lives at module scope because the board is rebuilt after every
+// painted cell; the drag has to survive those re-renders.
+let suppressClick = false;
+let gesture: TouchGesture | null = null;
+let activeBoard: HTMLElement | null = null;
+let activeOptions: BoardOptions | null = null;
+
+function cellFromTarget(target: EventTarget | null): HTMLButtonElement | null {
+  return target instanceof Element ? target.closest<HTMLButtonElement>('.cell') : null;
+}
+
+function cellFromPoint(x: number, y: number): HTMLButtonElement | null {
+  try {
+    const element = document.elementFromPoint(x, y);
+    return element instanceof Element ? element.closest<HTMLButtonElement>('.cell') : null;
+  } catch {
+    // jsdom has no layout engine.
+    return null;
+  }
+}
+
+function clearGestureTimer(): void {
+  if (gesture !== null && gesture.timer !== null) {
+    window.clearTimeout(gesture.timer);
+    gesture.timer = null;
+  }
+}
+
+// Pointer events are sampled, so a fast swipe can jump several cells. Paint
+// every cell on the line between samples to avoid gaps.
+function paintTo(started: TouchGesture, row: number, column: number): void {
+  const steps = Math.max(Math.abs(row - started.lastRow), Math.abs(column - started.lastColumn));
+  if (steps === 0) return;
+  for (let step = 1; step <= steps; step += 1) {
+    const paintRow = Math.round(started.lastRow + ((row - started.lastRow) * step) / steps);
+    const paintColumn = Math.round(
+      started.lastColumn + ((column - started.lastColumn) * step) / steps,
+    );
+    activeOptions?.onDragPaint?.(paintRow, paintColumn);
+  }
+  started.lastRow = row;
+  started.lastColumn = column;
+}
+
+function handlePointerDown(event: PointerEvent): void {
+  if (event.pointerType === 'mouse' || gesture !== null) return;
+  const cell = cellFromTarget(event.target);
+  if (cell === null || activeBoard === null || !activeBoard.contains(cell)) return;
+  const row = Number(cell.dataset['row']);
+  const column = Number(cell.dataset['column']);
+  suppressClick = false;
+  const started: TouchGesture = {
+    pointerId: event.pointerId,
+    startRow: row,
+    startColumn: column,
+    startX: event.clientX,
+    startY: event.clientY,
+    lastRow: row,
+    lastColumn: column,
+    moved: false,
+    longPressed: false,
+    timer: null,
+  };
+  started.timer = window.setTimeout(() => {
+    if (gesture !== started || started.moved) return;
+    started.timer = null;
+    started.longPressed = true;
+    suppressClick = true;
+    // Apply before stamping the gesture: applyAt ignores actions for 350 ms
+    // after a gesture so a synthetic click cannot toggle the cell again.
+    activeOptions?.onApply(started.startRow, started.startColumn, true);
+    activeOptions?.onGesture?.();
+  }, 450);
+  gesture = started;
+}
+
+function handlePointerMove(event: PointerEvent): void {
+  const started = gesture;
+  if (started === null || event.pointerId !== started.pointerId) return;
+  if (started.longPressed) return;
+  if (
+    !started.moved &&
+    Math.abs(event.clientX - started.startX) < 12 &&
+    Math.abs(event.clientY - started.startY) < 12
+  ) {
+    return;
+  }
+  if (!started.moved) {
+    started.moved = true;
+    clearGestureTimer();
+    suppressClick = true;
+    // Painting rebuilds the board, which would release the implicit capture on
+    // the touched cell and cancel the drag. Capture the stable body instead.
+    try {
+      document.body.setPointerCapture(event.pointerId);
+    } catch {
+      // Capture is best-effort; the drag still works without it.
+    }
+    activeOptions?.onGesture?.();
+    activeOptions?.onDragStart?.();
+    activeOptions?.onDragPaint?.(started.startRow, started.startColumn);
+  }
+  const cell = cellFromPoint(event.clientX, event.clientY) ?? cellFromTarget(event.target);
+  if (cell === null) return;
+  paintTo(started, Number(cell.dataset['row']), Number(cell.dataset['column']));
+}
+
+function handlePointerEnd(event: PointerEvent): void {
+  if (gesture === null || event.pointerId !== gesture.pointerId) return;
+  const started = gesture;
+  clearGestureTimer();
+  try {
+    document.body.releasePointerCapture(event.pointerId);
+  } catch {
+    // The pointer may already be gone.
+  }
+  if (started.moved) {
+    // The release position can be a cell that never produced a move event.
+    const cell = cellFromPoint(event.clientX, event.clientY) ?? cellFromTarget(event.target);
+    if (cell !== null) {
+      paintTo(started, Number(cell.dataset['row']), Number(cell.dataset['column']));
+    }
+  }
+  gesture = null;
+  if (started.moved) {
+    activeOptions?.onDragEnd?.();
+  }
+}
+
+window.addEventListener('pointerdown', handlePointerDown, { passive: true });
+window.addEventListener('pointermove', handlePointerMove, { passive: true });
+window.addEventListener('pointerup', handlePointerEnd);
+window.addEventListener('pointercancel', handlePointerEnd);
 
 function createElement<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -214,62 +364,8 @@ export function createBoard(options: BoardOptions): RenderedBoard {
     }
   }
 
-  let suppressClick = false;
-  let gestureStart: { x: number; y: number; pointerType: string } | null = null;
-  let longPressTimer: number | null = null;
-  let gestureMoved = false;
-
-  const clearLongPress = (): void => {
-    if (longPressTimer !== null) {
-      window.clearTimeout(longPressTimer);
-      longPressTimer = null;
-    }
-  };
-
-  board.addEventListener('pointerdown', (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const cell = target.closest<HTMLButtonElement>('.cell');
-    if (cell === null) return;
-    if (event.pointerType === 'mouse') return;
-    gestureStart = { x: event.clientX, y: event.clientY, pointerType: event.pointerType };
-    gestureMoved = false;
-    const row = Number(cell.dataset['row']);
-    const column = Number(cell.dataset['column']);
-    longPressTimer = window.setTimeout(() => {
-      longPressTimer = null;
-      if (!gestureMoved) {
-        suppressClick = true;
-        options.onGesture?.();
-        options.onApply(row, column, true);
-      }
-    }, 450);
-  });
-
-  board.addEventListener('pointermove', (event) => {
-    if (gestureStart === null || gestureMoved) return;
-    const dx = event.clientX - gestureStart.x;
-    const dy = event.clientY - gestureStart.y;
-    if (Math.abs(dx) < 28 && Math.abs(dy) < 28) return;
-    gestureMoved = true;
-    clearLongPress();
-    suppressClick = true;
-    options.onGesture?.();
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      options.onMove(0, dx > 0 ? 1 : -1);
-    } else {
-      options.onMove(dy > 0 ? 1 : -1, 0);
-    }
-  });
-
-  const endGesture = (): void => {
-    clearLongPress();
-    gestureStart = null;
-    gestureMoved = false;
-  };
-  board.addEventListener('pointerup', endGesture);
-  board.addEventListener('pointercancel', endGesture);
-  board.addEventListener('pointerleave', endGesture);
+  activeBoard = board;
+  activeOptions = options;
 
   const wrap = createElement('div', 'board-wrap');
   wrap.append(board);

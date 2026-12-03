@@ -8,7 +8,7 @@
 - M1a core is implemented: model, level/save parsers, validation, conflict/win checks, exhaustive uniqueness oracle, validator CLI.
 - M1c is done: device-aware help, settings, manual save/load, automatic localStorage resume, colorblind motifs + region labels, wrong-pin checking, and crossings-only auto-apply.
 - M2a/M2b/M2c are done: human solver D0–D8, hints, rating, maximum classification.
-- M1b real UI is implemented: dark mobile-first shell modeled on the Puzzles app, board with pin/cross switch and D-pad, keyboard/tap/long-press/swipe input, hint previews with contradiction ghosts, conflicts, win state, game menu, new-game presets, settings, help, load/save/share, and worker-based level generation.
+- M1b real UI is implemented: dark mobile-first shell modeled on the Puzzles app, board with pin/cross switch and D-pad, keyboard/tap/long-press/drag-paint input, hint previews with contradiction ghosts, conflicts, win state, game menu, new-game presets, settings, help, load/save/share, and worker-based level generation.
 - M3a/M3b are in progress: D6 targeting is reliable, D7 corpora exist at 11×11/12×12, parallel seed search is available, and the UI generates in a worker with progress/cancel. Production packs and continue-after-cancel remain.
 - Maximum D8.3+ has never appeared in generated samples; it remains an open constructive problem. D7 is the practical generated ceiling.
 - `scripts/level_editor.py` is a Tkinter level editor for translating reference screenshots.
@@ -30,6 +30,9 @@
   they are about 29 MB (the default debug build is roughly 140 MB).
 - `MainActivity` pads the WebView content view by system-bar insets because Android WebView
   only exposes `env(safe-area-inset-top)`, not the navigation bar.
+- Touch input: tap applies the selected tool, long-press applies the other one, and dragging
+  paints with the selected tool. A whole drag is one undo step. The D-pad still moves the
+  cursor; swiping no longer moves it.
 - Android WebView has no download manager or file chooser: Save/Share copy to the clipboard,
   Load offers "Paste level or saved game". Clipboard read/write uses
   `tauri-plugin-clipboard-manager` (capability permissions in `src-tauri/capabilities/default.json`).
