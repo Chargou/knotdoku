@@ -36,7 +36,10 @@ function solveCrossingsOnly(
   let status: SolveStatus = 'stuck';
 
   for (let index = 0; index < 1000; index += 1) {
-    const next = findNextStep(puzzle, current, { maxTier });
+    // Forced placements are skipped rather than treated as the end of the line;
+    // crossing deductions that follow from the board as it stands still apply.
+    // Nothing is crossed on the strength of a pin that is not on the board.
+    const next = findNextStep(puzzle, current, { maxTier, skipPlacements: true });
     if (next.kind === 'solved') {
       status = 'solved';
       break;
@@ -50,12 +53,6 @@ function solveCrossingsOnly(
       break;
     }
     if (next.kind === 'stuck') {
-      status = 'stuck';
-      break;
-    }
-    // Do not look through a placement: crossings would then be justified by a
-    // pin that is not actually on the board yet.
-    if (next.step.placements.length > 0) {
       status = 'stuck';
       break;
     }

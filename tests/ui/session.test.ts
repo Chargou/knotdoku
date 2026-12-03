@@ -120,14 +120,18 @@ describe('GameSession', () => {
     expect(session.state.cells.every((status) => status === 'unknown')).toBe(true);
   });
 
-  it('does not cross ahead of pins it would have placed', () => {
+  it('skips forced placements but keeps applying crossing rules', () => {
     const session = exampleSession();
     session.setCrossingsOnlyAuto(true);
-    const result = session.autoApply(7);
+    const result = session.autoApply(1);
 
-    expect(result.changed).toBe(false);
+    // The first deduction on an empty board is a forced pin (color B). It must
+    // not be placed, but the line-lock crossings that do not depend on it still
+    // apply.
+    expect(result.changed).toBe(true);
+    expect(result.autoSteps.length).toBeGreaterThan(0);
     expect(countCells(session.state, 'pin')).toBe(0);
-    expect(countCells(session.state, 'crossed')).toBe(0);
+    expect(countCells(session.state, 'crossed')).toBeGreaterThan(0);
   });
 
   it('crosses only from pins already on the board', () => {

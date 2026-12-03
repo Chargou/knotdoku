@@ -85,6 +85,22 @@ describe('human solver D0-D3', () => {
     expect(findNextStep(level.puzzle, state).kind).toBe('solved');
   });
 
+  it('can skip forced placements when only crossings are wanted', () => {
+    const level = parseLevel(exampleText);
+    const state = createEmptyState(level.puzzle.size);
+
+    const normal = findNextStep(level.puzzle, state);
+    expect(normal.kind).toBe('step');
+    if (normal.kind !== 'step') throw new Error('expected a step');
+    expect(normal.step.placements.length).toBeGreaterThan(0);
+
+    const crossings = findNextStep(level.puzzle, state, { skipPlacements: true, maxTier: 1 });
+    expect(crossings.kind).toBe('step');
+    if (crossings.kind !== 'step') throw new Error('expected a step');
+    expect(crossings.step.placements).toHaveLength(0);
+    expect(crossings.step.crossings.length).toBeGreaterThan(0);
+  });
+
   it('uses D1 and cluster techniques on a harder unique level', () => {
     const level = parseLevel(
       readFileSync(new URL('../../levels/meow225.kdoku', import.meta.url), 'utf8'),

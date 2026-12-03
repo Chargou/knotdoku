@@ -81,6 +81,8 @@ export interface SolveOptions {
 export interface FindStepOptions {
   readonly maxTier?: SolverTier;
   readonly maxD8Depth?: D8Depth;
+  /** Skip steps that would place a pin and keep looking for crossing-only steps. */
+  readonly skipPlacements?: boolean;
 }
 
 interface UnitState {
@@ -1091,9 +1093,17 @@ export function findNextStep(
 
   for (const finder of finders) {
     const result = finder();
-    if (result !== undefined) {
-      return result;
+    if (result === undefined) {
+      continue;
     }
+    if (
+      options.skipPlacements === true &&
+      result.kind === 'step' &&
+      result.step.placements.length > 0
+    ) {
+      continue;
+    }
+    return result;
   }
 
   return { kind: 'stuck' };

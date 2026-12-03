@@ -1450,7 +1450,7 @@ export function mountApp(
       createElement(
         'p',
         'sheet-note',
-        'Crossings-only waits for your pins: it will not place pins or cross ahead of them.',
+        'Crossings-only never places pins. Forced pins are left for you, while crossing rules that follow from the board still apply.',
       ),
       createElement(
         'p',
@@ -1506,7 +1506,7 @@ export function mountApp(
       <h3>Colourblind mode</h3>
       <p>Settings → Colourblind patterns and region labels adds a distinct motif plus a letter to each region. The first 16 regions get unique motifs; letters A–Z keep regions identifiable beyond that.</p>
       <h3>Auto-apply</h3>
-      <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins and only crosses what the board already implies; it will not cross ahead of a pin you have not placed. Undo reverts the move and the whole auto-applied batch together.</p>
+      <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins: when a pin is forced it leaves it for you and keeps applying the crossings that do not depend on it. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
       <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text. In the Android app, Save and Share copy to the clipboard and Load can paste a level back in.</p>
     `;
