@@ -117,6 +117,40 @@ Android:
   change; incremental packaging can otherwise leave a large gap in the APK.
 - `npm run android:build` builds release APKs/AABs (signing required).
 
+### Signing a release build
+
+Create the upload key once, outside the repository. Keep a backup of the
+keystore and its password; without them you cannot update the app.
+
+```bash
+mkdir -p ~/.android-keys
+keytool -genkeypair -v \
+  -keystore ~/.android-keys/knotdoku-upload.jks \
+  -alias knotdoku -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Create the git-ignored `src-tauri/gen/android/keystore.properties`:
+
+```properties
+password=<keystore password>
+keyAlias=knotdoku
+storeFile=/home/<user>/.android-keys/knotdoku-upload.jks
+```
+
+The Gradle release build uses that file when it exists. Build and verify:
+
+```bash
+export ANDROID_HOME="$HOME/Android/Sdk"
+export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+npx tauri android build --apk --target aarch64
+apksigner verify --print-certs \
+  src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
+```
+
+Bump `version` in `src-tauri/tauri.conf.json` for every release; Tauri derives
+the Android `versionCode` from it (0.1.0 gives 1000).
+
 The Android package is `com.chargou.knotdoku` (debug builds install as
 `com.chargou.knotdoku.debug`), minimum SDK 24. The activity draws edge-to-edge
 with transparent bars, and `MainActivity` pads the content view by the system
@@ -125,13 +159,13 @@ navigation. The bars use a dark theme that matches the app.
 
 The ARM64 debug APK has been built and the x86_64 debug APK runs on an API 34
 emulator: board/pin/cross input, the menus, colorblind motifs and region
-letters, and autosave/resume all work. Android WebViews have no download manager
-or file chooser, so Save and Share copy to the clipboard and Load can paste a
-level back. Clipboard access on Android uses
-`tauri-plugin-clipboard-manager`, which is registered in `src-tauri/src/lib.rs`
-and allowed in `src-tauri/capabilities/default.json`. Native file pickers would
-need `tauri-plugin-dialog`/`fs`; that is still open. Release signing and a
-physical-phone pass are also pending.
+letters, autosave/resume, and Android back handling all work. A small native
+bridge in `MainActivity` handles Save (system document picker), Load (system
+file picker) and Share (Android share sheet); clipboard save/paste remains as a
+fallback. The bridge also marshals `window.knotdokuBackPressed` so back closes
+an open sheet before exiting. Release signing uses
+`src-tauri/gen/android/keystore.properties` (see above). A physical-phone pass
+is still pending.
 
 ## Level editor
 

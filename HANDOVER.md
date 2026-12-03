@@ -33,11 +33,21 @@
 - Touch input: tap applies the selected tool, long-press applies the other one, and dragging
   paints with the selected tool. A whole drag is one undo step. The D-pad still moves the
   cursor; swiping no longer moves it.
-- Android WebView has no download manager or file chooser: Save/Share copy to the clipboard,
-  Load offers "Paste level or saved game". Clipboard read/write uses
-  `tauri-plugin-clipboard-manager` (capability permissions in `src-tauri/capabilities/default.json`).
-  Native file dialogs need `tauri-plugin-dialog`/`fs`.
+- Native bridge in `MainActivity`: Save uses `ACTION_CREATE_DOCUMENT`, Load uses
+  `ACTION_OPEN_DOCUMENT`, and Share uses an `ACTION_SEND` chooser. JS calls
+  `window.KnotdokuNative` and receives `knotdokuNativeSaveResult` / `knotdokuNativeOpenResult`
+  callbacks. Clipboard save/paste remains as a fallback. Verified end-to-end on the API 34
+  emulator (saved a bundle to Downloads and loaded it back; share sheet opens).
+- System back is intercepted: it closes an open sheet, and exits only from the board
+  (`window.knotdokuBackPressed`). Verified on the emulator.
+- Release signing is wired through the git-ignored `src-tauri/gen/android/keystore.properties`;
+  the upload key itself is not in the repository. Bump `version` in `tauri.conf.json` per release
+  (versionCode is derived; 0.1.0 → 1000).
 - Desktop Linux build needs webkit2gtk dev packages; not installed in this container.
+- WSL emulator warning: a windowed/oversized emulator froze this host once. Use a headless
+  run under a memory cap (`systemd-run --user --scope -p MemoryMax=3G -p MemoryHigh=2G
+emulator ... -no-window -cores 2 -memory 1536`) with Gradle stopped, as documented in the
+  sibling `knotasks` project.
 
 ## Level editor
 

@@ -188,6 +188,23 @@ The UI offers an auto-apply selector: Off, D0, D1, D2, D3, D4, D5, D6, D7. When 
 
 **Consequences:** This is the primary tool for noticing where a human technique belongs in the tier scale (e.g. investigating whether a cluster or L-shaped figure belongs at D2, D4, or D5). Auto-apply must not bypass the normal soundness rules.
 
+## D016 — Tauri 2 desktop and Android packaging
+
+**Status:** Accepted.
+
+The Vite app is wrapped by Tauri 2 (`src-tauri/`) for desktop and Android. The
+Android build uses the generated project in `src-tauri/gen/android`; a native
+bridge in `MainActivity` handles system file save/open, the share sheet, system
+back, and navigation-bar insets. Autosave and settings use localStorage, and
+manual transfer uses `.kdoku`/bundle files.
+
+Release signing uses a git-ignored `src-tauri/gen/android/keystore.properties`
+and an upload key kept outside the repository.
+
+**Consequences:** The UI stays web-first. Native integrations stay small and
+Android-specific; deeper OS access should move into a Tauri plugin rather than
+growing `MainActivity`.
+
 ## Open questions
 
 1. **UI framework**: vanilla TypeScript, Svelte, React, Solid, or something else? Must be chosen before M1b but not before M1a.
@@ -195,8 +212,8 @@ The UI offers an auto-apply selector: Off, D0, D1, D2, D3, D4, D5, D6, D7. When 
 3. **Official connectivity**: the current default is 4-connected; confirm whether official packs ever allow `regions any`.
 4. **Region aesthetics**: optional region-size balance/min-size goals for the generator; not rules.
 5. **Level packs**: manifest/checksum format; not needed for v1.
-6. **Mobile packaging**: Tauri v2, Capacitor, or another wrapper; deferred.
+6. **Mobile packaging**: resolved by D016 (Tauri 2 desktop/Android).
 7. **Hint at maximum**: how much of a D8 branch to reveal; must be labelled trial.
 8. **Cluster tier calibration**: confirm the 2/3/4+ line-count thresholds as playtesting data arrives; there is no pattern tier.
-9. **Save storage**: browser storage vs Tauri file storage; migration policy.
+9. **Save storage**: localStorage autosave plus manual file bundles; migration policy still open.
 10. **Very large sizes**: soft warning thresholds and failure UX; no hard cap.

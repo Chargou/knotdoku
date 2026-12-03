@@ -158,7 +158,7 @@ Not included: timers as a core scoring mechanism, leaderboards, accounts, achiev
 ## 8. Technical direction
 
 - Development stack: TypeScript with a pure, platform-independent core. The development UI may run in a desktop browser.
-- Packaging: Tauri is the intended desktop wrapper. Mobile/offline packaging is deferred; do not build porting infrastructure prematurely.
+- Packaging: Tauri 2 wraps desktop and Android; the built frontend is bundled for offline play. See `README.md` for build and signing steps.
 - The core MUST NOT depend on the DOM, Tauri, or any storage API.
 - Solver and generator work may run in a Web Worker so the UI stays responsive.
 - The level format is text-based and human-friendly; see `FORMAT.md`.
