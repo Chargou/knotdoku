@@ -373,6 +373,12 @@ input:focus-visible {
   z-index: 2;
 }
 
+/* On touch devices the cursor box only appears after the D-pad is used. */
+body.touch-cursor-hidden .cell.selected {
+  box-shadow: none;
+  z-index: auto;
+}
+
 .pin-icon {
   position: relative;
   z-index: 2;

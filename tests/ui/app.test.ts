@@ -531,6 +531,46 @@ describe('mountApp', () => {
     expect(window.knotdokuBackPressed?.()).toBe(false);
   });
 
+  it('runs auto-apply once when a puzzle is loaded', () => {
+    window.localStorage.setItem('knotdoku.autoTier', '0');
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    expect(root.querySelectorAll('.pin-icon')).toHaveLength(5);
+    expect(root.querySelector('.status')?.textContent).toBe('Solved.');
+  });
+
+  it('hides the cursor box on touch until the D-pad is used', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+      expect(document.body.classList.contains('touch-cursor-hidden')).toBe(true);
+      buttonByLabel(root, 'Move right').click();
+      expect(document.body.classList.contains('touch-cursor-hidden')).toBe(false);
+
+      cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerdown', 10, 10));
+      expect(document.body.classList.contains('touch-cursor-hidden')).toBe(true);
+      cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerup', 10, 10));
+    } finally {
+      window.matchMedia = original;
+      document.body.classList.remove('touch-cursor-hidden');
+    }
+  });
+
   it('copies the game bundle instead of downloading in the Android WebView', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     mockClipboard({ writeText });

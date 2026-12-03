@@ -187,6 +187,16 @@ function isTouchDevice(): boolean {
   }
 }
 
+function isCoarsePointer(): boolean {
+  try {
+    return window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  } catch {
+    return false;
+  }
+}
+
+const CURSOR_HIDDEN_CLASS = 'touch-cursor-hidden';
+
 function conflictSummary(
   conflicts: readonly { readonly type: keyof typeof CONFLICT_LABELS }[],
 ): string {
@@ -447,6 +457,7 @@ export function mountApp(
     id?: string,
     knownRating?: RatingResult,
     name?: string,
+    applyAuto = true,
   ): void => {
     session = new GameSession(level);
     session.setMode(defaultMode);
@@ -465,6 +476,9 @@ export function mountApp(
     }
     cursor = { row: 0, column: 0 };
     clearTransient();
+    if (applyAuto && autoTier !== null) {
+      session.autoApply(autoTier);
+    }
   };
 
   const loadBundled = (info: BundledInfo): void => {
@@ -491,7 +505,13 @@ export function mountApp(
           if (issues.length > 0) {
             throw new Error(issues[0]?.message ?? 'Save does not match the level.');
           }
-          loadLevelObject(level, save.levelId, undefined, parsed.name ?? name ?? save.levelId);
+          loadLevelObject(
+            level,
+            save.levelId,
+            undefined,
+            parsed.name ?? name ?? save.levelId,
+            false,
+          );
           session?.restore(boardStateFromSave(save));
           defaultMode = save.mode;
           session?.setMode(defaultMode);
@@ -630,6 +650,7 @@ export function mountApp(
 
   const moveCursor = (rowDelta: number, columnDelta: number): void => {
     if (session === undefined) return;
+    document.body.classList.remove(CURSOR_HIDDEN_CLASS);
     const size = session.level.puzzle.size;
     cursor = {
       row: Math.max(0, Math.min(size - 1, cursor.row + rowDelta)),
@@ -1117,6 +1138,9 @@ export function mountApp(
             render(false);
           }
         },
+        onBoardPointerDown: () => {
+          document.body.classList.add(CURSOR_HIDDEN_CLASS);
+        },
       });
       main.append(renderedBoard.element);
     } else {
@@ -1401,7 +1425,11 @@ export function mountApp(
     sheet.append(sheetHeader('Settings'));
     const body = createElement('div', 'sheet-body');
 
-    const label = createElement('label', 'settings-label', 'Auto-apply after each move');
+    const label = createElement(
+      'label',
+      'settings-label',
+      'Auto-apply on new puzzles and after each move',
+    );
     const select = createElement('select');
     select.setAttribute('aria-label', 'Auto-apply rules');
     for (const option of AUTO_OPTIONS) {
@@ -1549,7 +1577,7 @@ export function mountApp(
       <h3>Colourblind mode</h3>
       <p>Settings → Colourblind patterns and region labels adds a distinct motif plus a letter to each region. The first 16 regions get unique motifs; letters A–Z keep regions identifiable beyond that.</p>
       <h3>Auto-apply</h3>
-      <p>Auto-apply is off by default. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins: when a pin is forced it leaves it for you and keeps applying the crossings that do not depend on it. Undo reverts the move and the whole auto-applied batch together.</p>
+      <p>Auto-apply is off by default. When enabled it runs once on a newly loaded puzzle and then after each move. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins: when a pin is forced it leaves it for you and keeps applying the crossings that do not depend on it. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
       <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text. In the Android app, Save and Load use the system file picker, Share opens the share sheet, and clipboard paste is also available.</p>
     `;
@@ -1676,6 +1704,8 @@ export function mountApp(
       return false;
     }
   };
+
+  document.body.classList.toggle(CURSOR_HIDDEN_CLASS, isCoarsePointer());
 
   placeInitialLevel: {
     if (tryRestoreAutosave()) {

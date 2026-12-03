@@ -36,6 +36,7 @@ export interface BoardOptions {
   readonly onDragStart?: () => void;
   readonly onDragPaint?: (row: number, column: number) => void;
   readonly onDragEnd?: () => void;
+  readonly onBoardPointerDown?: () => void;
 }
 
 export interface RenderedBoard {
@@ -106,6 +107,7 @@ function handlePointerDown(event: PointerEvent): void {
   if (cell === null || activeBoard === null || !activeBoard.contains(cell)) return;
   const row = Number(cell.dataset['row']);
   const column = Number(cell.dataset['column']);
+  activeOptions?.onBoardPointerDown?.();
   suppressClick = false;
   const started: TouchGesture = {
     pointerId: event.pointerId,
