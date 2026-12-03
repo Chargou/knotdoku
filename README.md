@@ -113,6 +113,8 @@ Android:
   (`universal/debug/`, `arm64/debug/`, `x86_64/debug/`). Debug builds embed
   Rust symbols and are very large; set `CARGO_PROFILE_DEV_DEBUG=0` and
   `CARGO_PROFILE_DEV_STRIP=debuginfo` to build a smaller debug APK.
+- Delete `src-tauri/gen/android/app/build` before repackaging after a native
+  change; incremental packaging can otherwise leave a large gap in the APK.
 - `npm run android:build` builds release APKs/AABs (signing required).
 
 The Android package is `com.chargou.knotdoku` (debug builds install as
