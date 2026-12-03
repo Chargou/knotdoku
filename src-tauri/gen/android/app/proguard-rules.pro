@@ -12,6 +12,11 @@
 #   public *;
 #}
 
+# Native bridge exposed as window.KnotdokuNative in MainActivity.
+-keep class com.chargou.knotdoku.MainActivity$Bridge {
+    *;
+}
+
 # Uncomment this to preserve the line number information for
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable

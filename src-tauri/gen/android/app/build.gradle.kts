@@ -1,3 +1,4 @@
+import java.io.FileInputStream
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -14,6 +15,9 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Keep the upload key outside the repository; this file is git-ignored.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+
 android {
     compileSdk = 37
     namespace = "com.chargou.knotdoku"
@@ -24,6 +28,18 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    signingConfigs {
+        create("release") {
+            if (keystorePropertiesFile.exists()) {
+                val keystoreProperties = Properties()
+                keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["password"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["password"] as String
+            }
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -43,6 +59,9 @@ android {
             optimization {
                enable = true
             }
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 *fileTree(".") {
                   include("**/*.pro")
@@ -57,6 +76,11 @@ android {
     }
     buildFeatures {
         buildConfig = true
+    }
+    lint {
+        // The project lints with ESLint; skipping Android lint keeps release
+        // builds offline-capable and avoids downloading the lint tool.
+        checkReleaseBuilds = false
     }
 }
 
