@@ -103,7 +103,7 @@ A level validator MUST check:
 
 ## 2. Save-state format: `knotdoku-save` v1
 
-Save files are JSON and are not intended for hand editing. They are separate from level files.
+Save files are JSON and are not intended for hand editing. They are separate from level files. `version` must be `1`; unsupported versions are rejected with a clear error and are never migrated.
 
 ```json
 {
@@ -129,6 +129,22 @@ Save files are JSON and are not intended for hand editing. They are separate fro
 - `elapsedMs`: optional; not required and not a scoring mechanism.
 - Undo/redo history is not persisted. Only the current board state is saved.
 - Saves must be validated; invalid cell characters, wrong dimensions, or pins that violate units/adjacency are rejected with a clear message.
+
+### 2.1 Save bundles
+
+The UI saves and autosaves a wrapper around a level and its save:
+
+```json
+{
+  "format": "knotdoku-bundle",
+  "version": 1,
+  "level": "<knotdoku-level text>",
+  "save": { "format": "knotdoku-save", "version": 1, "...": "..." },
+  "name": "Meow 1"
+}
+```
+
+`version` must be `1`. Invalid bundles, missing levels, and unsupported save or bundle versions are rejected with an error; saves are not migrated.
 
 ## 3. Level packs (planned)
 

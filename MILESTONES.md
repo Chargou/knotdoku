@@ -185,14 +185,14 @@ Acceptance:
 
 ## M3b — Production generator
 
-**Status:** in progress (worker-backed UI integration done; production packs and continue remain).
+**Status:** in progress (worker-backed UI integration done, including continue; production packs and contract tests remain).
 
 Deliverables:
 
 - Generator API with size, target tier/label, seed, connectivity, budget, cancel, continue. ✅ (basic worker request)
-- Worker integration, progress UI, cancel/continue. ✅ progress and cancel
+- Worker integration, progress UI, cancel/continue. ✅ progress, cancel, and continue (resumes the seed sweep from the next attempt)
 - Region-quality checks (connectivity, optional size balance, no duplicates). ✅ via core validation
-- Unique + rated output; explicit `found/not-found/cancelled/unknown`. ✅ found/failed/cancelled; `continue` ⏳
+- Unique + rated output; explicit `found/not-found/cancelled/unknown`. ✅ found/failed/cancelled; continue resumes after a cancel
 - Difficulty targeting and fallback policy. ✅ friendly ranges with retries; failures report honestly
 - Precomputed/bundled pack path for common size/difficulty combinations.
 - Tests: uniqueness, rating, determinism, size/connectivity, cancellation, failure behavior. ⏳ core/UI tests exist; cancellation/failure contract tests remain
@@ -200,7 +200,7 @@ Deliverables:
 Acceptance:
 
 - Generated official levels are unique and correctly rated.
-- The UI can cancel and continue a long search. Cancel ✅; continue ⏳
+- The UI can cancel and continue a long search. ✅
 - The generator never blocks the UI.
 - Failure is reported honestly; no silent fallback to the wrong size/difficulty.
 - Supported sizes 5–10 work; 11+ warns and is allowed.

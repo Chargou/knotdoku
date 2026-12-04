@@ -9,7 +9,7 @@
 - M1c is done: device-aware help, settings, manual save/load, automatic localStorage resume, colorblind motifs + region labels, wrong-pin checking, and crossings-only auto-apply.
 - M2a/M2b/M2c are done: human solver D0–D8, hints, rating, maximum classification.
 - M1b real UI is implemented: dark mobile-first shell modeled on the Puzzles app, board with pin/cross switch and D-pad, keyboard/tap/long-press/drag-paint input, hint previews with contradiction ghosts, conflicts, win state, game menu, new-game presets, settings, help, load/save/share, and worker-based level generation.
-- M3a/M3b are in progress: D6 targeting is reliable, D7 corpora exist at 11×11/12×12, parallel seed search is available, and the UI generates in a worker with progress/cancel. Production packs and continue-after-cancel remain.
+- M3a/M3b are in progress: D6 targeting is reliable, D7 corpora exist at 11×11/12×12, parallel seed search is available, and the UI generates in a worker with progress/cancel, and a cancelled generation can be continued from the new-game sheet (the seed sweep resumes at the next attempt). Production packs and contract tests remain.
 - Maximum D8.3+ has never appeared in generated samples; it remains an open constructive problem. D7 is the practical generated ceiling.
 - `scripts/level_editor.py` is a Tkinter level editor for translating reference screenshots.
 - `scripts/render_level.py` renders a level or a folder of levels to PNG previews.
@@ -72,7 +72,7 @@ Bundled levels live in `levels/`; saved generated/research samples live in `anal
 ## Likely next steps
 
 - Install the Android debug APK on a phone, verify safe-area/back-button/share/save behavior.
-- M3b: production packs, continue-after-cancel, cancellation/failure contract tests.
+- M3b: production packs and cancellation/failure contract tests.
 - M4: desktop packaging on a machine with Tauri system deps, release signing, full accessibility audit.
 - Optional: exact-tier replay and game ID/link sharing.
 

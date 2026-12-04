@@ -79,11 +79,18 @@ interface BundledInfo {
   readonly rating: RatingResult | undefined;
 }
 
+interface CancelledGeneration {
+  readonly size: number;
+  readonly difficulty: Difficulty;
+  readonly seed?: number;
+}
+
 interface GenerationState {
   readonly handle: GenerationHandle;
   readonly label: string;
   readonly size: number;
   readonly difficulty: Difficulty;
+  seed?: number;
   attempt: number;
   elapsedMs: number;
 }
@@ -410,6 +417,7 @@ export function mountApp(
   let spaceHeld = false;
   let overlay: Overlay = { kind: 'none' };
   let generation: GenerationState | undefined;
+  let cancelledGeneration: CancelledGeneration | undefined;
   let renderedBoard: ReturnType<typeof createBoard> | undefined;
   let wasSolved = false;
   let lastGestureAt = 0;
@@ -495,11 +503,18 @@ export function mountApp(
       try {
         const parsed = JSON.parse(trimmed) as {
           format?: string;
+          version?: number;
           level?: string;
           save?: unknown;
           name?: string;
         };
-        if (parsed.format === 'knotdoku-bundle' && typeof parsed.level === 'string') {
+        if (parsed.format === 'knotdoku-bundle') {
+          if (parsed.version !== 1) {
+            throw new Error(`Unsupported save bundle version '${String(parsed.version)}'.`);
+          }
+          if (typeof parsed.level !== 'string') {
+            throw new Error('The save bundle has no level.');
+          }
           const level = parseLevel(parsed.level);
           const save = parseSave(JSON.stringify(parsed.save));
           const issues = validateSaveForLevel(save, level);
@@ -882,6 +897,7 @@ export function mountApp(
   };
 
   const startGeneration = (size: number, difficulty: Difficulty, seed?: number): void => {
+    cancelledGeneration = undefined;
     const label = `${size}×${size} · ${capitalize(difficulty)}`;
     const handle = generateLevel({
       size,
@@ -891,6 +907,7 @@ export function mountApp(
         if (generation?.handle !== handle) return;
         generation.attempt = progress.attempt;
         generation.elapsedMs = progress.elapsedMs;
+        generation.seed = progress.seed;
         updateGenerationProgress();
       },
     });
@@ -935,6 +952,11 @@ export function mountApp(
 
   const cancelGeneration = (): void => {
     if (generation === undefined) return;
+    cancelledGeneration = {
+      size: generation.size,
+      difficulty: generation.difficulty,
+      ...(generation.seed === undefined ? {} : { seed: generation.seed + 1009 }),
+    };
     generation.handle.cancel();
     generation = undefined;
     overlay = { kind: 'none' };
@@ -1225,6 +1247,29 @@ export function mountApp(
         'Easy D0–D2 · Tricky D3–D4 · Hard D5–D6 · Expert D7. Generation runs in the background; Expert 11×11 can take several minutes.',
       ),
     );
+
+    if (cancelledGeneration !== undefined) {
+      const cancelled = cancelledGeneration;
+      const continueRow = createElement('button', 'preset-row continue-row');
+      continueRow.type = 'button';
+      continueRow.append(
+        createElement('span', 'preset-size', 'Continue'),
+        createElement(
+          'span',
+          'preset-difficulty',
+          `${cancelled.size}×${cancelled.size} · ${capitalize(cancelled.difficulty)}`,
+        ),
+        createElement('span', 'preset-chevron', '▶'),
+      );
+      continueRow.setAttribute(
+        'aria-label',
+        `Continue cancelled ${cancelled.size} by ${cancelled.size} ${cancelled.difficulty} generation`,
+      );
+      continueRow.addEventListener('click', () =>
+        startGeneration(cancelled.size, cancelled.difficulty, cancelled.seed),
+      );
+      body.append(continueRow);
+    }
 
     const currentSize = session?.level.puzzle.size;
     const currentDifficulty = difficultyKey(currentRating);

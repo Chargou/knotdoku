@@ -37,6 +37,57 @@ function buttonByText(root: HTMLElement, text: string): HTMLButtonElement {
   return button;
 }
 
+class FakeWorker {
+  static instances: FakeWorker[] = [];
+  static requests: unknown[] = [];
+  terminated = false;
+  private listeners = new Map<string, ((event: unknown) => void)[]>();
+
+  constructor() {
+    FakeWorker.instances.push(this);
+  }
+
+  addEventListener(type: string, listener: (event: unknown) => void): void {
+    const list = this.listeners.get(type) ?? [];
+    list.push(listener);
+    this.listeners.set(type, list);
+  }
+
+  removeEventListener(type: string, listener: (event: unknown) => void): void {
+    const list = this.listeners.get(type) ?? [];
+    this.listeners.set(
+      type,
+      list.filter((entry) => entry !== listener),
+    );
+  }
+
+  postMessage(message: unknown): void {
+    FakeWorker.requests.push(message);
+    const request = message as { seed?: number };
+    queueMicrotask(() => {
+      if (this.terminated) return;
+      this.emit('message', {
+        data: {
+          type: 'progress',
+          attempt: 1,
+          seed: request.seed ?? 12345,
+          elapsedMs: 10,
+        },
+      });
+    });
+  }
+
+  terminate(): void {
+    this.terminated = true;
+  }
+
+  private emit(type: string, event: unknown): void {
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener(event);
+    }
+  }
+}
+
 function touchPointer(type: string, x: number, y: number, pointerId = 1): Event {
   const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
   Object.defineProperty(event, 'pointerId', { value: pointerId });
@@ -603,6 +654,55 @@ describe('mountApp', () => {
       window.matchMedia = original;
       document.body.classList.remove('touch-cursor-hidden');
     }
+  });
+
+  it('offers to continue a cancelled generation', async () => {
+    const originalWorker = window.Worker;
+    FakeWorker.instances = [];
+    FakeWorker.requests = [];
+    window.Worker = FakeWorker as unknown as typeof Worker;
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+      buttonByLabel(root, 'Size options').click();
+      const preset = [...root.querySelectorAll<HTMLButtonElement>('.preset-row')].find(
+        (row) => row.textContent?.includes('7×7') && row.textContent.includes('Easy'),
+      );
+      if (preset === undefined) throw new Error('7×7 Easy preset not found');
+      preset.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      buttonByLabel(root, 'Cancel generation').click();
+
+      buttonByLabel(root, 'Size options').click();
+      const continueRow = root.querySelector<HTMLButtonElement>('.continue-row');
+      expect(continueRow).not.toBeNull();
+      continueRow?.click();
+
+      expect(FakeWorker.instances).toHaveLength(2);
+      expect(FakeWorker.requests[1]).toMatchObject({
+        size: 7,
+        difficulty: 'easy',
+        seed: 12345 + 1009,
+      });
+    } finally {
+      window.Worker = originalWorker;
+    }
+  });
+
+  it('rejects unsupported save bundle versions', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    window.knotdokuNativeOpenResult?.(
+      JSON.stringify({ format: 'knotdoku-bundle', version: 2, level: exampleText }),
+      'future.json',
+    );
+    expect(root.querySelector('.status')?.textContent).toContain(
+      "Unsupported save bundle version '2'",
+    );
   });
 
   it('copies the game bundle instead of downloading in the Android WebView', async () => {

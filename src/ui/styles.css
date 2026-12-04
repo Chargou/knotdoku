@@ -839,6 +839,16 @@ body.touch-cursor-hidden .cell.selected {
   color: var(--accent);
 }
 
+.preset-row.continue-row {
+  border-color: rgba(95, 199, 192, 0.55);
+  background: rgba(95, 199, 192, 0.12);
+}
+
+.preset-row.continue-row .preset-size,
+.preset-row.continue-row .preset-chevron {
+  color: var(--accent);
+}
+
 .preset-size {
   font-size: 15px;
   font-weight: 520;
