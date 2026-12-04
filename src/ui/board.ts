@@ -103,7 +103,9 @@ function paintTo(started: TouchGesture, row: number, column: number): void {
 }
 
 function handlePointerDown(event: PointerEvent): void {
-  if (event.pointerType === 'mouse' || gesture !== null) return;
+  if (gesture !== null) return;
+  // Mouse drags paint; right-click keeps its context-menu action.
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
   const cell = cellFromTarget(event.target);
   if (cell === null || activeBoard === null || !activeBoard.contains(cell)) return;
   const row = Number(cell.dataset['row']);
@@ -122,16 +124,18 @@ function handlePointerDown(event: PointerEvent): void {
     longPressed: false,
     timer: null,
   };
-  started.timer = window.setTimeout(() => {
-    if (gesture !== started || started.moved) return;
-    started.timer = null;
-    started.longPressed = true;
-    suppressClick = true;
-    // Apply before stamping the gesture: applyAt ignores actions for 350 ms
-    // after a gesture so a synthetic click cannot toggle the cell again.
-    activeOptions?.onApply(started.startRow, started.startColumn, true);
-    activeOptions?.onGesture?.();
-  }, 450);
+  if (event.pointerType !== 'mouse') {
+    started.timer = window.setTimeout(() => {
+      if (gesture !== started || started.moved) return;
+      started.timer = null;
+      started.longPressed = true;
+      suppressClick = true;
+      // Apply before stamping the gesture: applyAt ignores actions for 350 ms
+      // after a gesture so a synthetic click cannot toggle the cell again.
+      activeOptions?.onApply(started.startRow, started.startColumn, true);
+      activeOptions?.onGesture?.();
+    }, 450);
+  }
   gesture = started;
 }
 

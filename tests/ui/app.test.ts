@@ -95,6 +95,13 @@ function touchPointer(type: string, x: number, y: number, pointerId = 1): Event 
   return event;
 }
 
+function mousePointer(type: string, x: number, y: number, button = 0): Event {
+  const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button });
+  Object.defineProperty(event, 'pointerId', { value: 2 });
+  Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+  return event;
+}
+
 function openMenu(root: HTMLElement): void {
   buttonByLabel(root, 'Game options').click();
 }
@@ -478,6 +485,37 @@ describe('mountApp', () => {
     throw new Error('did not reach the contradiction step');
   });
 
+  it('paints with a mouse drag', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    buttonByLabel(root, 'Cross').click();
+    cellAt(root, 0, 0).dispatchEvent(mousePointer('pointerdown', 10, 10));
+    cellAt(root, 0, 3).dispatchEvent(mousePointer('pointermove', 400, 10));
+    cellAt(root, 0, 3).dispatchEvent(mousePointer('pointerup', 400, 10));
+
+    for (let column = 0; column < 4; column += 1) {
+      expect(cellAt(root, 0, column).querySelector('.cross-icon')).not.toBeNull();
+    }
+    buttonByLabel(root, 'Undo').click();
+    expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
+  });
+
+  it('hides the cursor box on a mouse click', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    expect(document.body.classList.contains('cursor-hidden')).toBe(false);
+    cellAt(root, 0, 0).dispatchEvent(mousePointer('pointerdown', 10, 10));
+    expect(document.body.classList.contains('cursor-hidden')).toBe(true);
+    cellAt(root, 0, 0).dispatchEvent(mousePointer('pointerup', 10, 10));
+
+    buttonByLabel(root, 'Move right').click();
+    expect(document.body.classList.contains('cursor-hidden')).toBe(false);
+  });
+
   it('applies a tap on pointerup for touch', () => {
     const root = document.createElement('div');
     document.body.append(root);
@@ -643,16 +681,16 @@ describe('mountApp', () => {
       document.body.append(root);
       mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
 
-      expect(document.body.classList.contains('touch-cursor-hidden')).toBe(true);
+      expect(document.body.classList.contains('cursor-hidden')).toBe(true);
       buttonByLabel(root, 'Move right').click();
-      expect(document.body.classList.contains('touch-cursor-hidden')).toBe(false);
+      expect(document.body.classList.contains('cursor-hidden')).toBe(false);
 
       cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerdown', 10, 10));
-      expect(document.body.classList.contains('touch-cursor-hidden')).toBe(true);
+      expect(document.body.classList.contains('cursor-hidden')).toBe(true);
       cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerup', 10, 10));
     } finally {
       window.matchMedia = original;
-      document.body.classList.remove('touch-cursor-hidden');
+      document.body.classList.remove('cursor-hidden');
     }
   });
 

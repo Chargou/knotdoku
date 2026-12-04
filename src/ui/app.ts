@@ -202,7 +202,7 @@ function isCoarsePointer(): boolean {
   }
 }
 
-const CURSOR_HIDDEN_CLASS = 'touch-cursor-hidden';
+const CURSOR_HIDDEN_CLASS = 'cursor-hidden';
 
 function conflictSummary(
   conflicts: readonly { readonly type: keyof typeof CONFLICT_LABELS }[],
