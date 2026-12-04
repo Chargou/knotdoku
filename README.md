@@ -97,8 +97,13 @@ The same Vite app is wrapped by Tauri 2 in `src-tauri/`.
 
 Desktop:
 
-- Linux needs the Tauri system dependencies (`libwebkit2gtk-4.1-dev`, build tools, etc.).
-- `npm run tauri:dev` / `npm run tauri:build`.
+- Linux needs the Tauri system dependencies (`libwebkit2gtk-4.1-dev`, GTK/WebKit
+  headers, build tools, etc.).
+- `npm run tauri:dev` / `npm run tauri:build`. The release build produces
+  `.deb`, `.rpm`, AppImage, and pacman bundles under
+  `src-tauri/target/release/bundle/`.
+- Save opens a native file dialog and writes the bundle through a small Tauri
+  command; Load uses the web file input.
 
 Android:
 

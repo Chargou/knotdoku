@@ -822,6 +822,32 @@ export function mountApp(
     }
   };
 
+  const saveToDesktop = (fileName: string, text: string): void => {
+    void (async () => {
+      try {
+        const [{ save }, { invoke }] = await Promise.all([
+          import('@tauri-apps/plugin-dialog'),
+          import('@tauri-apps/api/core'),
+        ]);
+        const path = await save({
+          defaultPath: fileName,
+          filters: [{ name: 'Knotdoku save', extensions: ['json'] }],
+        });
+        if (path === null) {
+          setNotice('Save cancelled.');
+          render(false);
+          return;
+        }
+        await invoke('write_text_file', { path, contents: text });
+        setNotice('Game saved.');
+        render(false);
+      } catch (error) {
+        setError(error instanceof Error ? error.message : String(error));
+        render(false);
+      }
+    })();
+  };
+
   const saveGame = (): void => {
     const bundle = buildBundle();
     if (bundle === undefined) return;
@@ -831,6 +857,11 @@ export function mountApp(
     const native = nativeBridge();
     if (native !== undefined) {
       native.saveText(`${id}.knotdoku.json`, text);
+      render(false);
+      return;
+    }
+    if (isTauri() && !isAndroidWebView()) {
+      saveToDesktop(`${id}.knotdoku.json`, text);
       render(false);
       return;
     }

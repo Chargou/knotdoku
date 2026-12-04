@@ -211,12 +211,12 @@ Acceptance:
 
 Deliverables:
 
-- Tauri desktop packaging. ✅ scaffold; Linux desktop build is not verified in this container (webkit2gtk dev packages absent).
+- Tauri desktop packaging. ✅ Linux release bundles (deb/rpm/AppImage/pacman) build and the binary launches under WSLg; Save uses a native dialog. Windows/macOS bundles are untested.
 - Offline assets and storage strategy. ✅ Vite assets are bundled into the Tauri app; settings and progress use localStorage.
 - Mobile packaging decision (Tauri/Capacitor or other) and implementation. ✅ Tauri 2 Android project generated (`src-tauri/gen/android`); ARM64 and x86_64 debug APKs build, and the x86_64 APK runs on an API 34 emulator with working input, colorblind mode, autosave/resume, Android back handling, and native file save/open + share.
 - Full accessibility pass: colorblind labels/patterns, keyboard, screen reader, contrast, reduced motion, touch targets. Colourblind motifs/labels and keyboard are done; screen-reader/contrast/touch-target audit remains ⏳.
 - Save migration/versioning. ⏳
-- Cross-platform smoke tests. ⏳ Android emulator smoke test done; desktop build (needs webkit2gtk) and a physical phone remain.
+- Cross-platform smoke tests. ⏳ Android emulator and Linux desktop launch verified; a manual desktop Save check, Windows/macOS builds, and a physical phone remain.
 - Release/update strategy. ⏳ signing config is wired to a git-ignored upload key; an update strategy and a physical-phone pass remain.
 
 Acceptance:

@@ -43,11 +43,16 @@
 - Release signing is wired through the git-ignored `src-tauri/gen/android/keystore.properties`;
   the upload key itself is not in the repository. Bump `version` in `tauri.conf.json` per release
   (versionCode is derived; 0.1.0 → 1000).
-- Desktop Linux build needs webkit2gtk dev packages; not installed in this container.
+- Desktop Linux: with the WebKitGTK dev packages installed, `npm run tauri:build`
+  produces deb/rpm/AppImage/pacman bundles and the release binary launches under
+  WSLg. Desktop Save uses `tauri-plugin-dialog` plus a `write_text_file` command;
+  Load uses the web file input. Automated UI interaction under WSLg was not
+  possible, so a manual desktop Save smoke test is still pending.
+- Windows/macOS desktop bundles are untested.
 - WSL emulator warning: a windowed/oversized emulator froze this host once. Use a headless
   run under a memory cap (`systemd-run --user --scope -p MemoryMax=3G -p MemoryHigh=2G
-emulator ... -no-window -cores 2 -memory 1536`) with Gradle stopped, as documented in the
-  sibling `knotasks` project.
+emulator ... -no-window -cores 2 -memory 1536`) with Gradle stopped, as documented in
+  the sibling `knotasks` project.
 
 ## Level editor
 
