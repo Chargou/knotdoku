@@ -411,6 +411,7 @@ export function mountApp(
   let overlay: Overlay = { kind: 'none' };
   let generation: GenerationState | undefined;
   let renderedBoard: ReturnType<typeof createBoard> | undefined;
+  let wasSolved = false;
   let lastGestureAt = 0;
 
   const clearTransient = (): void => {
@@ -1111,6 +1112,8 @@ export function mountApp(
           }
         }
       }
+      const celebrate = session.solved && !wasSolved;
+      wasSolved = session.solved;
       renderedBoard = createBoard({
         level: session.level,
         state: session.state,
@@ -1119,6 +1122,7 @@ export function mountApp(
         hintStep,
         wrongPinCells,
         colorblind,
+        celebrate,
         onApply: applyAt,
         onMove: moveCursor,
         onFocus: (row, column) => {

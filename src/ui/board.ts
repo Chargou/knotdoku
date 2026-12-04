@@ -37,6 +37,7 @@ export interface BoardOptions {
   readonly onDragPaint?: (row: number, column: number) => void;
   readonly onDragEnd?: () => void;
   readonly onBoardPointerDown?: () => void;
+  readonly celebrate?: boolean;
 }
 
 export interface RenderedBoard {
@@ -184,6 +185,12 @@ function handlePointerEnd(event: PointerEvent): void {
   gesture = null;
   if (started.moved) {
     activeOptions?.onDragEnd?.();
+  } else if (!started.longPressed && event.type === 'pointerup') {
+    // Apply on release instead of waiting for the synthetic click. Android
+    // WebView can hold the click back for a couple of hundred milliseconds,
+    // which makes quick taps feel laggy.
+    suppressClick = true;
+    activeOptions?.onApply(started.startRow, started.startColumn, false);
   }
 }
 
@@ -191,6 +198,32 @@ window.addEventListener('pointerdown', handlePointerDown, { passive: true });
 window.addEventListener('pointermove', handlePointerMove, { passive: true });
 window.addEventListener('pointerup', handlePointerEnd);
 window.addEventListener('pointercancel', handlePointerEnd);
+
+const PIN_SVG = `
+<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="kd-pin-head" cx="35%" cy="28%" r="78%">
+      <stop offset="0%" stop-color="#ff9a9d"/>
+      <stop offset="42%" stop-color="#e5484d"/>
+      <stop offset="100%" stop-color="#8e1115"/>
+    </radialGradient>
+    <linearGradient id="kd-pin-metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="40%" stop-color="#d8d8d8"/>
+      <stop offset="100%" stop-color="#777777"/>
+    </linearGradient>
+  </defs>
+  <line x1="47" y1="55" x2="70" y2="92" stroke="rgba(0,0,0,0.5)" stroke-width="14" stroke-linecap="round"/>
+  <line x1="45" y1="53" x2="67" y2="88" stroke="url(#kd-pin-metal)" stroke-width="8.5" stroke-linecap="round"/>
+  <circle cx="42" cy="40" r="27" fill="url(#kd-pin-head)" stroke="#ffffff" stroke-width="5"/>
+  <ellipse cx="32" cy="30" rx="9" ry="6.5" fill="#ffffff" opacity="0.85" transform="rotate(-25 32 30)"/>
+</svg>`;
+
+function createPinIcon(): HTMLElement {
+  const pin = createElement('span', 'pin-icon');
+  pin.innerHTML = PIN_SVG;
+  return pin;
+}
 
 function createElement<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -293,6 +326,10 @@ export function createBoard(options: BoardOptions): RenderedBoard {
   board.setAttribute('aria-colcount', String(size));
   board.setAttribute('aria-label', `Knotdoku board, ${size} by ${size}`);
   board.style.setProperty('--size', String(size));
+  const center = (size - 1) / 2;
+  if (options.celebrate === true) {
+    board.classList.add('celebrating');
+  }
 
   let focusTarget: HTMLButtonElement | undefined;
 
@@ -307,6 +344,10 @@ export function createBoard(options: BoardOptions): RenderedBoard {
       cell.dataset['row'] = String(row);
       cell.dataset['column'] = String(column);
       cell.style.setProperty('--region', regionColor(color));
+      if (options.celebrate === true) {
+        const delay = Math.round(Math.hypot(row - center, column - center) * 90);
+        cell.style.setProperty('--solve-delay', `${delay}ms`);
+      }
       cell.style.borderTop =
         row === 0 || color !== colorAt(level.puzzle, row - 1, column)
           ? `1.5px solid ${STRONG_BORDER}`
@@ -330,9 +371,7 @@ export function createBoard(options: BoardOptions): RenderedBoard {
       }
 
       if (status === 'pin') {
-        const pin = createElement('span', 'pin-icon');
-        pin.setAttribute('aria-hidden', 'true');
-        cell.append(pin);
+        cell.append(createPinIcon());
       } else if (status === 'crossed') {
         const cross = createElement('span', 'cross-icon');
         cross.setAttribute('aria-hidden', 'true');

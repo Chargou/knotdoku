@@ -427,6 +427,40 @@ describe('mountApp', () => {
     throw new Error('did not reach the contradiction step');
   });
 
+  it('applies a tap on pointerup for touch', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerdown', 10, 10));
+    expect(cellAt(root, 0, 0).querySelector('.pin-icon')).toBeNull();
+
+    cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerup', 10, 10));
+    expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
+    expect(cellAt(root, 0, 0).querySelector('.pin-icon svg')).not.toBeNull();
+
+    // The synthetic click that follows the tap must not toggle the cell back.
+    cellAt(root, 0, 0).click();
+    expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
+  });
+
+  it('celebrates from the centre when the puzzle is solved', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    openMenu(root);
+    buttonByText(root, 'Show solution').click();
+    root.querySelector<HTMLButtonElement>('.dialog .primary-button')?.click();
+
+    const board = root.querySelector('.board.celebrating');
+    expect(board).not.toBeNull();
+    const delays = [...root.querySelectorAll<HTMLElement>('.cell')].map((cell) =>
+      cell.style.getPropertyValue('--solve-delay'),
+    );
+    expect(delays.filter((delay) => delay !== '')).toHaveLength(25);
+  });
+
   it('paints with a drag and undoes the whole stroke at once', () => {
     const root = document.createElement('div');
     document.body.append(root);
