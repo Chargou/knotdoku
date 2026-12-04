@@ -49,6 +49,8 @@
   Load uses the web file input. Automated UI interaction under WSLg was not
   possible, so a manual desktop Save smoke test is still pending.
 - Windows/macOS desktop bundles are untested.
+- `npm run build:all` (`scripts/build-all.sh` + `scripts/build-windows.ps1`) builds
+  Linux, Windows, and Android and copies versioned artifacts into `artifacts/`.
 - WSL emulator warning: a windowed/oversized emulator froze this host once. Use a headless
   run under a memory cap (`systemd-run --user --scope -p MemoryMax=3G -p MemoryHigh=2G
 emulator ... -no-window -cores 2 -memory 1536`) with Gradle stopped, as documented in

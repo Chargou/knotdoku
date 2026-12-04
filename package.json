@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Knotdoku — a minimalist deduction puzzle (design scaffold)",
+  "description": "Knotdoku \u2014 a minimalist deduction puzzle (design scaffold)",
   "engines": {
     "node": ">=20"
   },
@@ -37,7 +37,8 @@
     "android:init": "tauri android init",
     "android:dev": "tauri android dev",
     "android:build": "tauri android build --apk",
-    "android:build:debug": "tauri android build --debug --apk"
+    "android:build:debug": "tauri android build --debug --apk",
+    "build:all": "bash scripts/build-all.sh"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -17,3 +17,6 @@ data/ui-reference/
 
 # Generated level previews: reproduce with scripts/render_level.py.
 analysis/11x11imgs/
+
+# Cross-platform build outputs.
+artifacts/

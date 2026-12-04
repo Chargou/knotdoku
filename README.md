@@ -172,6 +172,26 @@ an open sheet before exiting. Release signing uses
 `src-tauri/gen/android/keystore.properties` (see above). A physical-phone pass
 is still pending.
 
+### Building all targets
+
+From WSL, with the Windows clone and both toolchains configured:
+
+```bash
+npm run build:all
+```
+
+This builds the Linux desktop bundles, syncs the source into the Windows clone
+and builds its MSI/NSIS installers, then rebuilds the signed ARM64 Android APK.
+Everything is copied to `artifacts/` with versioned names.
+
+- Point at the Windows clone once with a git-ignored `scripts/build-all.local`
+  containing `KNOTDOKU_WINDOWS_DIR=/mnt/c/...`, or set that variable in the
+  environment.
+- The Windows build needs VS Build Tools (C++ workload), Node, and Rust on the
+  Windows side.
+- The Android build needs `src-tauri/gen/android/keystore.properties`.
+- `scripts/build-all.sh` and `scripts/build-windows.ps1` hold the logic.
+
 ## Level editor
 
 A small Tkinter editor is available for translating reference images into `.kdoku` files:
