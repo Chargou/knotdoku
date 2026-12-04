@@ -192,6 +192,19 @@ Everything is copied to `artifacts/` with versioned names.
 - The Android build needs `src-tauri/gen/android/keystore.properties`.
 - `scripts/build-all.sh` and `scripts/build-windows.ps1` hold the logic.
 
+### GitHub Actions
+
+`.github/workflows/build.yml` builds Linux, Windows, and Android on pushes, pull
+requests, and manual runs, then uploads the installers and APK as artifacts.
+
+- Android builds a debug APK by default.
+- On a `v*` tag or a manual run, if the repository secrets
+  `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` are set,
+  it builds the signed release APK instead.
+  Create the base64 value with `base64 -w0 ~/.android-keys/knotdoku-upload.jks`
+  and store it as `ANDROID_KEY_BASE64`.
+- Artifact names: `knotdoku-linux`, `knotdoku-windows`, `knotdoku-android`.
+
 ## Level editor
 
 A small Tkinter editor is available for translating reference images into `.kdoku` files:
