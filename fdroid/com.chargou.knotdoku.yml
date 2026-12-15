@@ -1,0 +1,58 @@
+Categories:
+  - Puzzle Game
+License: GPL-3.0-or-later
+AuthorName: Chargou
+SourceCode: https://github.com/Chargou/knotdoku
+IssueTracker: https://github.com/Chargou/knotdoku/issues
+Changelog: https://github.com/Chargou/knotdoku/blob/HEAD/fastlane/metadata/android/en-US/changelogs/1001000.txt
+
+AutoName: Knotdoku
+
+RepoType: git
+Repo: https://github.com/Chargou/knotdoku.git
+
+Builds:
+  - versionName: 1.1.0
+    versionCode: 1001000
+    commit: 366ea617f184bef4825ffe96165fb86284134a20
+    subdir: src-tauri/gen/android
+    sudo:
+      - apt-get update
+      - apt-get install -y build-essential nodejs npm pkg-config rustup
+    output: app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+    prebuild:
+      - sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+    build:
+      - export ANDROID_HOME=$$SDK$$ ANDROID_SDK_ROOT=$$SDK$$
+      - export ANDROID_NDK_HOME=$$NDK$$ ANDROID_NDK_ROOT=$$NDK$$ NDK_HOME=$$NDK$$
+      - export CARGO_HOME="$HOME/.cargo"
+      - export PATH="$CARGO_HOME/bin:$PATH"
+      - rustup set profile minimal
+      - rustup toolchain install 1.100.1 --target aarch64-linux-android
+      - rustup default 1.100.1
+      - printf '#!/bin/sh\nexec gradlew-fdroid "$@"\n' > gradlew
+      - chmod +x gradlew
+      - cd ../../..
+      - ROOT=$(pwd -P)
+      - export RUSTFLAGS="--remap-path-prefix=$HOME=/build --remap-path-prefix=$ROOT=/app"
+      - npm ci --no-audit --no-fund
+      - npx tauri android build --apk --target aarch64 --ci -- --locked
+    ndk: 28.2.13676358
+    timeout: 10800
+
+MaintainerNotes: |-
+  Tauri 2 Android app (ARM64 only for now). The repository includes
+  src-tauri/gen/android with the custom MainActivity bridge; git-ignored
+  generated files (tauri.properties, tauri.settings.gradle,
+  tauri.build.gradle.kts, generated Kotlin and jniLibs) are recreated by
+  tauri android build. The checked-in gradlew is replaced with a wrapper to
+  F-Droid's gradlew-fdroid in the build step; the Gradle wrapper jar is not
+  needed. Version and versionCode both come from src-tauri/tauri.conf.json.
+  Rust 1.100.1 and NDK 28.2.13676358 are pinned; SDK platform android-37.0
+  and build-tools 37.0.0 are installed in prebuild.
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+UpdateCheckData: src-tauri/tauri.conf.json|"versionCode"\s*:\s*([0-9]+)|.|"version"\s*:\s*"([^"]+)"
+CurrentVersion: 1.1.0
+CurrentVersionCode: 1001000
