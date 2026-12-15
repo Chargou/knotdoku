@@ -1,5 +1,10 @@
 # Level Statistics
 
+> **Historical note (v1.1.0):** The translated Meowdoku corpus was removed
+> for F-Droid/asset licensing. The statistics below describe that removed
+> corpus. The current bundled level is `levels/example-5.kdoku`; generated
+> samples live under `analysis/generated-hard/`.
+
 This document records shape/size statistics for the current translated corpus. It is exploratory, not normative.
 
 Reproduce with:

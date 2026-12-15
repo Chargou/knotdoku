@@ -1,0 +1,22 @@
+Knotdoku is a minimalist deduction puzzle. Place one pin in every row, column
+and colored region, and make sure no two pins touch, not even diagonally.
+
+Every puzzle has a single unique solution. Use the built-in hints to see the
+next logical deduction, or ask for a contradiction preview when a position needs
+more thought. Hints step through human-style techniques from simple deductions
+to deep forced contradictions.
+
+Features:
+- Generate new puzzles on the fly from 5×5 up to 14×14, with four difficulty
+  targets (Easy, Tricky, Hard, Expert). Generation runs in the background with
+  progress, cancel and continue.
+- Optional auto-apply rules for crossings and pins, with undo and redo.
+- Touch and mouse input: tap to place, long-press for the other mark, drag to
+  paint a stroke, plus a D-pad and full keyboard controls.
+- Colorblind-friendly region motifs and region letter labels.
+- Conflict highlighting, optional wrong-pin checking, save/load, share and
+  automatic resume.
+- Fully offline: no accounts, no ads, no tracking, no network requests.
+
+Knotdoku is free and open-source software under the GNU General Public License
+v3 or later. The source code is available from the project page.

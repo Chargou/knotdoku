@@ -95,9 +95,14 @@ describe('solveExhaustiveFast', () => {
     expect(result.solutions[0]).not.toEqual(result.solutions[1]);
   });
 
-  it('agrees with the exhaustive search on the bundled corpus', () => {
-    for (const name of ['example-5.kdoku', 'meow1.kdoku', 'meow7.kdoku']) {
-      const text = readFileSync(new URL(`../../levels/${name}`, import.meta.url), 'utf8');
+  it('agrees with the exhaustive search on bundled and fixture levels', () => {
+    const paths = [
+      '../../levels/example-5.kdoku',
+      '../fixtures/generated-d3-8.kdoku',
+      '../fixtures/multi-solution-5.kdoku',
+    ];
+    for (const path of paths) {
+      const text = readFileSync(new URL(path, import.meta.url), 'utf8');
       const puzzle = parseLevel(text).puzzle;
       const fast = solveExhaustiveFast(puzzle);
       const full = solveExhaustive(puzzle, { maxSolutions: 2 });

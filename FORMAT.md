@@ -1,6 +1,6 @@
 # Level and Save Formats
 
-This document defines the human-friendly level format and the save-state format. The level format is intended to be easy to transcribe from screenshot references (including the Meowdoku images in `data/lvl_img_meow/`).
+This document defines the human-friendly level format and the save-state format. The level format is easy to transcribe from screenshot references; local third-party screenshots under `data/` are reference-only and are not shipped.
 
 ## 1. Level format: `knotdoku-level` v1
 
@@ -18,7 +18,7 @@ This document defines the human-friendly level format and the save-state format.
 | --------- | -------- | ----------------------------------------------- |
 | `format`  | yes      | Exactly `knotdoku-level`.                       |
 | `version` | yes      | Exactly `1` for this format.                    |
-| `id`      | no       | Stable level identifier, e.g. `meow-150`.       |
+| `id`      | no       | Stable level identifier, e.g. `knot-0150`.      |
 | `size`    | yes      | Integer `n`; the board is `n × n`.              |
 | `regions` | no       | `connected4` (default) or `any` (experimental). |
 
@@ -157,7 +157,7 @@ For each reference image:
 1. Choose one letter per distinct color/pattern. The exact palette does not matter; only the partition matters.
 2. Transcribe the `N` (unsolved) image into `colors`.
 3. If an `S` (solved) image exists, transcribe the pin positions into `pins` with `*` and `.`.
-4. Give the level an `id`, e.g. `meow-150`.
+4. Give the level an `id`, e.g. `knot-0150`.
 5. Validate with the level validator and the exhaustive oracle.
 
 The Meowdoku images are reference/test material. Do not ship third-party level assets; use them to build our own test corpus.

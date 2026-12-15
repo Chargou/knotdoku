@@ -66,8 +66,8 @@ scripts/
   validate-level.ts   # dev CLI (implemented)
 tests/
   core/
-levels/               # translated/bundled .kdoku levels
-data/lvl_img_meow/    # reference images; local/git-ignored, not shipped
+levels/               # bundled .kdoku levels (example-5)
+data/lvl_img_meow/    # local reference images; git-ignored, not shipped
 ```
 
 Exact file names may change. The core/UI boundary must not.

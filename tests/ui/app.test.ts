@@ -10,6 +10,7 @@ import { solve } from '../../src/core/solver';
 import type { Step } from '../../src/core/solver';
 
 const exampleText = readFileSync('levels/example-5.kdoku', 'utf8');
+const d6FixtureText = readFileSync('tests/fixtures/generated-d6-8.kdoku', 'utf8');
 
 function cellAt(root: HTMLElement, row: number, column: number): HTMLButtonElement {
   const cell = root.querySelector<HTMLButtonElement>(
@@ -206,7 +207,7 @@ describe('mountApp', () => {
     expect(status?.classList.contains('solved')).toBe(true);
   });
 
-  it('loads a translated 10×10 level from the level picker', () => {
+  it('loads the bundled example level from the level picker', () => {
     const root = document.createElement('div');
     document.body.append(root);
     mountApp(root, bundledLevels);
@@ -216,11 +217,11 @@ describe('mountApp', () => {
     if (select === null) {
       throw new Error('level select not found');
     }
-    select.value = 'meow1';
+    select.value = 'knot-example-5';
     select.dispatchEvent(new Event('change', { bubbles: true }));
 
-    expect(root.querySelectorAll('button.cell')).toHaveLength(100);
-    expect(root.querySelector('.status')?.textContent).toContain('Meow 1');
+    expect(root.querySelectorAll('button.cell')).toHaveLength(25);
+    expect(root.querySelector('.status')?.textContent).toContain('Example 5×5');
   });
 
   it('auto-applies a selected tier and undoes the whole batch', () => {
@@ -426,11 +427,8 @@ describe('mountApp', () => {
   });
 
   it('shows a ghost contradiction overlay for a D6 hint', () => {
-    const meow7 = bundledLevels.find((level) => level.id === 'meow7correct');
-    if (meow7 === undefined) {
-      throw new Error('meow7correct level is not bundled');
-    }
-    const level = parseLevel(meow7.text);
+    const d6 = { id: 'fixture-d6-8', name: 'Generated D6 8×8', text: d6FixtureText };
+    const level = parseLevel(d6.text);
     const result = solve(level.puzzle, createEmptyState(level.puzzle.size));
     const contradictionStep = result.steps.find(
       (step) => step.technique === 'D6' && step.contradiction !== undefined,
@@ -441,7 +439,7 @@ describe('mountApp', () => {
 
     const root = document.createElement('div');
     document.body.append(root);
-    mountApp(root, [meow7]);
+    mountApp(root, [d6]);
 
     for (const step of result.steps) {
       if (step === contradictionStep) {
@@ -470,13 +468,12 @@ describe('mountApp', () => {
 
   it('runs auto once at the end of a mouse drag and undoes the stroke', () => {
     window.localStorage.setItem('knotdoku.autoTier', '0');
-    const meow7 = bundledLevels.find((level) => level.id === 'meow7correct');
-    if (meow7 === undefined) throw new Error('meow7correct level is not bundled');
+    const d6 = { id: 'fixture-d6-8', name: 'Generated D6 8×8', text: d6FixtureText };
     const spy = vi.spyOn(GameSession.prototype, 'autoApply');
     try {
       const root = document.createElement('div');
       document.body.append(root);
-      mountApp(root, [meow7]);
+      mountApp(root, [d6]);
       spy.mockClear();
 
       buttonByLabel(root, 'Cross').click();

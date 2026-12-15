@@ -34,7 +34,7 @@ Deliverables:
 - Exhaustive uniqueness oracle (`unique | none | multiple | unknown`), sufficient for validation at supported sizes. ✅
 - CLI/dev script to validate a level file. ✅ (`npm run validate:level -- <file>`)
 - Unit tests for parser, validator, win/conflict, and oracle. ✅
-- Translated test levels from the Meowdoku reference images, including 8×8, 9×9, 10×10, and 11×11. ✅
+- Translated test levels from reference images, including 8×8, 9×9, 10×10, and 11×11. ✅ (removed in v1.1.0; generated fixtures are in `tests/fixtures/`)
 
 Acceptance:
 
@@ -59,7 +59,7 @@ Deliverables:
 - Dark Puzzles-style shell with game menu, new-game presets, settings, help, save/share, and worker-backed generation. ✅
 - Conflict highlighting for duplicate units and touching pins. ✅
 - Win state. ✅
-- At least one 10×10 level playable end-to-end. ✅ (translated Meowdoku levels are bundled)
+- At least one 10×10 level playable end-to-end. ✅ (formerly via translated levels; generated 10×10 levels are playable in the app)
 
 Acceptance:
 
@@ -226,7 +226,7 @@ Acceptance:
 - The colorblind mode is usable without color discrimination. ✅ motifs plus region letters.
 - A keyboard-only player can complete a level and use all menus. ✅ on PC/web.
 - Saves survive app restarts and version upgrades where supported. ✅ restarts via localStorage; migrations ⏳.
-- Phone verification and release signing. ⏳ emulator verified; physical phone and release signing deferred until the PC version is satisfactory.
+- Phone verification and release signing. ✅ physical phone pass completed; signed release builds are produced from the local keystore and CI.
 
 ## Cross-cutting definition of done
 

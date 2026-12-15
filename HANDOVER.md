@@ -1,6 +1,6 @@
 # Handover
 
-**Date:** 2026-12-02  
+**Date:** 2026-12-15
 **Branch:** `main` (local; no push performed)
 
 ## Current state
@@ -10,11 +10,13 @@
 - M2a/M2b/M2c are done: human solver D0–D8, hints, rating, maximum classification.
 - M1b real UI is implemented: dark mobile-first shell modeled on the Puzzles app, board with pin/cross switch and D-pad, keyboard/tap/long-press/drag-paint input, hint previews with contradiction ghosts, conflicts, win state, game menu, new-game presets, settings, help, load/save/share, and worker-based level generation.
 - v1.1 fixes are implemented (see `V1.1_FIXES.md`): incremental cell updates and stroke auto batching, solve-wave overlay outside the re-rendered DOM, deterministic seed mixer + work budgets, hedged random generation, and a deterministic explicit-seed portfolio. Explicit seed mappings changed once with the mixer fix.
+- Version is `1.1.0` (`versionCode` `1001000`). Project license is `GPL-3.0-or-later` with a root `LICENSE`.
+- F-Droid packaging prep is in `FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, and `fastlane/metadata/android/en-US/`. The translated Meowdoku levels were removed and core tests now use generated fixtures in `tests/fixtures/`.
 - M3a/M3b are in progress: D6 targeting is reliable, D7 corpora exist at 11×11/12×12, parallel seed search is available, and the UI generates in a worker with progress/cancel, and a cancelled generation can be continued from the new-game sheet (the seed sweep resumes at the next attempt). Production packs and contract tests remain.
 - Maximum D8.3+ has never appeared in generated samples; it remains an open constructive problem. D7 is the practical generated ceiling.
 - `scripts/level_editor.py` is a Tkinter level editor for translating reference screenshots.
 - `scripts/render_level.py` renders a level or a folder of levels to PNG previews.
-- Unit/UI tests: 134 passing.
+- Unit/UI tests: 123 passing (v1.1.0).
 - `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
 
 ## Tauri / Android
@@ -42,8 +44,8 @@
 - System back is intercepted: it closes an open sheet, and exits only from the board
   (`window.knotdokuBackPressed`). Verified on the emulator.
 - Release signing is wired through the git-ignored `src-tauri/gen/android/keystore.properties`;
-  the upload key itself is not in the repository. Bump `version` in `tauri.conf.json` per release
-  (versionCode is derived; 0.1.0 → 1000).
+  the upload key itself is not in the repository. Bump `version` and
+  `bundle.android.versionCode` in `tauri.conf.json` per release (1.1.0 → 1001000).
 - Desktop Linux: with the WebKitGTK dev packages installed, `npm run tauri:build`
   produces deb/rpm/AppImage/pacman bundles and the release binary launches under
   WSLg. Desktop Save uses `tauri-plugin-dialog` plus a `write_text_file` command;
@@ -71,7 +73,7 @@ python3 scripts/level_editor.py
 
 ## Bundled and research levels
 
-Bundled levels live in `levels/`; saved generated/research samples live in `analysis/generated-hard/`. Both are kept. Reference screenshots live in `data/ui-reference/` and `data/lvl_img_meow/` and are git-ignored.
+Bundled levels live in `levels/` (`example-5.kdoku`); generated test fixtures live in `tests/fixtures/`; saved generated/research samples live in `analysis/generated-hard/`. The translated Meowdoku corpus was removed in v1.1.0 for F-Droid/asset licensing. Reference screenshots live in `data/ui-reference/` and `data/lvl_img_meow/` and are git-ignored.
 
 ## Reference images
 
@@ -79,9 +81,9 @@ Bundled levels live in `levels/`; saved generated/research samples live in `anal
 
 ## Likely next steps
 
-- Install the Android debug APK on a phone, verify safe-area/back-button/share/save behavior.
-- M3b: production packs and cancellation/failure contract tests.
-- M4: desktop packaging on a machine with Tauri system deps, release signing, full accessibility audit.
+- Push v1.1.0 and tag, then submit the F-Droid metadata (see `FDROID.md`).
+- M3b: production/optional generated level packs and cancellation/failure contract tests.
+- M4: desktop packaging on a machine with Tauri system deps, release signing; accessibility smoke test is deferred until an issue is reported.
 - Optional: exact-tier replay and game ID/link sharing.
 
 ## Useful docs

@@ -1,0 +1,7 @@
+Knotdoku 1.1.0
+- Faster taps and drags: cells update in place and auto-apply runs once at
+  stroke end as one undo step.
+- Solve celebration is an overlay that survives later taps and renders.
+- Generation uses work budgets, disjoint seeds, hedged workers and a
+  deterministic explicit-seed portfolio; cancel/continue resumes streams.
+- Wrong-pin checks refresh every second even without a board change.

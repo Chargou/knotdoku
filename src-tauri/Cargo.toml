@@ -1,10 +1,10 @@
 [package]
 name = "knotdoku"
-version = "0.1.0"
+version = "1.1.0"
 description = "Knotdoku - a minimalist deduction puzzle"
 authors = ["Chargou"]
-license = ""
-repository = ""
+license = "GPL-3.0-or-later"
+repository = "https://github.com/Chargou/knotdoku"
 edition = "2024"
 rust-version = "1.92"
 

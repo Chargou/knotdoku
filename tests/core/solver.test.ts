@@ -103,7 +103,7 @@ describe('human solver D0-D3', () => {
 
   it('uses D1 and cluster techniques on a harder unique level', () => {
     const level = parseLevel(
-      readFileSync(new URL('../../levels/meow225.kdoku', import.meta.url), 'utf8'),
+      readFileSync(new URL('../fixtures/generated-d6-8.kdoku', import.meta.url), 'utf8'),
     );
     const result = solve(level.puzzle, createEmptyState(level.puzzle.size));
     const techniques = new Set(result.steps.map((step) => step.technique));
@@ -134,9 +134,9 @@ describe('human solver D0-D3', () => {
     expect(result.status).toBe('stuck');
   });
 
-  it('does not pretend to solve the known multi-solution meow7 fixture', () => {
+  it('does not pretend to solve a multi-solution fixture', () => {
     const level = parseLevel(
-      readFileSync(new URL('../../levels/meow7.kdoku', import.meta.url), 'utf8'),
+      readFileSync(new URL('../fixtures/multi-solution-5.kdoku', import.meta.url), 'utf8'),
     );
     const result = solve(level.puzzle, createEmptyState(level.puzzle.size));
 
@@ -174,11 +174,11 @@ describe('human solver D0-D3', () => {
     }
   });
 
-  it('keeps D3/D6 steps sound against the known unique solutions', () => {
-    const files = ['meow1.kdoku', 'meow5.kdoku', 'meow7correct.kdoku'];
+  it('keeps D1-D6 steps sound against the known unique solutions', () => {
+    const files = ['generated-d1-8.kdoku', 'generated-d3-8.kdoku', 'generated-d6-8.kdoku'];
     for (const file of files) {
       const level = parseLevel(
-        readFileSync(new URL(`../../levels/${file}`, import.meta.url), 'utf8'),
+        readFileSync(new URL(`../fixtures/${file}`, import.meta.url), 'utf8'),
       );
       if (level.solution === undefined) {
         throw new Error(`${file} should contain pins`);
@@ -292,10 +292,10 @@ describe('human solver D0-D3', () => {
 
   it('uses D3 and D6 on levels that need them', () => {
     const d3Level = parseLevel(
-      readFileSync(new URL('../../levels/meow1.kdoku', import.meta.url), 'utf8'),
+      readFileSync(new URL('../fixtures/generated-d3-8.kdoku', import.meta.url), 'utf8'),
     );
     const d6Level = parseLevel(
-      readFileSync(new URL('../../levels/meow7correct.kdoku', import.meta.url), 'utf8'),
+      readFileSync(new URL('../fixtures/generated-d6-8.kdoku', import.meta.url), 'utf8'),
     );
     const d3Result = solve(d3Level.puzzle, createEmptyState(d3Level.puzzle.size));
     const d6Result = solve(d6Level.puzzle, createEmptyState(d6Level.puzzle.size));
@@ -318,7 +318,7 @@ describe('human solver D0-D3', () => {
 
   it('honors a technique-tier cap', () => {
     const level = parseLevel(
-      readFileSync(new URL('../../levels/meow224.kdoku', import.meta.url), 'utf8'),
+      readFileSync(new URL('../fixtures/generated-d1-8.kdoku', import.meta.url), 'utf8'),
     );
     const d0Only = solve(level.puzzle, createEmptyState(level.puzzle.size), { maxTier: 0 });
     const d1Cap = solve(level.puzzle, createEmptyState(level.puzzle.size), { maxTier: 1 });

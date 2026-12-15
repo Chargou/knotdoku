@@ -1120,7 +1120,7 @@ class LevelEditor(tk.Tk):
     def _open_reference(self) -> None:
         filename = filedialog.askopenfilename(
             title="Open reference image",
-            initialdir=str(BASE_DIR / "data" / "lvl_img_meow"),
+            initialdir=str(BASE_DIR / "data"),
             filetypes=[
                 ("Images", "*.png *.jpg *.jpeg *.gif"),
                 ("All files", "*"),

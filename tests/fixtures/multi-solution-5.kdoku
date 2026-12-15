@@ -1,0 +1,13 @@
+# generated fixture: every row is its own color, so many solutions exist
+format knotdoku-level
+version 1
+id fixture-multi-5
+size 5
+regions any
+
+colors
+AAAAA
+BBBBB
+CCCCC
+DDDDD
+EEEEE

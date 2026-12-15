@@ -133,12 +133,12 @@ The human solver is the source of truth for difficulty and hints. Its full solve
 - **D8.X**: at most X guessed placements per branch, including the root hypothesis; forced placements excluded; all branches must contradict; a solution-found branch is not a contradiction; a capped result is `unknown`.
 - **D8.∞**: exhaustive; reports `unique/none/multiple/unknown`.
 
-Solver tests cover D0–D8 on the example and translated levels, direct cluster construction, D8.1/D8.2/D8.3 contradictions, hint stepping, contradiction handling, and a small differential soundness check against the exhaustive oracle.
+Solver tests cover D0–D8 on the example and generated fixtures, direct cluster construction, D8.1/D8.2/D8.3 contradictions, hint stepping, contradiction handling, and a small differential soundness check against the exhaustive oracle.
 
 ## 4. Rating tests
 
 - `src/core/rating.ts` with `RATING_VERSION`.
-- Example -> D0; translated levels -> expected D3/D6; multi-solution fixture -> unrated.
+- Example -> D0; generated fixtures -> expected D1/D3/D6; multi-solution fixture -> unrated.
 - Capped/unknown D8 search -> unknown, not maximum.
 - Fixed solver version + fixed level -> fixed rating.
 - Capped solver at `k` solves a rating-`k` level; capped solver at `k−1` does not, for test fixtures.
@@ -161,13 +161,15 @@ Solver tests cover D0–D8 on the example and translated levels, direct cluster 
 
 ## 6. Reference corpus
 
-The Meowdoku images in `data/lvl_img_meow/` are reference/test material:
+Local (git-ignored) reference images in `data/lvl_img_meow/` are not shipped
+and are not used by the bundled app. Current tests use:
 
 - file names are level IDs plus `S`/`N`;
 - at least one 8×8 and several 10×10;
-- translated `.kdoku` levels are under `levels/`;
+- bundled `.kdoku` levels are under `levels/` (currently `example-5.kdoku`);
+- generated/self-made fixtures are under `tests/fixtures/`;
 - `tests/core/corpus.test.ts` validates every bundled level as unique;
-- `levels/meow7.kdoku` is an intentionally multi-solution fixture and is excluded from the official list;
+- `tests/fixtures/multi-solution-5.kdoku` is an intentionally multi-solution fixture;
 - do not ship third-party assets;
 - use the `S` images for pins/solutions where available.
 
