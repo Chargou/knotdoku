@@ -11,7 +11,12 @@ import type { SaveMode, SaveState } from '../core/save';
 import type { BundledLevel } from '../data/bundledLevels';
 import { createBoard } from './board';
 import { generateLevel } from './generate-client';
-import type { Difficulty, GeneratedLevel, GenerationHandle } from './generate-client';
+import type {
+  Difficulty,
+  GeneratedLevel,
+  GenerationHandle,
+  GenerationResume,
+} from './generate-client';
 import { icon } from './icons';
 import type { IconName } from './icons';
 import { GameSession } from './session';
@@ -82,7 +87,7 @@ interface BundledInfo {
 interface CancelledGeneration {
   readonly size: number;
   readonly difficulty: Difficulty;
-  readonly seed?: number;
+  readonly resume: GenerationResume;
 }
 
 interface GenerationState {
@@ -90,7 +95,6 @@ interface GenerationState {
   readonly label: string;
   readonly size: number;
   readonly difficulty: Difficulty;
-  seed?: number;
   attempt: number;
   elapsedMs: number;
 }
@@ -602,6 +606,14 @@ export function mountApp(
   const isWrongPin = (row: number, column: number): boolean =>
     wrongPinSet().has(`${row},${column}`);
 
+  const renderAfterMove = (hadHint: boolean): void => {
+    if (hadHint) {
+      render(true);
+    } else {
+      updateBoardAfterMove();
+    }
+  };
+
   const applyAt = (
     row: number,
     column: number,
@@ -610,6 +622,7 @@ export function mountApp(
   ): void => {
     if (session === undefined) return;
     if (Date.now() - lastGestureAt < 350) return;
+    const hadHint = hintStep !== null;
     const mode = modeOverride ?? defaultMode;
     session.setMode(mode);
     clearTransient();
@@ -617,7 +630,7 @@ export function mountApp(
     const result = session.applyWithAuto(row, column, alternate, autoTier);
     session.setMode(defaultMode);
     if (!result.changed) {
-      render(true);
+      renderAfterMove(hadHint);
       return;
     }
     if (isWrongPin(row, column)) {
@@ -633,11 +646,12 @@ export function mountApp(
         `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`,
       );
     }
-    render(true);
+    renderAfterMove(hadHint);
   };
 
   const paintAt = (row: number, column: number, modeOverride?: ActionMode): void => {
     if (session === undefined) return;
+    const hadHint = hintStep !== null;
     const mode = modeOverride ?? defaultMode;
     session.setMode(mode);
     clearTransient();
@@ -645,7 +659,7 @@ export function mountApp(
     const result = session.paintWithAuto(row, column, autoTier);
     session.setMode(defaultMode);
     if (!result.changed) {
-      render(true);
+      renderAfterMove(hadHint);
       return;
     }
     if (isWrongPin(row, column)) {
@@ -661,7 +675,43 @@ export function mountApp(
         `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`,
       );
     }
-    render(true);
+    renderAfterMove(hadHint);
+  };
+
+  const paintStrokeAt = (row: number, column: number): void => {
+    if (session === undefined) return;
+    session.setMode(defaultMode);
+    cursor = { row, column };
+    session.paintWithAuto(row, column, null);
+    session.setMode(defaultMode);
+    if (renderedBoard !== undefined) {
+      renderedBoard.update({
+        state: session.state,
+        cursor,
+        conflicts: session.conflicts,
+        wrongPinCells: wrongPinSet(),
+      });
+    }
+  };
+
+  const finishStroke = (): void => {
+    if (session === undefined) return;
+    const autoResult = autoTier === null ? undefined : session.autoApply(autoTier);
+    session.endStroke();
+    if (isWrongPin(cursor.row, cursor.column)) {
+      setWarning('That pin is not in the solution.');
+    } else if (session.solved) {
+      setNotice('Solved.');
+    } else if (session.conflicts.length > 0) {
+      setNotice(`Conflict: ${conflictSummary(session.conflicts)}.`);
+    } else if (autoResult?.autoStatus === 'contradiction') {
+      setNotice('Auto-apply reached a contradiction.');
+    } else if (autoResult !== undefined && autoResult.autoSteps.length > 0) {
+      setNotice(
+        `Auto-applied ${autoResult.autoSteps.length} step${autoResult.autoSteps.length === 1 ? '' : 's'}.`,
+      );
+    }
+    updateBoardAfterMove();
   };
 
   const moveCursor = (rowDelta: number, columnDelta: number): void => {
@@ -927,18 +977,29 @@ export function mountApp(
     });
   };
 
-  const startGeneration = (size: number, difficulty: Difficulty, seed?: number): void => {
+  interface GenerationStartOptions {
+    readonly seed?: number;
+    readonly explicit?: boolean;
+    readonly resume?: GenerationResume;
+  }
+
+  const startGeneration = (
+    size: number,
+    difficulty: Difficulty,
+    options: GenerationStartOptions = {},
+  ): void => {
     cancelledGeneration = undefined;
     const label = `${size}×${size} · ${capitalize(difficulty)}`;
     const handle = generateLevel({
       size,
       difficulty,
-      ...(seed === undefined ? {} : { seed }),
+      ...(options.seed === undefined ? {} : { seed: options.seed }),
+      ...(options.explicit === true ? { explicit: true } : {}),
+      ...(options.resume === undefined ? {} : { resume: options.resume }),
       onProgress: (progress) => {
         if (generation?.handle !== handle) return;
         generation.attempt = progress.attempt;
         generation.elapsedMs = progress.elapsedMs;
-        generation.seed = progress.seed;
         updateGenerationProgress();
       },
     });
@@ -986,7 +1047,7 @@ export function mountApp(
     cancelledGeneration = {
       size: generation.size,
       difficulty: generation.difficulty,
-      ...(generation.seed === undefined ? {} : { seed: generation.seed + 1009 }),
+      resume: generation.handle.snapshot(),
     };
     generation.handle.cancel();
     generation = undefined;
@@ -1150,32 +1211,90 @@ export function mountApp(
     return toolbar;
   };
 
+  const updateStatusRow = (): void => {
+    const previous = root.querySelector('.status-row');
+    if (previous === null) return;
+    const row = createElement('div', 'status-row');
+    row.append(renderStatus(), renderHintDetail());
+    previous.replaceWith(row);
+  };
+
+  const updateToolbarState = (): void => {
+    const undoButton = root.querySelector<HTMLButtonElement>('button[aria-label="Undo"]');
+    if (undoButton !== null) undoButton.disabled = session?.canUndo !== true;
+    const redoButton = root.querySelector<HTMLButtonElement>('button[aria-label="Redo"]');
+    if (redoButton !== null) redoButton.disabled = session?.canRedo !== true;
+  };
+
+  const triggerCelebration = (): void => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true) return;
+    const board = root.querySelector<HTMLElement>('.board');
+    if (board === null || session === undefined) return;
+    const size = session.level.puzzle.size;
+    const rect = board.getBoundingClientRect();
+    for (const old of document.querySelectorAll('.solve-celebration')) {
+      old.remove();
+    }
+    const layer = createElement('div', 'solve-celebration');
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.left = `${rect.left + 2}px`;
+    layer.style.top = `${rect.top + 2}px`;
+    layer.style.width = `${Math.max(0, rect.width - 4)}px`;
+    layer.style.height = `${Math.max(0, rect.height - 4)}px`;
+    layer.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+    layer.style.gridTemplateRows = `repeat(${size}, minmax(0, 1fr))`;
+    const center = (size - 1) / 2;
+    let maxDelay = 0;
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        const cell = createElement('span', 'solve-celebration-cell');
+        const delay = Math.round(Math.hypot(row - center, column - center) * 90);
+        maxDelay = Math.max(maxDelay, delay);
+        cell.style.setProperty('--solve-delay', `${delay}ms`);
+        layer.append(cell);
+      }
+    }
+    document.body.append(layer);
+    window.setTimeout(() => layer.remove(), maxDelay + 900);
+  };
+
+  const syncCelebration = (): void => {
+    const solved = session?.solved === true;
+    if (solved && !wasSolved) {
+      triggerCelebration();
+    }
+    wasSolved = solved;
+  };
+
+  const updateBoardAfterMove = (): void => {
+    if (session === undefined) return;
+    if (renderedBoard === undefined) {
+      render(true);
+      return;
+    }
+    renderedBoard.update({
+      state: session.state,
+      cursor,
+      conflicts: session.conflicts,
+      wrongPinCells: wrongPinSet(),
+    });
+    updateStatusRow();
+    updateToolbarState();
+    syncCelebration();
+    autoSave();
+  };
+
   const renderMain = (): HTMLElement => {
     const main = createElement('main', 'board-area');
     if (session !== undefined) {
-      const wrongPinCells = new Set<string>();
-      const solution = session.level.solution;
-      if (checkPins && solution !== undefined) {
-        const size = session.level.puzzle.size;
-        for (let row = 0; row < size; row += 1) {
-          for (let column = 0; column < size; column += 1) {
-            if (session.state.cells[row * size + column] === 'pin' && solution[row] !== column) {
-              wrongPinCells.add(`${row},${column}`);
-            }
-          }
-        }
-      }
-      const celebrate = session.solved && !wasSolved;
-      wasSolved = session.solved;
       renderedBoard = createBoard({
         level: session.level,
         state: session.state,
         cursor,
         conflicts: session.conflicts,
         hintStep,
-        wrongPinCells,
+        wrongPinCells: wrongPinSet(),
         colorblind,
-        celebrate,
         onApply: applyAt,
         onMove: moveCursor,
         onFocus: (row, column) => {
@@ -1186,14 +1305,14 @@ export function mountApp(
         },
         onDragStart: () => {
           session?.beginStroke();
+          clearTransient();
+          root.querySelector('.ghost-board')?.remove();
         },
         onDragPaint: (row, column) => {
-          paintAt(row, column);
+          paintStrokeAt(row, column);
         },
         onDragEnd: () => {
-          if (session?.endStroke() === true) {
-            render(false);
-          }
+          finishStroke();
         },
         onBoardPointerDown: () => {
           document.body.classList.add(CURSOR_HIDDEN_CLASS);
@@ -1297,7 +1416,7 @@ export function mountApp(
         `Continue cancelled ${cancelled.size} by ${cancelled.size} ${cancelled.difficulty} generation`,
       );
       continueRow.addEventListener('click', () =>
-        startGeneration(cancelled.size, cancelled.difficulty, cancelled.seed),
+        startGeneration(cancelled.size, cancelled.difficulty, { resume: cancelled.resume }),
       );
       body.append(continueRow);
     }
@@ -1392,7 +1511,9 @@ export function mountApp(
       startGeneration(
         sizeValue,
         difficulty.value as Difficulty,
-        seedValue !== undefined && Number.isFinite(seedValue) ? seedValue : undefined,
+        seedValue !== undefined && Number.isFinite(seedValue)
+          ? { seed: seedValue, explicit: true }
+          : {},
       );
     });
 
@@ -1752,6 +1873,7 @@ export function mountApp(
     const overlayElement = renderOverlay();
     if (overlayElement !== null) app.append(overlayElement);
     root.replaceChildren(app);
+    syncCelebration();
 
     if (overlayElement !== null) {
       const focusable = overlayElement.querySelector<HTMLElement>(

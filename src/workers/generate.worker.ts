@@ -5,31 +5,24 @@ import type { SolverTier } from '../core/solver';
 
 export type Difficulty = 'easy' | 'tricky' | 'hard' | 'expert';
 
-export interface GenerateRequest {
+export interface AttemptRequest {
+  readonly type: 'attempt';
+  readonly id: number;
   readonly size: number;
   readonly difficulty: Difficulty;
-  readonly seed?: number;
-}
-
-export interface GenerateProgress {
-  readonly type: 'progress';
-  readonly attempt: number;
   readonly seed: number;
-  readonly elapsedMs: number;
+  readonly maxWork?: number;
 }
 
-export interface GenerateDone {
-  readonly type: 'done';
-  readonly text: string;
-  readonly rating: string;
+export interface AttemptResult {
+  readonly type: 'attempt';
+  readonly id: number;
   readonly seed: number;
-  readonly attempts: number;
-}
-
-export interface GenerateFailed {
-  readonly type: 'failed';
-  readonly reason: string;
-  readonly attempts: number;
+  readonly status: 'found' | 'failed';
+  readonly text?: string;
+  readonly rating?: string;
+  readonly work: number;
+  readonly reason?: string;
 }
 
 const TARGET_TIER: Record<Difficulty, SolverTier> = {
@@ -46,68 +39,52 @@ const MAX_TIER: Record<Difficulty, number> = {
   expert: 9,
 };
 
-const BUDGET_MS: Record<Difficulty, number> = {
-  easy: 30_000,
-  tricky: 60_000,
-  hard: 180_000,
-  expert: 600_000,
-};
-
 const scope = self as unknown as {
   postMessage: (message: unknown) => void;
-  onmessage: ((event: MessageEvent<GenerateRequest>) => void) | null;
+  onmessage: ((event: MessageEvent<AttemptRequest>) => void) | null;
 };
 
 scope.onmessage = (event) => {
   const request = event.data;
-  const started = performance.now();
-  const baseSeed = request.seed ?? Math.floor(Math.random() * 1_000_000) + 1;
-  const budget = BUDGET_MS[request.difficulty];
-  let attempts = 0;
-
-  for (let index = 0; ; index += 1) {
-    const elapsed = performance.now() - started;
-    if (elapsed > budget) {
-      const failed: GenerateFailed = {
-        type: 'failed',
-        reason: `No ${request.difficulty} level found within ${Math.round(budget / 1000)}s.`,
-        attempts,
-      };
-      scope.postMessage(failed);
-      return;
-    }
-    attempts += 1;
-    const seed = baseSeed + index * 1009;
-    const progress: GenerateProgress = {
-      type: 'progress',
-      attempt: attempts,
-      seed,
-      elapsedMs: elapsed,
-    };
-    scope.postMessage(progress);
-
-    const result = generateRated({
-      size: request.size,
-      seed,
-      targetTier: TARGET_TIER[request.difficulty],
-      rateResult: true,
-    });
-    if (result.status !== 'found' || result.level === undefined || result.rating === undefined) {
-      continue;
-    }
+  const result = generateRated({
+    size: request.size,
+    seed: request.seed,
+    targetTier: TARGET_TIER[request.difficulty],
+    rateResult: true,
+    ...(request.maxWork === undefined ? {} : { maxWork: request.maxWork }),
+  });
+  const work = result.metrics.work ?? 0;
+  let found =
+    result.status === 'found' && result.level !== undefined && result.rating !== undefined;
+  let reason = result.reason;
+  if (found && result.rating !== undefined) {
     const score = ratingScore(result.rating);
     if (score > MAX_TIER[request.difficulty] && !result.rating.max) {
-      continue;
+      found = false;
+      reason = `rating ${score} is above the selected difficulty`;
     }
-    const id = `generated-${request.size}-${request.difficulty}-${seed}`;
-    const done: GenerateDone = {
-      type: 'done',
+  }
+  if (found && result.level !== undefined && result.rating !== undefined) {
+    const id = `generated-${request.size}-${request.difficulty}-${request.seed}`;
+    const response: AttemptResult = {
+      type: 'attempt',
+      id: request.id,
+      seed: request.seed,
+      status: 'found',
       text: serializeLevel(result.level, id),
       rating: result.rating.max ? 'max' : String(result.rating.rating),
-      seed,
-      attempts,
+      work,
     };
-    scope.postMessage(done);
-    return;
+    scope.postMessage(response);
+  } else {
+    const response: AttemptResult = {
+      type: 'attempt',
+      id: request.id,
+      seed: request.seed,
+      status: 'failed',
+      work,
+      ...(reason === undefined ? {} : { reason }),
+    };
+    scope.postMessage(response);
   }
 };

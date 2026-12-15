@@ -1,10 +1,5 @@
-import type {
-  Difficulty,
-  GenerateDone,
-  GenerateFailed,
-  GenerateProgress,
-  GenerateRequest,
-} from '../workers/generate.worker';
+import { deriveSeed } from '../core/generator';
+import type { AttemptRequest, AttemptResult, Difficulty } from '../workers/generate.worker';
 
 export type { Difficulty };
 
@@ -15,69 +10,368 @@ export interface GeneratedLevel {
   readonly attempts: number;
 }
 
+export interface GenerationProgress {
+  readonly type: 'progress';
+  readonly attempt: number;
+  readonly seed: number;
+  readonly elapsedMs: number;
+}
+
+export type GenerationResume =
+  | {
+      readonly mode: 'random';
+      readonly baseSeed: number;
+      readonly streamAttempts: readonly number[];
+    }
+  | { readonly mode: 'explicit'; readonly baseSeed: number; readonly round: number };
+
+export interface GenerationOptions {
+  readonly size: number;
+  readonly difficulty: Difficulty;
+  readonly seed?: number;
+  readonly explicit?: boolean;
+  readonly resume?: GenerationResume;
+  readonly onProgress?: (progress: GenerationProgress) => void;
+}
+
 export interface GenerationHandle {
   readonly promise: Promise<GeneratedLevel>;
   readonly cancel: () => void;
+  readonly snapshot: () => GenerationResume;
 }
 
-export interface GenerationOptions extends GenerateRequest {
-  readonly onProgress?: (progress: GenerateProgress) => void;
+const BUDGET_MS: Record<Difficulty, number> = {
+  easy: 30_000,
+  tricky: 60_000,
+  hard: 180_000,
+  expert: 600_000,
+};
+
+const HEDGE_DELAY_MS = 1_500;
+const EXPLICIT_STREAMS = 2;
+const EXPLICIT_MAX_ROUNDS = 60;
+const PROGRESS_INTERVAL_MS = 250;
+
+const SIZE_WORK_BASE: Record<number, number> = {
+  5: 50_000,
+  6: 100_000,
+  7: 250_000,
+  8: 500_000,
+  9: 1_000_000,
+  10: 2_000_000,
+  11: 6_000_000,
+  12: 18_000_000,
+  13: 45_000_000,
+  14: 120_000_000,
+};
+
+const DIFFICULTY_WORK_FACTOR: Record<Difficulty, number> = {
+  easy: 1,
+  tricky: 1,
+  hard: 1.5,
+  expert: 2,
+};
+
+function sizeWorkBase(size: number): number {
+  const exact = SIZE_WORK_BASE[size];
+  if (exact !== undefined) {
+    return exact;
+  }
+  if (size < 5) return 50_000;
+  return 120_000_000 * Math.pow(size / 14, 3);
+}
+
+/** Deterministic work budget per attempt; escalates slowly for later attempts. */
+export function workBudgetFor(size: number, difficulty: Difficulty, phase: number): number {
+  const base = sizeWorkBase(size) * DIFFICULTY_WORK_FACTOR[difficulty];
+  return Math.round(base * (1 + Math.floor(Math.max(0, phase) / 3)));
+}
+
+function isCoarsePointer(): boolean {
+  try {
+    return window.matchMedia?.('(pointer: coarse)').matches === true;
+  } catch {
+    return false;
+  }
+}
+
+function randomWorkers(): number {
+  if (isCoarsePointer()) return 2;
+  const cores =
+    typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
+      ? navigator.hardwareConcurrency
+      : 2;
+  return Math.min(4, Math.max(2, cores - 1));
 }
 
 export function generateLevel(options: GenerationOptions): GenerationHandle {
+  const resume = options.resume;
+  const explicit =
+    resume !== undefined
+      ? resume.mode === 'explicit'
+      : options.explicit === true && options.seed !== undefined;
+  const baseSeed =
+    resume !== undefined
+      ? resume.baseSeed
+      : options.seed !== undefined
+        ? options.seed
+        : Math.floor(Math.random() * 1_000_000) + 1;
+
+  const snapshot = (): GenerationResume => {
+    if (explicit) {
+      return { mode: 'explicit', baseSeed, round: nextRound };
+    }
+    return {
+      mode: 'random',
+      baseSeed,
+      streamAttempts: randomStreams.length > 0 ? randomStreams.map((s) => s.nextAttempt) : [0],
+    };
+  };
+
+  let settled = false;
+  let attemptsStarted = 0;
+  let lastSeed = baseSeed;
+  let nextId = 1;
+  const workers: Worker[] = [];
+  const pending = new Map<number, { worker: Worker; handle: (result: AttemptResult) => void }>();
+  const timers: number[] = [];
+  let intervalTimer: number | null = null;
+
+  let resolvePromise!: (value: GeneratedLevel) => void;
+  let rejectPromise!: (reason: Error) => void;
+  const promise = new Promise<GeneratedLevel>((resolve, reject) => {
+    resolvePromise = resolve;
+    rejectPromise = reject;
+  });
+
+  interface RandomStream {
+    readonly streamIndex: number;
+    readonly worker: Worker;
+    nextAttempt: number;
+  }
+  const randomStreams: RandomStream[] = [];
+  let nextStreamIndex = 0;
+  let nextRound = 0;
+
   if (typeof Worker === 'undefined') {
     return {
       promise: Promise.reject(new Error('This browser does not support background generation.')),
       cancel: () => undefined,
+      snapshot,
     };
   }
 
-  const worker = new Worker(new URL('../workers/generate.worker.ts', import.meta.url), {
-    type: 'module',
-  });
-  let settled = false;
+  const startedAt = performance.now();
 
-  const promise = new Promise<GeneratedLevel>((resolve, reject) => {
-    worker.addEventListener('message', (event: MessageEvent<unknown>) => {
-      const message = event.data as GenerateProgress | GenerateDone | GenerateFailed;
-      if (message.type === 'progress') {
-        options.onProgress?.(message);
-        return;
-      }
-      settled = true;
+  const reportProgress = (): void => {
+    if (settled) return;
+    options.onProgress?.({
+      type: 'progress',
+      attempt: attemptsStarted,
+      seed: lastSeed,
+      elapsedMs: performance.now() - startedAt,
+    });
+  };
+
+  const clearTimers = (): void => {
+    while (timers.length > 0) {
+      const timer = timers.pop();
+      if (timer !== undefined) window.clearTimeout(timer);
+    }
+    if (intervalTimer !== null) {
+      window.clearInterval(intervalTimer);
+      intervalTimer = null;
+    }
+  };
+
+  const terminateWorkers = (): void => {
+    for (const worker of workers) {
       worker.terminate();
-      if (message.type === 'done') {
-        resolve({
-          text: message.text,
-          rating: message.rating,
-          seed: message.seed,
-          attempts: message.attempts,
-        });
-      } else {
-        reject(new Error(message.reason));
-      }
+    }
+    workers.length = 0;
+    pending.clear();
+  };
+
+  const finishFound = (text: string, rating: string, seed: number): void => {
+    if (settled) return;
+    settled = true;
+    clearTimers();
+    terminateWorkers();
+    resolvePromise({ text, rating, seed, attempts: attemptsStarted });
+  };
+
+  const fail = (reason: string): void => {
+    if (settled) return;
+    settled = true;
+    clearTimers();
+    terminateWorkers();
+    rejectPromise(new Error(reason));
+  };
+
+  const spawnWorker = (): Worker => {
+    const worker = new Worker(new URL('../workers/generate.worker.ts', import.meta.url), {
+      type: 'module',
+    });
+    worker.addEventListener('message', (event: MessageEvent<unknown>) => {
+      const message = event.data as AttemptResult;
+      if (message === null || typeof message !== 'object' || message.type !== 'attempt') return;
+      const entry = pending.get(message.id);
+      if (entry === undefined || entry.worker !== worker) return;
+      pending.delete(message.id);
+      entry.handle(message);
     });
     worker.addEventListener('error', (event) => {
       if (settled) return;
-      settled = true;
-      worker.terminate();
-      reject(new Error(event.message || 'Level generation failed.'));
+      fail(event.message || 'Level generation failed.');
     });
-  });
-
-  const request: GenerateRequest = {
-    size: options.size,
-    difficulty: options.difficulty,
-    ...(options.seed === undefined ? {} : { seed: options.seed }),
+    workers.push(worker);
+    return worker;
   };
-  worker.postMessage(request);
+
+  const sendAttempt = (
+    worker: Worker,
+    seed: number,
+    maxWork: number,
+    handle: (result: AttemptResult) => void,
+  ): void => {
+    const id = nextId;
+    nextId += 1;
+    attemptsStarted += 1;
+    lastSeed = seed;
+    pending.set(id, { worker, handle });
+    const request: AttemptRequest = {
+      type: 'attempt',
+      id,
+      size: options.size,
+      difficulty: options.difficulty,
+      seed,
+      maxWork,
+    };
+    worker.postMessage(request);
+    // Defer the first report until generateLevel has returned its handle.
+    queueMicrotask(() => reportProgress());
+  };
+
+  if (options.onProgress !== undefined) {
+    intervalTimer = window.setInterval(reportProgress, PROGRESS_INTERVAL_MS);
+  }
+
+  if (explicit) {
+    const startRound = resume?.mode === 'explicit' ? resume.round : 0;
+    let round = startRound;
+    nextRound = startRound;
+    const roundWorkers = Array.from({ length: EXPLICIT_STREAMS }, () => spawnWorker());
+
+    const runRound = (): void => {
+      if (settled) return;
+      if (round >= EXPLICIT_MAX_ROUNDS) {
+        fail(`No ${options.difficulty} level found within the deterministic search budget.`);
+        return;
+      }
+      const currentRound = round;
+      round += 1;
+      nextRound = round;
+      const maxWork = workBudgetFor(options.size, options.difficulty, currentRound);
+      const results = new Map<number, AttemptResult>();
+      const seeds = roundWorkers.map((_, index) => deriveSeed(baseSeed, index, currentRound));
+      roundWorkers.forEach((worker, index) => {
+        const seed = seeds[index] ?? baseSeed;
+        sendAttempt(worker, seed, maxWork, (result) => {
+          if (settled) return;
+          results.set(index, result);
+          if (results.size < roundWorkers.length) return;
+          let winner: { index: number; result: AttemptResult } | undefined;
+          for (const [workerIndex, candidate] of results) {
+            if (
+              candidate.status !== 'found' ||
+              candidate.text === undefined ||
+              candidate.rating === undefined
+            ) {
+              continue;
+            }
+            if (
+              winner === undefined ||
+              candidate.work < winner.result.work ||
+              (candidate.work === winner.result.work && workerIndex < winner.index)
+            ) {
+              winner = { index: workerIndex, result: candidate };
+            }
+          }
+          if (winner?.result.text !== undefined && winner.result.rating !== undefined) {
+            finishFound(winner.result.text, winner.result.rating, winner.result.seed);
+            return;
+          }
+          runRound();
+        });
+      });
+    };
+
+    runRound();
+  } else {
+    const maxWorkers = randomWorkers();
+
+    const runRandomAttempt = (stream: RandomStream): void => {
+      if (settled) return;
+      const attemptIndex = stream.nextAttempt;
+      stream.nextAttempt += 1;
+      const seed = deriveSeed(baseSeed, stream.streamIndex, attemptIndex);
+      const maxWork = workBudgetFor(options.size, options.difficulty, attemptIndex);
+      sendAttempt(stream.worker, seed, maxWork, (result) => {
+        if (settled) return;
+        if (result.status === 'found' && result.text !== undefined && result.rating !== undefined) {
+          finishFound(result.text, result.rating, result.seed);
+          return;
+        }
+        runRandomAttempt(stream);
+      });
+    };
+
+    const addStream = (streamIndex: number, attemptIndex: number): void => {
+      const worker = spawnWorker();
+      const stream: RandomStream = { streamIndex, worker, nextAttempt: attemptIndex };
+      randomStreams.push(stream);
+      runRandomAttempt(stream);
+      nextStreamIndex = Math.max(nextStreamIndex, streamIndex + 1);
+    };
+
+    const hedge = (): void => {
+      if (settled) return;
+      if (randomStreams.length < maxWorkers) {
+        addStream(nextStreamIndex, 0);
+      }
+      if (randomStreams.length < maxWorkers) {
+        timers.push(window.setTimeout(hedge, HEDGE_DELAY_MS));
+      }
+    };
+
+    if (resume?.mode === 'random' && resume.streamAttempts.length > 0) {
+      resume.streamAttempts.forEach((attemptIndex, streamIndex) => {
+        addStream(streamIndex, attemptIndex);
+      });
+    } else {
+      addStream(0, 0);
+    }
+    if (randomStreams.length < maxWorkers) {
+      timers.push(window.setTimeout(hedge, HEDGE_DELAY_MS));
+    }
+
+    const budgetTimer = window.setTimeout(() => {
+      fail(
+        `No ${options.difficulty} level found within ${Math.round(BUDGET_MS[options.difficulty] / 1000)}s.`,
+      );
+    }, BUDGET_MS[options.difficulty]);
+    timers.push(budgetTimer);
+  }
 
   return {
     promise,
     cancel: () => {
       if (settled) return;
       settled = true;
-      worker.terminate();
+      clearTimers();
+      terminateWorkers();
+      rejectPromise(new Error('Generation cancelled.'));
     },
+    snapshot,
   };
 }

@@ -37,12 +37,19 @@ export interface BoardOptions {
   readonly onDragPaint?: (row: number, column: number) => void;
   readonly onDragEnd?: () => void;
   readonly onBoardPointerDown?: () => void;
-  readonly celebrate?: boolean;
+}
+
+export interface BoardUpdate {
+  readonly state: BoardState;
+  readonly cursor: CellRef;
+  readonly conflicts: readonly Conflict[];
+  readonly wrongPinCells?: ReadonlySet<string>;
 }
 
 export interface RenderedBoard {
   readonly element: HTMLElement;
   readonly focus: () => void;
+  readonly update: (next: BoardUpdate) => void;
 }
 
 interface TouchGesture {
@@ -330,10 +337,17 @@ export function createBoard(options: BoardOptions): RenderedBoard {
   board.setAttribute('aria-colcount', String(size));
   board.setAttribute('aria-label', `Knotdoku board, ${size} by ${size}`);
   board.style.setProperty('--size', String(size));
-  const center = (size - 1) / 2;
-  if (options.celebrate === true) {
-    board.classList.add('celebrating');
-  }
+
+  const cells: HTMLButtonElement[] = [];
+  const labelFor = (
+    row: number,
+    column: number,
+    color: number,
+    status: CellStatus,
+    isConflict: boolean,
+    isWrongPin: boolean,
+  ): string =>
+    `Row ${row + 1}, column ${column + 1}, region ${color + 1}, ${statusLabel(status)}${isConflict ? ', conflict' : ''}${isWrongPin ? ', wrong pin' : ''}`;
 
   let focusTarget: HTMLButtonElement | undefined;
 
@@ -347,11 +361,9 @@ export function createBoard(options: BoardOptions): RenderedBoard {
       cell.setAttribute('role', 'gridcell');
       cell.dataset['row'] = String(row);
       cell.dataset['column'] = String(column);
+      cell.dataset['region'] = String(color);
+      cell.dataset['status'] = status;
       cell.style.setProperty('--region', regionColor(color));
-      if (options.celebrate === true) {
-        const delay = Math.round(Math.hypot(row - center, column - center) * 90);
-        cell.style.setProperty('--solve-delay', `${delay}ms`);
-      }
       cell.style.borderTop =
         row === 0 || color !== colorAt(level.puzzle, row - 1, column)
           ? `1.5px solid ${STRONG_BORDER}`
@@ -362,10 +374,11 @@ export function createBoard(options: BoardOptions): RenderedBoard {
           : `1px solid ${WEAK_BORDER}`;
       cell.style.borderRight = '0';
       cell.style.borderBottom = '0';
+      const isWrongPin = options.wrongPinCells?.has(cellKey(row, column)) === true;
       cell.tabIndex = cursor.row === row && cursor.column === column ? 0 : -1;
       cell.classList.toggle('conflict', isConflict);
       cell.classList.toggle('hint', hintCells.has(cellKey(row, column)));
-      cell.classList.toggle('wrong-pin', options.wrongPinCells?.has(cellKey(row, column)) === true);
+      cell.classList.toggle('wrong-pin', isWrongPin);
       cell.classList.toggle('selected', cursor.row === row && cursor.column === column);
 
       if (options.colorblind === true) {
@@ -382,10 +395,7 @@ export function createBoard(options: BoardOptions): RenderedBoard {
         cell.append(cross);
       }
 
-      cell.setAttribute(
-        'aria-label',
-        `Row ${row + 1}, column ${column + 1}, region ${color + 1}, ${statusLabel(status)}${isConflict ? ', conflict' : ''}${options.wrongPinCells?.has(cellKey(row, column)) === true ? ', wrong pin' : ''}`,
-      );
+      cell.setAttribute('aria-label', labelFor(row, column, color, status, isConflict, isWrongPin));
 
       cell.addEventListener('focus', () => {
         options.onFocus(row, column);
@@ -405,6 +415,7 @@ export function createBoard(options: BoardOptions): RenderedBoard {
       if (cursor.row === row && cursor.column === column) {
         focusTarget = cell;
       }
+      cells.push(cell);
       board.append(cell);
     }
   }
@@ -418,10 +429,56 @@ export function createBoard(options: BoardOptions): RenderedBoard {
     wrap.append(createGhostBoard(level.puzzle, state, hintStep.contradiction));
   }
 
+  const update = (next: BoardUpdate): void => {
+    const nextConflictCells = new Set<string>();
+    for (const conflict of next.conflicts) {
+      for (const ref of conflict.cells) {
+        nextConflictCells.add(cellKey(ref.row, ref.column));
+      }
+    }
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        const index = row * size + column;
+        const cell = cells[index];
+        if (cell === undefined) continue;
+        const color = Number(cell.dataset['region'] ?? '0');
+        const status = next.state.cells[index] ?? 'unknown';
+        const isConflict = nextConflictCells.has(cellKey(row, column));
+        const isWrongPin = next.wrongPinCells?.has(cellKey(row, column)) === true;
+        const selected = next.cursor.row === row && next.cursor.column === column;
+        cell.classList.toggle('conflict', isConflict);
+        cell.classList.toggle('hint', false);
+        cell.classList.toggle('wrong-pin', isWrongPin);
+        cell.classList.toggle('selected', selected);
+        cell.tabIndex = selected ? 0 : -1;
+        if (cell.dataset['status'] !== status) {
+          cell.dataset['status'] = status;
+          cell.querySelector<HTMLElement>(':scope > .pin-icon')?.remove();
+          cell.querySelector<HTMLElement>(':scope > .cross-icon')?.remove();
+          if (status === 'pin') {
+            cell.append(createPinIcon());
+          } else if (status === 'crossed') {
+            const cross = createElement('span', 'cross-icon');
+            cross.setAttribute('aria-hidden', 'true');
+            cell.append(cross);
+          }
+        }
+        cell.setAttribute(
+          'aria-label',
+          labelFor(row, column, color, status, isConflict, isWrongPin),
+        );
+        if (selected) {
+          focusTarget = cell;
+        }
+      }
+    }
+  };
+
   return {
     element: wrap,
     focus: () => {
       focusTarget?.focus();
     },
+    update,
   };
 }

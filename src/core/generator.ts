@@ -17,6 +17,8 @@ export interface GeneratorOptions {
   readonly maxMoves?: number;
   readonly maxPlacements?: number;
   readonly rateResult?: boolean;
+  /** Deterministic work budget for one generation seed (optional). */
+  readonly maxWork?: number;
 }
 
 export interface TargetedGeneratorOptions extends GeneratorOptions {
@@ -45,6 +47,24 @@ export interface GeneratorMetrics {
   readonly initialRainbow: number;
   readonly finalRainbow: number;
   readonly oracleNodes?: number;
+  readonly work?: number;
+}
+
+interface WorkCounter {
+  readonly limit: number | undefined;
+  used: number;
+  exceeded: boolean;
+}
+
+function createWork(limit?: number): WorkCounter {
+  return { limit, used: 0, exceeded: false };
+}
+
+function chargeWork(work: WorkCounter, units: number): void {
+  work.used += Math.max(0, units);
+  if (work.limit !== undefined && work.used > work.limit) {
+    work.exceeded = true;
+  }
 }
 
 export interface GeneratorResult {
@@ -70,6 +90,28 @@ function mulberry32(seed: number): Rng {
     value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
     return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
   };
+}
+
+function mix32(value: number): number {
+  let z = (value + 0x9e3779b9) >>> 0;
+  z = Math.imul(z ^ (z >>> 16), 0x21f0aaad) >>> 0;
+  z = Math.imul(z ^ (z >>> 15), 0x735a2d97) >>> 0;
+  return (z ^ (z >>> 15)) >>> 0;
+}
+
+/** Deterministic 32-bit seed derivation; avoids arithmetic overlaps between streams. */
+export function deriveSeed(base: number, ...parts: number[]): number {
+  let value = (base >>> 0) ^ 0x9e3779b9;
+  for (const part of parts) {
+    value = mix32((value ^ Math.imul((part >>> 0) + 1, 0x85ebca6b)) >>> 0);
+  }
+  return value >>> 0;
+}
+
+function rateWithWork(puzzle: Puzzle, work: WorkCounter): RatingResult {
+  const rating = rate(puzzle, { assumeUnique: true });
+  chargeWork(work, 1 + rating.steps.length);
+  return rating;
 }
 
 function randomInt(rng: Rng, limit: number): number {
@@ -1014,6 +1056,7 @@ function repairTargeted(
   solution: readonly number[],
   maxMoves: number,
   rng: Rng,
+  work: WorkCounter,
 ): TargetedRepairResult {
   const current = colors.map((row) => [...row]);
   const stars = new Set<number>();
@@ -1026,15 +1069,21 @@ function repairTargeted(
 
   let moves = 0;
   let nodes = 0;
-  for (; moves < maxMoves; moves += 1) {
+  for (; moves < maxMoves && !work.exceeded; moves += 1) {
     const puzzle: Puzzle = { size, colors: current, connectivity: 'connected4' };
     const result = solveExhaustiveFast(puzzle, { maxSolutions: 4, maxNodes: 10_000_000 });
     nodes += result.nodes;
+    chargeWork(work, result.nodes + 1);
     if (result.status === 'unique') {
       return { colors: current, status: 'unique', moves, nodes };
     }
-    if (result.status === 'unknown' || result.status === 'none') {
-      return { colors: current, status: result.status, moves, nodes };
+    if (work.exceeded || result.status === 'unknown' || result.status === 'none') {
+      return {
+        colors: current,
+        status: work.exceeded ? 'unknown' : result.status,
+        moves,
+        nodes,
+      };
     }
 
     const alternatives = result.solutions.filter((candidate) => !sameSolution(candidate, solution));
@@ -1052,6 +1101,10 @@ function repairTargeted(
 }
 
 export function generateTargeted(options: TargetedGeneratorOptions): GeneratorResult {
+  return runTargeted(options, createWork(options.maxWork));
+}
+
+function runTargeted(options: TargetedGeneratorOptions, work: WorkCounter): GeneratorResult {
   const size = options.size;
   if (!Number.isInteger(size) || size < 5) {
     return {
@@ -1076,7 +1129,7 @@ export function generateTargeted(options: TargetedGeneratorOptions): GeneratorRe
   let moves = 0;
   let nodes = 0;
 
-  for (; attempts < maxAttempts; attempts += 1) {
+  for (; attempts < maxAttempts && !work.exceeded; attempts += 1) {
     const solution = randomValidSolution(size, rng);
     if (solution === undefined) {
       break;
@@ -1089,10 +1142,13 @@ export function generateTargeted(options: TargetedGeneratorOptions): GeneratorRe
           : seedMode === 'path' || seedMode === 'spiral'
             ? growPathSeed(size, solution, rng, seedMode === 'spiral')
             : growConnectedSeed(size, solution, rng, growthMode, seedMode === 'sprawl');
-    const repaired = repairTargeted(seed, size, solution, maxMoves, rng);
+    const repaired = repairTargeted(seed, size, solution, maxMoves, rng, work);
     moves += repaired.moves;
     nodes += repaired.nodes;
     if (repaired.status !== 'unique') {
+      if (work.exceeded) {
+        break;
+      }
       continue;
     }
 
@@ -1102,7 +1158,7 @@ export function generateTargeted(options: TargetedGeneratorOptions): GeneratorRe
       connectivity: 'connected4',
     };
     const level: Level = { puzzle, solution };
-    const metrics: GeneratorMetrics = {
+    const baseMetrics: GeneratorMetrics = {
       attempts: attempts + 1,
       moves,
       placements: 0,
@@ -1111,10 +1167,19 @@ export function generateTargeted(options: TargetedGeneratorOptions): GeneratorRe
       oracleNodes: nodes,
     };
     if (options.rateResult === true) {
-      const rating = rate(puzzle, { assumeUnique: true });
-      return { status: 'found', level, rating, metrics };
+      const rating = rateWithWork(puzzle, work);
+      return {
+        status: 'found',
+        level,
+        rating,
+        metrics: { ...baseMetrics, work: work.used },
+      };
     }
-    return { status: 'found', level, metrics };
+    return {
+      status: 'found',
+      level,
+      metrics: { ...baseMetrics, work: work.used },
+    };
   }
 
   return {
@@ -1126,8 +1191,11 @@ export function generateTargeted(options: TargetedGeneratorOptions): GeneratorRe
       initialRainbow: 0,
       finalRainbow: 0,
       oracleNodes: nodes,
+      work: work.used,
     },
-    reason: `no unique level found in ${attempts} attempts`,
+    reason: work.exceeded
+      ? 'work budget exceeded'
+      : `no unique level found in ${attempts} attempts`,
   };
 }
 
@@ -1151,8 +1219,9 @@ interface ClimbMove {
  * candidate that would need a higher tier returns `cap + 0.5` instead, so the
  * climb does not pay for D7/D8 work it is not looking for.
  */
-function searchScore(puzzle: Puzzle, cap: SolverTier): number {
+function searchScore(puzzle: Puzzle, cap: SolverTier, work: WorkCounter): number {
   const result = solve(puzzle, createEmptyState(puzzle.size), { maxTier: cap, maxD8Depth: 2 });
+  chargeWork(work, 1 + result.steps.length);
   if (result.status === 'solved') {
     if (result.steps.some((step) => step.technique === 'D8.2')) {
       return 8.2;
@@ -1181,6 +1250,7 @@ function hillClimb(
   rng: Rng,
   annealing: boolean,
   lookahead = 1,
+  work: WorkCounter = createWork(),
 ): HillClimbResult | undefined {
   const solution = level.solution;
   if (solution === undefined) {
@@ -1201,7 +1271,7 @@ function hillClimb(
   }
 
   const colors = level.puzzle.colors.map((row) => [...row]);
-  let score = searchScore(level.puzzle, cap);
+  let score = searchScore(level.puzzle, cap, work);
   let bestLevel: Level = {
     puzzle: { size, colors: colors.map((row) => [...row]), connectivity: 'connected4' },
     solution,
@@ -1210,7 +1280,7 @@ function hillClimb(
   let moves = 0;
   let nodes = 0;
   if (reachesTarget(score)) {
-    const rating = rate(level.puzzle, { assumeUnique: true });
+    const rating = rateWithWork(level.puzzle, work);
     if (reachesTarget(ratingScore(rating))) {
       return { level, rating, moves, nodes, reached: true, bestScore: score };
     }
@@ -1225,16 +1295,17 @@ function hillClimb(
     const puzzle: Puzzle = { size, colors, connectivity: 'connected4' };
     const unique = solveExhaustiveFast(puzzle, { maxNodes: 5_000_000 });
     nodes += unique.nodes;
-    if (unique.status !== 'unique') {
+    chargeWork(work, unique.nodes + 1);
+    if (unique.status !== 'unique' || work.exceeded) {
       colors[move.row]![move.column] = previous;
       return undefined;
     }
-    const candidateScore = searchScore(puzzle, cap);
+    const candidateScore = searchScore(puzzle, cap, work);
     colors[move.row]![move.column] = previous;
     return candidateScore;
   };
 
-  for (let attempt = 0; attempt < maxMoves; attempt += 1) {
+  for (let attempt = 0; attempt < maxMoves && !work.exceeded; attempt += 1) {
     const candidates: ClimbMove[] = [];
     for (let row = 0; row < size; row += 1) {
       for (let column = 0; column < size; column += 1) {
@@ -1270,6 +1341,7 @@ function hillClimb(
       const move = candidates[index];
       if (move === undefined) continue;
       const candidateScore = evaluate(move);
+      if (work.exceeded) break;
       if (candidateScore === undefined) continue;
       if (reachesTarget(candidateScore)) {
         hit = move;
@@ -1290,7 +1362,7 @@ function hillClimb(
         colors: colors.map((row) => [...row]),
         connectivity: 'connected4',
       };
-      const rating = rate(finalPuzzle, { assumeUnique: true });
+      const rating = rateWithWork(finalPuzzle, work);
       if (reachesTarget(ratingScore(rating))) {
         return {
           level: { puzzle: finalPuzzle, solution },
@@ -1303,7 +1375,7 @@ function hillClimb(
       }
       colors[hit.row]![hit.column] = previousColor;
     }
-    if (best === undefined) {
+    if (work.exceeded || best === undefined) {
       continue;
     }
 
@@ -1332,7 +1404,7 @@ function hillClimb(
           colors: colors.map((row) => [...row]),
           connectivity: 'connected4',
         };
-        const rating = rate(finalPuzzle, { assumeUnique: true });
+        const rating = rateWithWork(finalPuzzle, work);
         if (reachesTarget(ratingScore(rating))) {
           return {
             level: { puzzle: finalPuzzle, solution },
@@ -1349,6 +1421,9 @@ function hillClimb(
     }
   }
 
+  if (work.exceeded) {
+    return undefined;
+  }
   return { level: bestLevel, moves, nodes, reached: false, bestScore };
 }
 
@@ -1358,20 +1433,28 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
   const maxCandidates = options.maxCandidates ?? 3;
   const maxHillMoves = options.maxHillMoves ?? 30;
   const seed = options.seed ?? 1;
+  const work = createWork(options.maxWork);
   let attempts = 0;
   let moves = 0;
   let nodes = 0;
 
-  for (let candidateIndex = 0; candidateIndex < maxCandidates; candidateIndex += 1) {
-    const candidate = generateTargeted({
-      size: options.size,
-      seed: seed + candidateIndex * 1009,
-      maxAttempts: options.maxAttempts ?? 6,
-      maxMoves: options.maxMoves ?? 120,
-      growthMode: options.growthMode ?? 'varied',
-      seedMode: options.seedMode ?? 'connected',
-      rateResult: true,
-    });
+  for (
+    let candidateIndex = 0;
+    candidateIndex < maxCandidates && !work.exceeded;
+    candidateIndex += 1
+  ) {
+    const candidate = runTargeted(
+      {
+        size: options.size,
+        seed: deriveSeed(seed, candidateIndex),
+        maxAttempts: options.maxAttempts ?? 6,
+        maxMoves: options.maxMoves ?? 120,
+        growthMode: options.growthMode ?? 'varied',
+        seedMode: options.seedMode ?? 'connected',
+        rateResult: true,
+      },
+      work,
+    );
     attempts += candidate.metrics.attempts;
     nodes += candidate.metrics.oracleNodes ?? 0;
     if (
@@ -1391,22 +1474,30 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
           ...candidate.metrics,
           attempts,
           oracleNodes: nodes,
+          work: work.used,
         },
       };
+    }
+    if (work.exceeded) {
+      break;
     }
 
     let currentLevel = candidate.level;
     const cap = Math.min(8, Math.max(0, Math.ceil(targetScore))) as SolverTier;
-    let currentScore = searchScore(candidate.level.puzzle, cap);
+    let currentScore = searchScore(candidate.level.puzzle, cap, work);
+    if (work.exceeded) {
+      break;
+    }
     const warmRestarts = Math.max(0, options.warmRestarts ?? 2);
-    for (let round = 0; round <= warmRestarts; round += 1) {
+    for (let round = 0; round <= warmRestarts && !work.exceeded; round += 1) {
       const climbed = hillClimb(
         currentLevel,
         targetScore,
         maxHillMoves,
-        mulberry32(seed + candidateIndex * 7919 + round * 104_729),
+        mulberry32(deriveSeed(seed, 100 + candidateIndex, round)),
         options.annealing !== false,
         Math.max(1, options.lookahead ?? 6),
+        work,
       );
       if (climbed === undefined) {
         break;
@@ -1429,6 +1520,7 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
             initialRainbow: 0,
             finalRainbow: 1,
             oracleNodes: nodes,
+            work: work.used,
           },
         };
       }
@@ -1449,7 +1541,8 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
       initialRainbow: 0,
       finalRainbow: 0,
       oracleNodes: nodes,
+      work: work.used,
     },
-    reason: `no level reached rating ${targetScore}`,
+    reason: work.exceeded ? 'work budget exceeded' : `no level reached rating ${targetScore}`,
   };
 }

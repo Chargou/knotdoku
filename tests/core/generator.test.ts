@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  deriveSeed,
   generateConnected,
   generateRated,
   generateRowBand,
@@ -209,6 +210,46 @@ describe('row-band generator prototype', () => {
     expect(validation.ok).toBe(true);
     expect(validation.uniqueness?.status).toBe('unique');
     expect(result.rating.status).toBe('rated');
+  });
+
+  it('derives deterministic, non-overlapping seed streams', () => {
+    expect(deriveSeed(123, 0, 1)).toBe(deriveSeed(123, 0, 1));
+    expect(deriveSeed(123, 0, 0)).not.toBe(deriveSeed(124, 0, 0));
+    expect(deriveSeed(123, 0, 1)).not.toBe(deriveSeed(123, 2, 0));
+    expect(deriveSeed(123, 0, 0)).not.toBe(deriveSeed(123 + 1009, 0, 0));
+
+    const seeds = new Set<number>();
+    for (let base = 0; base < 5; base += 1) {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        for (let candidate = 0; candidate < 3; candidate += 1) {
+          seeds.add(deriveSeed(base, attempt, candidate));
+        }
+      }
+    }
+    expect(seeds.size).toBe(5 * 5 * 3);
+  });
+
+  it('stops a seed deterministically at its work budget', () => {
+    const first = generateRated({
+      size: 9,
+      seed: 7,
+      targetTier: 3,
+      maxWork: 1000,
+      rateResult: true,
+    });
+    const second = generateRated({
+      size: 9,
+      seed: 7,
+      targetTier: 3,
+      maxWork: 1000,
+      rateResult: true,
+    });
+
+    expect(first.status).toBe('failed');
+    expect(first.reason).toBe('work budget exceeded');
+    expect(first.metrics.work).toBeGreaterThan(1000);
+    expect(second.reason).toBe(first.reason);
+    expect(second.metrics.work).toBe(first.metrics.work);
   });
 
   it('is deterministic for a fixed seed', () => {

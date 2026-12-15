@@ -376,12 +376,14 @@ body.cursor-hidden .cell.selected {
   z-index: auto;
 }
 
-.board.celebrating .cell::after {
-  content: '';
-  position: absolute;
-  inset: -2%;
-  z-index: 1;
+.solve-celebration {
+  position: fixed;
+  z-index: 5;
+  display: grid;
   pointer-events: none;
+}
+
+.solve-celebration-cell {
   border-radius: 12%;
   background: radial-gradient(
     circle,

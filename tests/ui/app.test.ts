@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountApp } from '../../src/ui/app';
 import { bundledLevels } from '../../src/data/bundledLevels';
 import { parseLevel } from '../../src/core/level';
+import { GameSession } from '../../src/ui/session';
 import { createEmptyState } from '../../src/core/model';
 import { solve } from '../../src/core/solver';
 import type { Step } from '../../src/core/solver';
@@ -63,28 +64,10 @@ class FakeWorker {
 
   postMessage(message: unknown): void {
     FakeWorker.requests.push(message);
-    const request = message as { seed?: number };
-    queueMicrotask(() => {
-      if (this.terminated) return;
-      this.emit('message', {
-        data: {
-          type: 'progress',
-          attempt: 1,
-          seed: request.seed ?? 12345,
-          elapsedMs: 10,
-        },
-      });
-    });
   }
 
   terminate(): void {
     this.terminated = true;
-  }
-
-  private emit(type: string, event: unknown): void {
-    for (const listener of this.listeners.get(type) ?? []) {
-      listener(event);
-    }
   }
 }
 
@@ -485,6 +468,35 @@ describe('mountApp', () => {
     throw new Error('did not reach the contradiction step');
   });
 
+  it('runs auto once at the end of a mouse drag and undoes the stroke', () => {
+    window.localStorage.setItem('knotdoku.autoTier', '0');
+    const meow7 = bundledLevels.find((level) => level.id === 'meow7correct');
+    if (meow7 === undefined) throw new Error('meow7correct level is not bundled');
+    const spy = vi.spyOn(GameSession.prototype, 'autoApply');
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      mountApp(root, [meow7]);
+      spy.mockClear();
+
+      buttonByLabel(root, 'Cross').click();
+      const first = cellAt(root, 0, 0);
+      first.dispatchEvent(mousePointer('pointerdown', 10, 10));
+      cellAt(root, 0, 3).dispatchEvent(mousePointer('pointermove', 400, 10));
+      expect(root.querySelectorAll('.cross-icon')).toHaveLength(4);
+      cellAt(root, 0, 3).dispatchEvent(mousePointer('pointerup', 400, 10));
+
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(cellAt(root, 0, 0)).toBe(first);
+      expect(root.querySelectorAll('.cross-icon')).toHaveLength(4);
+
+      buttonByLabel(root, 'Undo').click();
+      expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('paints with a mouse drag', () => {
     const root = document.createElement('div');
     document.body.append(root);
@@ -542,12 +554,48 @@ describe('mountApp', () => {
     buttonByText(root, 'Show solution').click();
     root.querySelector<HTMLButtonElement>('.dialog .primary-button')?.click();
 
-    const board = root.querySelector('.board.celebrating');
-    expect(board).not.toBeNull();
-    const delays = [...root.querySelectorAll<HTMLElement>('.cell')].map((cell) =>
-      cell.style.getPropertyValue('--solve-delay'),
-    );
-    expect(delays.filter((delay) => delay !== '')).toHaveLength(25);
+    const layer = document.body.querySelector<HTMLElement>('.solve-celebration');
+    expect(layer).not.toBeNull();
+    const cells = [...(layer?.querySelectorAll<HTMLElement>('.solve-celebration-cell') ?? [])];
+    expect(cells).toHaveLength(25);
+    expect(cells.every((cell) => cell.style.getPropertyValue('--solve-delay') !== '')).toBe(true);
+    expect(root.querySelector('.board.celebrating')).toBeNull();
+
+    // Later renders/input must not cancel the overlay.
+    cellAt(root, 0, 0).click();
+    openMenu(root);
+    expect(document.body.querySelector('.solve-celebration')).not.toBeNull();
+  });
+
+  it('updates cells in place for a tap', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    const cell = cellAt(root, 0, 0);
+    cell.click();
+    expect(cellAt(root, 0, 0)).toBe(cell);
+    expect(cell.querySelector('.pin-icon')).not.toBeNull();
+    expect(buttonByLabel(root, 'Undo').disabled).toBe(false);
+  });
+
+  it('removes the solve overlay after the wave', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+      openMenu(root);
+      buttonByText(root, 'Show solution').click();
+      root.querySelector<HTMLButtonElement>('.dialog .primary-button')?.click();
+      expect(document.body.querySelector('.solve-celebration')).not.toBeNull();
+
+      vi.advanceTimersByTime(3000);
+      expect(document.body.querySelector('.solve-celebration')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('paints with a drag and undoes the whole stroke at once', () => {
@@ -719,11 +767,12 @@ describe('mountApp', () => {
       continueRow?.click();
 
       expect(FakeWorker.instances).toHaveLength(2);
-      expect(FakeWorker.requests[1]).toMatchObject({
-        size: 7,
-        difficulty: 'easy',
-        seed: 12345 + 1009,
-      });
+      const firstRequest = FakeWorker.requests[0] as { seed: number };
+      const secondRequest = FakeWorker.requests[1] as { seed: number };
+      expect(secondRequest).toMatchObject({ type: 'attempt', size: 7, difficulty: 'easy' });
+      expect(secondRequest.seed).not.toBe(firstRequest.seed);
+
+      buttonByLabel(root, 'Cancel generation').click();
     } finally {
       window.Worker = originalWorker;
     }

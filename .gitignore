@@ -20,3 +20,4 @@ analysis/11x11imgs/
 
 # Cross-platform build outputs.
 artifacts/
+.idea/

@@ -9,11 +9,12 @@
 - M1c is done: device-aware help, settings, manual save/load, automatic localStorage resume, colorblind motifs + region labels, wrong-pin checking, and crossings-only auto-apply.
 - M2a/M2b/M2c are done: human solver D0–D8, hints, rating, maximum classification.
 - M1b real UI is implemented: dark mobile-first shell modeled on the Puzzles app, board with pin/cross switch and D-pad, keyboard/tap/long-press/drag-paint input, hint previews with contradiction ghosts, conflicts, win state, game menu, new-game presets, settings, help, load/save/share, and worker-based level generation.
+- v1.1 fixes are implemented (see `V1.1_FIXES.md`): incremental cell updates and stroke auto batching, solve-wave overlay outside the re-rendered DOM, deterministic seed mixer + work budgets, hedged random generation, and a deterministic explicit-seed portfolio. Explicit seed mappings changed once with the mixer fix.
 - M3a/M3b are in progress: D6 targeting is reliable, D7 corpora exist at 11×11/12×12, parallel seed search is available, and the UI generates in a worker with progress/cancel, and a cancelled generation can be continued from the new-game sheet (the seed sweep resumes at the next attempt). Production packs and contract tests remain.
 - Maximum D8.3+ has never appeared in generated samples; it remains an open constructive problem. D7 is the practical generated ceiling.
 - `scripts/level_editor.py` is a Tkinter level editor for translating reference screenshots.
 - `scripts/render_level.py` renders a level or a folder of levels to PNG previews.
-- Unit/UI tests: 111 passing.
+- Unit/UI tests: 134 passing.
 - `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
 
 ## Tauri / Android
