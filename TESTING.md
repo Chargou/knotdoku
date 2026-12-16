@@ -2,18 +2,20 @@
 
 The solver/generator is the highest-risk part of the project; testing is organized around a fast exhaustive oracle and differential checks against the human solver.
 
+**Current status (v1.1.0):** 123 tests across 13 files pass (`npm test`). Core tests run under Node; UI tests run with `jsdom`. Fixtures live in `tests/fixtures/` and bundled levels in `levels/`.
+
 ## 1. Test layers
 
 ### 1.1 Unit tests
 
-- Level parser and validator.
-- Save-state parser and validator.
+- Level parser, validator, and serializer (`tests/core/level.test.ts`, `validation.test.ts`, `serialize.test.ts`).
+- Save-state parser/validator and bundle matching (`tests/core/save.test.ts`).
 - Cell/unit model and derived invariants.
 - Win/conflict checks.
-- Each solver rule: preconditions, action, soundness, no-op/termination.
-- Rating/ordering.
+- Each solver rule: preconditions, action, soundness, no-op/termination (`tests/core/solver.test.ts`, `d8.test.ts`).
+- Rating/ordering (`tests/core/rating.test.ts`).
 
-### 1.2 Property tests
+### 1.2 Property and differential tests
 
 For random boards and reachable states:
 
@@ -22,6 +24,8 @@ For random boards and reachable states:
 - **Termination**: the escalating solver reaches a fixed point or a defined result in finite steps.
 - **No-op immunity**: a technique that produces no state change is not counted as progress.
 - **Uniqueness equivalence**: for generated levels, a complete sound solve implies uniqueness; a multi-solution level cannot be fully solved.
+
+Current differential tests cover solver step soundness on the example/synthetic levels, generated fixtures in `tests/fixtures/`, and exhaustive-oracle agreement on bundled/generated/multi-solution fixtures. Broader randomized property coverage remains a possible expansion.
 
 Small sizes make exhaustive solution enumeration practical:
 
@@ -39,62 +43,61 @@ Small sizes make exhaustive solution enumeration practical:
 
 A valid placement is a permutation `σ` with `|σ(r+1) − σ(r)| > 1`. The table is the pre-color solution space; color uniqueness reduces it further.
 
-### 1.3 Differential tests
+### 1.3 Differential checks
 
 Run the human solver and the exhaustive oracle on the same levels and states:
 
-- If the human solver fully solves, the oracle must report `unique`.
+- If the human solver fully solves, the oracle must report `unique` (when established).
 - If the oracle reports `multiple`, the human solver must not fully solve without an unsound step.
 - Any disagreement is a soundness/completeness bug.
 
-Differential tests are required for D0–D1 first, then the cluster tiers D2/D4/D5, then D3/D6/D7, then D8.
+Differential coverage spans D0–D1, cluster tiers, D3/D6/D7, and D8 direct/rating tests. Larger randomized differential sweeps remain optional future work.
 
-### 1.4 Golden tests
+### 1.4 Golden/fixture tests
 
-Store small, curated fixtures for:
+Curated fixtures in `tests/fixtures/` cover:
 
-- each rule's minimal positive case;
-- each rule's non-applicable/no-op case;
-- each contradiction type;
-- D2.2/D4.2/D5.2 with a completed line (must not fire);
-- D3 vs D6 vs D7 differences;
-- D8.1/D8.2 boundary and D8.3+ classification;
-- format parsing/validation errors.
+- D1, D3, and D6 unique generated levels (8×8, generated deterministically with seed 1);
+- a deliberately under-constrained multi-solution 5×5 fixture;
+- the bundled `levels/example-5.kdoku` (D0).
+
+Direct tests also cover each rule's minimal/no-op/contradiction cases, D2.2/D4.2/D5.2 completed-line exclusions, D3/D6/D7 differences, D8.1/D8.2 boundaries and D8.3+ classification, and format parsing/validation errors.
 
 ### 1.5 Generator tests
 
-Generator tests cover row-band, connected-growth, wavy/extreme growth modes, and targeted-DFS generators; unique 5×5/7×7/8×8/9×9/11×11 output; small-region emergence; determinism; rating attachment; rating-targeted hill-climb output; and unsupported sizes. For production generation, expand to many seeds and options:
+`tests/core/generator.test.ts` covers row-band, connected-growth, wavy/extreme growth modes, targeted DFS, rated search, uniqueness, determinism, rating attachment, and unsupported sizes. It also covers:
 
-- output is unique (oracle);
-- output has the requested size and connectivity;
-- output rating matches the target policy;
-- determinism for a fixed seed + version;
-- cancellation/continue behavior;
-- no UI blocking (worker);
-- region-size/quality metrics;
-- explicit failure when no level is found within budget.
+- `deriveSeed` determinism and disjointness (no x/x+1009-style arithmetic overlap);
+- deterministic `maxWork` abort behavior and work metrics;
+- generator status/rating outputs.
 
-### 1.6 UI tests (M1b)
+Worker scheduling and client behavior (`tests/ui/generate-client.test.ts`) cover explicit-seed portfolio selection by lowest work with spawn-order tie-break, worker termination, and the single-attempt worker protocol. Cancellation/failure contract tests and broader multi-seed production sweeps remain to be expanded.
 
-- place/cross/undo/redo/restart;
-- primary/secondary mode switch;
-- keyboard-only completion;
+### 1.6 UI tests
+
+`tests/ui/app.test.ts` and `tests/ui/session.test.ts` cover:
+
+- place/cross/undo/redo/restart and primary/secondary mode;
+- keyboard-only completion and cursor movement;
 - conflict highlighting and win detection;
-- hint display, including the D3/D6/D7 ghost contradiction overlay;
-- auto-apply tier selection and grouped undo;
-- file loading and parse errors (level picker and bundle path tested; raw file parse path remains);
-- save/resume and migrations (bundle and localStorage autosave tested; migrations later);
-- colorblind motifs and region labels; ✅
-- crossings-only auto-apply and wrong-pin checking; ✅
-- reduced motion, focus, touch targets, and real-device touch gestures (later).
+- hint display, including the D6 ghost contradiction overlay and hint fallback;
+- auto-apply tier selection, grouped undo, D0 cap, crossings-only behavior;
+- incremental in-place board updates and hint fallback;
+- drag/stroke painting with auto applied once at pointer-up and one undo step;
+- solve celebration overlay appearing, surviving later renders, and cleanup;
+- file loading and parse errors (bundled picker and bundle/raw file paths);
+- save/resume, autosave localStorage, and save bundle validation;
+- colorblind motifs and region labels;
+- wrong-pin checking and generation progress/cancel/continue requests;
+- generation client progress/cancel/continue behavior.
 
-Current tests use `jsdom` for the mounted UI and pure session tests for move/undo/win logic.
+Current UI tests use `jsdom` for mounted app tests and pure session tests for move/undo/win logic. Real-device touch/screen-reader/contrast checks are manual/physical-device work; the v1.1.0 physical-phone pass covered the reported input/rendering/generation issues, and a formal accessibility audit is deferred until an issue is reported.
 
 ## 2. Oracles
 
 ### 2.1 Exhaustive oracle
 
-The primary oracle counts solutions over row permutations with adjacency/color pruning. It returns:
+The primary oracle counts solutions over row permutations with adjacency/color pruning, with a memoized DP fast path in `solveExhaustiveFast`. It returns:
 
 - `unique`;
 - `none`;
@@ -103,7 +106,7 @@ The primary oracle counts solutions over row permutations with adjacency/color p
 
 Use it for:
 
-- M1 level validation;
+- level validation;
 - generation pre-filtering;
 - differential tests;
 - maximum-difficulty work.
@@ -112,11 +115,11 @@ It is not a player-facing difficulty or hint mechanism.
 
 ### 2.2 Brute-force reference
 
-For small `n`, an independent brute-force enumerator can verify the oracle and the rule engine. This is test-only code; it may be less optimized.
+For small `n`, an independent brute-force enumerator can verify the oracle and rule engine. This is test-only code and is not part of the player experience.
 
 ### 2.3 Human solver
 
-The human solver is the source of truth for difficulty and hints. Its full solve is also a uniqueness certificate when it is sound and never accepts a hypothesis-found solution.
+The human solver is the source of truth for difficulty and hints. Its full solve is a uniqueness certificate when sound and when it never accepts a hypothesis-found solution.
 
 ## 3. Rule-specific checks
 
@@ -133,7 +136,7 @@ The human solver is the source of truth for difficulty and hints. Its full solve
 - **D8.X**: at most X guessed placements per branch, including the root hypothesis; forced placements excluded; all branches must contradict; a solution-found branch is not a contradiction; a capped result is `unknown`.
 - **D8.∞**: exhaustive; reports `unique/none/multiple/unknown`.
 
-Solver tests cover D0–D8 on the example and generated fixtures, direct cluster construction, D8.1/D8.2/D8.3 contradictions, hint stepping, contradiction handling, and a small differential soundness check against the exhaustive oracle.
+Solver tests cover D0–D8 on the example and generated fixtures, direct cluster construction, D8.1/D8.2/D8.3 contradictions, hint stepping, contradiction handling, and small differential soundness checks against the exhaustive oracle.
 
 ## 4. Rating tests
 
@@ -151,40 +154,39 @@ Solver tests cover D0–D8 on the example and generated fixtures, direct cluster
 - Valid levels with/without `pins`.
 - Wrong row/column count.
 - Wrong number of colors.
-- Color characters outside base36.
+- Color characters outside base62.
 - Disconnected regions with `connected4` vs `any`.
 - Pins: wrong count, duplicate unit, adjacency, wrong color, invalid shape.
 - `n=1` trivial, `n=2/3` unsolvable, `n=4` allowed-but-not-official, `n=5` official, large `n` warning.
 - Comments/blank lines/whitespace tolerance.
-- Save-state: invalid characters, wrong dimensions, level-hash mismatch, invalid pins.
+- Save-state: invalid characters, wrong dimensions, level-hash mismatch, invalid pins, unsupported versions rejected (no migration).
 - Fuzzing the text parser; no crashes, no `eval`.
 
-## 6. Reference corpus
+## 6. Reference corpus and fixtures
 
-Local (git-ignored) reference images in `data/lvl_img_meow/` are not shipped
-and are not used by the bundled app. Current tests use:
+Local (git-ignored) reference images in `data/lvl_img_meow/` and `data/ui-reference/` are not shipped and are not used by the bundled app. Current tests use:
 
-- file names are level IDs plus `S`/`N`;
-- at least one 8×8 and several 10×10;
-- bundled `.kdoku` levels are under `levels/` (currently `example-5.kdoku`);
-- generated/self-made fixtures are under `tests/fixtures/`;
-- `tests/core/corpus.test.ts` validates every bundled level as unique;
-- `tests/fixtures/multi-solution-5.kdoku` is an intentionally multi-solution fixture;
-- do not ship third-party assets;
-- use the `S` images for pins/solutions where available.
+- bundled `.kdoku` levels under `levels/` (currently only `example-5.kdoku`);
+- self-generated fixtures under `tests/fixtures/` (`generated-d1-8`, `generated-d3-8`, `generated-d6-8`, `multi-solution-5`);
+- `tests/core/corpus.test.ts` validates every bundled level as unique and rejects the multi-solution fixture.
+
+The earlier translated Meowdoku corpus was removed in v1.1.0 for asset licensing; do not ship third-party assets. Use local reference screenshots only for reference/testing and keep them ignored.
 
 ## 7. CI commands
+
+Run locally and in CI:
 
 ```text
 npm run typecheck
 npm run lint
 npm run test
 npm run build
+npm run format:check
 ```
 
-M1a core tests exist under `tests/core/`. Vitest remains configured with `passWithNoTests` so partial milestones do not fail solely because a new test folder is empty.
+`vitest.config.ts` keeps `passWithNoTests: true` for historical partial-milestone checkouts; the current suite has 13 test files / 123 tests. CI also builds Linux, Windows, and Android packages (see `.github/workflows/build.yml`).
 
-## 8. Definition of done for solver work
+## 8. Definition of done for solver/generator work
 
 - All rules documented in `RULES.md`.
 - Every rule has soundness and no-op tests.
@@ -193,3 +195,4 @@ M1a core tests exist under `tests/core/`. Vitest remains configured with `passWi
 - Maximum classification is correct.
 - No false eliminations/placements in property tests.
 - Hints use the human solver and never the exhaustive oracle at lower difficulties.
+- Explicit-seed generation remains deterministic and independent of wall-clock/hardware scheduling.

@@ -6,4 +6,4 @@ Self-generated levels used by the core/UI tests.
   produced deterministically by Knotdoku's own generator (size 8, seed 1).
 - `multi-solution-5.kdoku` is a deliberately under-constrained 5×5 fixture.
 
-They are part of the project and covered by the repository license.
+They are part of the project and covered by the GPL-3.0-or-later repository license.

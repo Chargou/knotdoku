@@ -3,11 +3,18 @@
 Research note for the generated 11×11 D6 sample. These levels are research
 samples, not official/bundled content.
 
+> **Historical note (v1.1.0):** This analysis originally included rows from the
+> translated reference corpus that was bundled at the time. That corpus was
+> removed in v1.1.0 for asset licensing; those rows are kept below as
+> historical measurements and labelled "former reference". Current bundled
+> content is only `levels/example-5.kdoku`; generated sets remain in
+> `analysis/generated-hard/`.
+
 ## Data
 
 - `analysis/generated-hard/11x11-d6/` — 18 generated 11×11 levels, all exactly D6.
-- `analysis/generated-hard/` — 12 earlier D4+/D6 samples at n=9/10/11.
-- `levels/` — the bundled corpus.
+- `analysis/generated-hard/` — earlier D4+/D6 samples at n=9/10/11 (including root/path samples).
+- Former reference corpus (removed in v1.1.0) — 11 levels at n=8/10/11, including one known multi-solution fixture excluded from rating.
 - A 113-level generated baseline at 11×11 across the same seed/growth modes,
   rated D0–D6, used only for comparison.
 
@@ -25,15 +32,15 @@ npm run stats:shape -- --summary
 
 ## Aggregate metrics
 
-| group            | levels | ratings             | min size (median) | max size (median) | <=3 cells (median) | perimeter/cell | leaf ratio | size entropy |
-| ---------------- | -----: | ------------------- | ----------------: | ----------------: | -----------------: | -------------: | ---------: | -----------: |
-| bundled n=10     |      6 | D1:1 D2:3 D3:2      |                 2 |              24.5 |                  2 |           2.01 |       0.24 |         2.04 |
-| bundled n=11     |      3 | D2:1 D6:1 unrated:1 |                 4 |                26 |                  0 |           1.72 |       0.16 |         2.20 |
-| bundled n=8      |      2 | D6:2                |                 2 |              13.5 |                  1 |           1.98 |       0.20 |         1.95 |
-| hard corpus n=10 |      4 | D4:1 D6:3           |                 2 |                28 |                3.5 |           1.67 |       0.21 |         1.96 |
-| hard corpus n=11 |      4 | D4:1 D6:3           |                 1 |              24.5 |                  2 |           1.72 |       0.19 |         2.17 |
-| hard corpus n=9  |      4 | D6:4                |                 1 |              25.5 |                2.5 |           1.84 |       0.18 |         1.85 |
-| hard n=11 D6     |     18 | D6:18               |                 1 |                30 |                  3 |           1.74 |       0.19 |         2.07 |
+| group                 | levels | ratings             | min size (median) | max size (median) | <=3 cells (median) | perimeter/cell | leaf ratio | size entropy |
+| --------------------- | -----: | ------------------- | ----------------: | ----------------: | -----------------: | -------------: | ---------: | -----------: |
+| former reference n=10 |      6 | D1:1 D2:3 D3:2      |                 2 |              24.5 |                  2 |           2.01 |       0.24 |         2.04 |
+| former reference n=11 |      3 | D2:1 D6:1 unrated:1 |                 4 |                26 |                  0 |           1.72 |       0.16 |         2.20 |
+| former reference n=8  |      2 | D6:2                |                 2 |              13.5 |                  1 |           1.98 |       0.20 |         1.95 |
+| hard corpus n=10      |      4 | D4:1 D6:3           |                 2 |                28 |                3.5 |           1.67 |       0.21 |         1.96 |
+| hard corpus n=11      |      4 | D4:1 D6:3           |                 1 |              24.5 |                  2 |           1.72 |       0.19 |         2.17 |
+| hard corpus n=9       |      4 | D6:4                |                 1 |              25.5 |                2.5 |           1.84 |       0.18 |         1.85 |
+| hard n=11 D6          |     18 | D6:18               |                 1 |                30 |                  3 |           1.74 |       0.19 |         2.07 |
 
 ## Finding 1: tiny regions are not a hard-level signature
 
@@ -53,7 +60,7 @@ side effect of multi-source connected growth, not a difficulty lever.
 
 Concrete counterexamples:
 
-- `levels/meow7correct.kdoku` — 11×11 D6, sizes `[26, 27, 8, 4, 7, 5, 6, 13, 6, 8, 11]`, no region below size 4;
+- former reference 11×11 D6 level (removed in v1.1.0) — sizes `[26, 27, 8, 4, 7, 5, 6, 13, 6, 8, 11]`, no region below size 4;
 - `analysis/generated-hard/path-11-D6-wide.kdoku` — generated 11×11 D6, sizes `[18, 21, 8, 12, 10, 11, 17, 5, 8, 5, 6]`, minimum size 5;
 - `analysis/generated-hard/11x11-d6/gen11-d6-017-...` — generated D6 with minimum size 3.
 

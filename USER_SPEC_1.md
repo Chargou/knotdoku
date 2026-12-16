@@ -1,4 +1,8 @@
-# knotdoku
+# knotdoku (archived original notes)
+
+> Archived original design notes (2026-11-27), superseded by `SPEC.md`,
+> `RULES.md`, and the current implementation. Kept for history; early terms
+> such as “mine” and the original tier numbering differ from the final design.
 
 ---
 

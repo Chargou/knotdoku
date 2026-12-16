@@ -1,5 +1,7 @@
 # Difficulty and size ladder
 
+> Historical research sample generated before the v1.1 seed-mixer/work-budget scheduler. Files are kept as-is and covered by the repository license.
+
 Generated levels for the D6/D7 size experiment. All files validate as
 4-connected and unique, and their ratings match the requested tier.
 

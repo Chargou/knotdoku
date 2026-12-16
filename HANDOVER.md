@@ -1,63 +1,51 @@
 # Handover
 
-**Date:** 2026-12-15
-**Branch:** `main` (local; no push performed)
+**Date:** 2026-12-16
+**Branch:** `main` (local; includes v1.1.0, F-Droid prep, and documentation updates)
 
 ## Current state
 
-- M1a core is implemented: model, level/save parsers, validation, conflict/win checks, exhaustive uniqueness oracle, validator CLI.
-- M1c is done: device-aware help, settings, manual save/load, automatic localStorage resume, colorblind motifs + region labels, wrong-pin checking, and crossings-only auto-apply.
-- M2a/M2b/M2c are done: human solver D0–D8, hints, rating, maximum classification.
-- M1b real UI is implemented: dark mobile-first shell modeled on the Puzzles app, board with pin/cross switch and D-pad, keyboard/tap/long-press/drag-paint input, hint previews with contradiction ghosts, conflicts, win state, game menu, new-game presets, settings, help, load/save/share, and worker-based level generation.
-- v1.1 fixes are implemented (see `V1.1_FIXES.md`): incremental cell updates and stroke auto batching, solve-wave overlay outside the re-rendered DOM, deterministic seed mixer + work budgets, hedged random generation, and a deterministic explicit-seed portfolio. Explicit seed mappings changed once with the mixer fix.
-- Version is `1.1.0` (`versionCode` `1001000`). Project license is `GPL-3.0-or-later` with a root `LICENSE`.
-- F-Droid packaging prep is in `FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, and `fastlane/metadata/android/en-US/`. Official F-Droid submission is shelved until roughly 2027-05-27 under the 6-month active-development rule (unless a proven-users exception is accepted). The translated Meowdoku levels were removed and core tests now use generated fixtures in `tests/fixtures/`.
-- M3a/M3b are in progress: D6 targeting is reliable, D7 corpora exist at 11×11/12×12, parallel seed search is available, and the UI generates in a worker with progress/cancel, and a cancelled generation can be continued from the new-game sheet (the seed sweep resumes at the next attempt). Production packs and contract tests remain.
-- Maximum D8.3+ has never appeared in generated samples; it remains an open constructive problem. D7 is the practical generated ceiling.
-- `scripts/level_editor.py` is a Tkinter level editor for translating reference screenshots.
-- `scripts/render_level.py` renders a level or a folder of levels to PNG previews.
-- Unit/UI tests: 123 passing (v1.1.0).
-- `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
+- **Version:** `1.1.0` (`versionCode` `1001000`), tagged `v1.1.0` at release commit `366ea61`.
+- **License:** GPL-3.0-or-later (`LICENSE`, Cargo/npm metadata, Fastlane/F-Droid metadata).
+- **Core:** model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — done.
+- **Human solver:** D0–D8, hints with contradiction ghosts, rating and maximum classification — done.
+- **UI:** dark mobile-first shell, board with pin/cross switch, D-pad, keyboard/tap/long-press/drag-paint input, incremental cell updates, auto-apply D0–D7 with grouped undo, conflicts, solve celebration overlay, game menu, new-game presets, settings (crossings-only auto-apply, off-by-default wrong-pin checking, colorblind motifs + region labels), device-aware help, save/load/share, automatic localStorage resume, and worker-backed generation — done.
+- **v1.1 fixes:** incremental rendering for taps/strokes, auto-apply once at drag end, solve-wave overlay outside the re-rendered DOM, deterministic seed mixer + work budgets, hedged random workers, and deterministic explicit-seed portfolio. Explicit seed mappings changed once with the mixer fix. Details and verification notes are in `V1.1_FIXES.md`.
+- **Generation/UI:** sizes 5–14 are selectable with Easy/Tricky/Hard/Expert labels; progress, cancel, and continue resume the worker streams. D6 is practical through n=13–14, D7 corpora exist at 11×11/12×12, and D8.3+ has never appeared in generated samples (open constructive problem). Saved research samples live in `analysis/generated-hard/`.
+- **Bundled levels:** only `levels/example-5.kdoku` (5×5). The translated Meowdoku corpus was removed in v1.1.0 for asset licensing; core tests use self-generated fixtures under `tests/fixtures/`. Local reference screenshot folders under `data/` (`lvl_img_meow/`, `ui-reference/`) remain local and git-ignored.
+- **Tests:** 123 passing across 13 files. `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
+- **Scripts:** `scripts/level_editor.py` is a Tkinter editor for translating reference screenshots; `scripts/render_level.py` renders levels to PNG previews; generator/analysis CLIs are listed in `README.md`.
 
-## Tauri / Android
+## F-Droid packaging
+
+- Prepared in `FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, and `fastlane/metadata/android/en-US/` (short/full description, 512×512 icon, five 1080×1920 screenshots, `changelogs/1001000.txt`).
+- A local `fdroiddata` fork at `../fdroiddata-knotdoku` has `metadata/com.chargou.knotdoku.yml` for 1.1.0 (pinned to release commit `366ea61`). No merge request has been opened.
+- Submission is **shelved** (decision 2026-12-16): F-Droid requires at least 6 months of active public development (or a proven-users/other-app/event exception). First public commit is 2026-11-27, so eligibility is around 2027-05-27 without an exception. Keep the repo active until then.
+- The F-Droid build recipe was simulated locally from a clean copy without keystore/generated Android files/Gradle wrapper jar and produced the expected unsigned ARM64 1.1.0 APK.
+
+## Tauri / Android / Desktop
 
 - Tauri 2 shell in `src-tauri/`; desktop window 520×900.
 - Android package `com.chargou.knotdoku` (debug suffix `.debug`), minSdk 24.
 - Custom app icon (board plus angled drawing pin) generated for desktop, Android, and iOS.
-- Generated Android project: `src-tauri/gen/android/`.
-- Toolchain used: Rust stable 1.100, Android SDK 37.0, Build-Tools 37.0.0, NDK 28.2.13676358, Java 21.
-- `npm run android:init` once, then `npm run android:dev` or `npm run android:build:debug`.
-- Verified on an API 34 x86_64 emulator (720p and 1080p AVDs): board input, menus, settings,
-  colorblind motifs/letters, and autosave/resume across a force-stop. ARM64 and x86_64 debug
-  APKs build; with `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_STRIP=debuginfo`
-  they are about 29 MB (the default debug build is roughly 140 MB).
-- `MainActivity` pads the WebView content view by system-bar insets because Android WebView
-  only exposes `env(safe-area-inset-top)`, not the navigation bar.
-- Touch input: tap applies the selected tool, long-press applies the other one, and dragging
-  paints with the selected tool. A whole drag is one undo step. The D-pad still moves the
-  cursor; swiping no longer moves it.
-- Native bridge in `MainActivity`: Save uses `ACTION_CREATE_DOCUMENT`, Load uses
-  `ACTION_OPEN_DOCUMENT`, and Share uses an `ACTION_SEND` chooser. JS calls
-  `window.KnotdokuNative` and receives `knotdokuNativeSaveResult` / `knotdokuNativeOpenResult`
-  callbacks. Clipboard save/paste remains as a fallback. Verified end-to-end on the API 34
-  emulator (saved a bundle to Downloads and loaded it back; share sheet opens).
-- System back is intercepted: it closes an open sheet, and exits only from the board
-  (`window.knotdokuBackPressed`). Verified on the emulator.
-- Release signing is wired through the git-ignored `src-tauri/gen/android/keystore.properties`;
-  the upload key itself is not in the repository. Bump `version` and
-  `bundle.android.versionCode` in `tauri.conf.json` per release (1.1.0 → 1001000).
-- Desktop Linux: with the WebKitGTK dev packages installed, `npm run tauri:build`
-  produces deb/rpm/AppImage/pacman bundles and the release binary launches under
-  WSLg. Desktop Save uses `tauri-plugin-dialog` plus a `write_text_file` command;
-  Load uses the web file input. Automated UI interaction under WSLg was not
-  possible, so a manual desktop Save smoke test is still pending.
-- Windows/macOS desktop bundles are untested.
-- `npm run build:all` (`scripts/build-all.sh` + `scripts/build-windows.ps1`) builds
-  Linux, Windows, and Android and copies versioned artifacts into `artifacts/`.
-- WSL emulator warning: a windowed/oversized emulator froze this host once. Use a headless
-  run under a memory cap (`systemd-run --user --scope -p MemoryMax=3G -p MemoryHigh=2G
-emulator ... -no-window -cores 2 -memory 1536`) with Gradle stopped, as documented in
-  the sibling `knotasks` project.
+- Android project is committed at `src-tauri/gen/android/`; generated files are git-ignored and recreated by `tauri android build`.
+- Toolchain used: Rust 1.100.1 (edition 2024, MSRV 1.92), Android SDK 37.0, Build-Tools 37.0.0, NDK 28.2.13676358, Java 21.
+- Verified on an API 34 x86_64 emulator (720p and 1080p AVDs): board input, menus, settings, colorblind motifs/letters, autosave/resume across a force-stop, native Save/Load/Share, and system back.
+- Physical-phone pass on v1.1.0: incremental rendering and drag/auto behavior felt better; solve animation worked; wrong-pin/progress timer updates refresh every second; generation max latency dropped substantially with median slightly longer (accepted).
+- `MainActivity` pads the WebView content view by system-bar insets because Android WebView only exposes `env(safe-area-inset-top)`, not the navigation bar.
+- Touch input: tap applies the selected tool, long-press applies the other one, and dragging paints with the selected tool; auto applies once at stroke end and the whole stroke + auto is one undo step. The D-pad moves the cursor.
+- Native bridge in `MainActivity`: Save uses `ACTION_CREATE_DOCUMENT`, Load uses `ACTION_OPEN_DOCUMENT`, Share uses an `ACTION_SEND` chooser. JS calls `window.KnotdokuNative` and receives `knotdokuNativeSaveResult` / `knotdokuNativeOpenResult` callbacks. Clipboard save/paste remains as a fallback.
+- System back is intercepted: it closes an open sheet, and exits only from the board (`window.knotdokuBackPressed`).
+- Release signing uses the git-ignored `src-tauri/gen/android/keystore.properties` and an upload key kept outside the repository. A signed `artifacts/Knotdoku-1.1.0-arm64.apk` was built locally with the upload key; `artifacts/` is git-ignored.
+- Desktop Linux: with WebKitGTK development packages installed, `npm run tauri:build` produces deb/rpm/AppImage/pacman bundles and the release binary launches under WSLg. Desktop Save uses `tauri-plugin-dialog` plus `write_text_file`; Load uses the web file input.
+- Windows MSI/NSIS builds are produced by `npm run build:all`/CI and the Windows binary launches; a manual desktop Save→Load smoke test and macOS support remain unverified.
+- `npm run build:all` (`scripts/build-all.sh` + `scripts/build-windows.ps1`) builds Linux, Windows, and Android and copies versioned artifacts into `artifacts/`.
+- WSL emulator warning: a windowed/oversized emulator froze the host once. Use a headless run under a memory cap (`systemd-run --user --scope -p MemoryMax=3G -p MemoryHigh=2G emulator ... -no-window -cores 2 -memory 1536`) with Gradle stopped.
+
+## Documentation notes
+
+- All project Markdown docs were reviewed and cleaned for v1.1.0 (2026-12-16): `README.md`, `HANDOVER.md`, `ARCHITECTURE.md`, `TESTING.md`, `SPEC.md`, `DECISIONS.md`, `MILESTONES.md`, `V1.1_FIXES.md`, `FDROID.md`, `FORMAT.md`, `LEVEL_STATS.md`, `RESEARCH.md`, `USER_SPEC_1.md`, `data/README.md`, `levels/README.md`, `tests/fixtures/README.md`, and the analysis READMEs.
+- Historical research notes in `LEVEL_STATS.md`, `RESEARCH.md`, and `analysis/HARD_LEVEL_ANALYSIS.md` refer to the removed translated corpus where measurements were made against it; they are marked historical. Current bundled content is only `levels/example-5.kdoku`.
 
 ## Level editor
 
@@ -73,24 +61,23 @@ python3 scripts/level_editor.py
 
 ## Bundled and research levels
 
-Bundled levels live in `levels/` (`example-5.kdoku`); generated test fixtures live in `tests/fixtures/`; saved generated/research samples live in `analysis/generated-hard/`. The translated Meowdoku corpus was removed in v1.1.0 for F-Droid/asset licensing. Reference screenshots live in `data/ui-reference/` and `data/lvl_img_meow/` and are git-ignored.
+Bundled levels live in `levels/` (`example-5.kdoku`); generated test fixtures live in `tests/fixtures/`; saved generated/research samples live in `analysis/generated-hard/`. The translated Meowdoku corpus was removed in v1.1.0 for asset licensing. Local reference screenshots live in `data/ui-reference/` and `data/lvl_img_meow/` and are git-ignored; they are not shipped.
 
-## Reference images
+## Deferred / open work
 
-`data/lvl_img_meow/` and `data/ui-reference/` are git-ignored as third-party reference material. They should not be shipped.
-
-## Likely next steps
-
-- Push v1.1.0 and tag. F-Droid submission is shelved for now (see `FDROID.md`); keep the repo active and revisit around 2027-05-27.
-- M3b: production/optional generated level packs and cancellation/failure contract tests.
-- M4: desktop packaging on a machine with Tauri system deps, release signing; accessibility smoke test is deferred until an issue is reported.
-- Optional: exact-tier replay and game ID/link sharing.
+- **F-Droid:** revisit around 2027-05-27 (or if a proven-users exception becomes justifiable); the prepared fork/metadata already target 1.1.0.
+- **Generated level packs:** deferred until a curated set of self-generated levels is collected; the earlier translated corpus is gone.
+- **M3b tests:** cancellation/failure contract tests and broader error-reporting coverage.
+- **Generator research:** sub-second n=11 D6 on phone, D7 at larger sizes, D8.3+ construction, work-budget/hedge calibration on phone, optional high-tier solver analysis reuse.
+- **Desktop/platform:** manual Save→Load smoke test on Linux/Windows; macOS builds; update mechanism deferred to F-Droid (no self-updater planned).
+- **Accessibility:** real-device screen-reader/contrast/touch-target audit is deferred until an issue is reported; no proof of full accessibility compliance is claimed.
 
 ## Useful docs
 
 - `SPEC.md` — rules and product requirements.
 - `RULES.md` — solver rules and maximum-difficulty definition.
 - `FORMAT.md` — level/save formats.
-- `MILESTONES.md` — current progress and next slices.
-- `TESTING.md` — oracle/test strategy.
+- `MILESTONES.md` — progress and remaining slices.
+- `TESTING.md` — oracle/test strategy and current coverage.
 - `ARCHITECTURE.md` — core/UI/generator boundaries.
+- `FDROID.md` — F-Droid packaging notes and shelving rationale.

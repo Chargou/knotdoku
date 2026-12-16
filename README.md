@@ -2,7 +2,7 @@
 
 Knotdoku is a minimalist deduction puzzle: place one pin in every row, column, and colored region, with no two pins touching orthogonally or diagonally.
 
-This repository contains a playable mobile-first UI, a D0–D8 human solver with hints/rating, the bundled example level, and a research generator (connected growth, maze/sprawl seeds, targeted repair, rating-targeted local search).
+This repository contains the playable mobile-first UI, the D0–D8 human solver with hints/rating, the bundled example level, and the generator (connected growth, maze/sprawl/path seeds, targeted repair, rating-targeted local search).
 
 ## Documentation
 
@@ -13,31 +13,29 @@ This repository contains a playable mobile-first UI, a D0–D8 human solver with
 | [`RULES.md`](RULES.md)                                                                 | Formal solver rules, tiers, rating, maximum difficulty.               |
 | [`FORMAT.md`](FORMAT.md)                                                               | Human-friendly level format and save-state format.                    |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md)                                                   | Core/UI split, solver modes, generator architecture, dev stack.       |
-| [`TESTING.md`](TESTING.md)                                                             | Oracles, differential tests, generator tests, CI.                     |
-| [`DECISIONS.md`](DECISIONS.md)                                                         | Locked decisions and open questions.                                  |
+| [`TESTING.md`](TESTING.md)                                                             | Oracles, differential tests, generator/UI tests, CI.                  |
+| [`DECISIONS.md`](DECISIONS.md)                                                         | Design decisions and open questions.                                  |
 | [`RESEARCH.md`](RESEARCH.md)                                                           | Generation experiments and risks.                                     |
-| [`LEVEL_STATS.md`](LEVEL_STATS.md)                                                     | Color-size/shape statistics for the current corpus.                   |
+| [`LEVEL_STATS.md`](LEVEL_STATS.md)                                                     | Shape/size statistics for bundled levels.                             |
 | [`analysis/HARD_LEVEL_ANALYSIS.md`](analysis/HARD_LEVEL_ANALYSIS.md)                   | Shape analysis of the saved hard levels.                              |
 | [`analysis/generated-hard/ladder/README.md`](analysis/generated-hard/ladder/README.md) | D6/D7 method ranking and size ladder.                                 |
-| [`HANDOVER.md`](HANDOVER.md)                                                           | Fork handover notes and current state.                                |
-| [`V1.1_FIXES.md`](V1.1_FIXES.md)                                                       | Post-testing v1.1 fixes, decisions, and checklist.                    |
-| [`FDROID.md`](FDROID.md)                                                               | F-Droid packaging status, metadata, and submission notes.             |
+| [`HANDOVER.md`](HANDOVER.md)                                                           | Current state and handover notes.                                     |
+| [`V1.1_FIXES.md`](V1.1_FIXES.md)                                                       | Post-testing v1.1 fixes, decisions, and verification notes.           |
+| [`FDROID.md`](FDROID.md)                                                               | F-Droid packaging status and build metadata notes.                    |
 | [`USER_SPEC_1.md`](USER_SPEC_1.md)                                                     | Archived original design notes.                                       |
 
 ## Status
 
-- Specification: drafted.
-- Dev scaffold: TypeScript + Vite + Vitest + ESLint/Prettier.
-- M1a core: model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — done.
-- M1b/M1c UI: dark Puzzles-style shell, board with pin/cross switch and shortcut placement, stretch-to-fit layout, cursor/D-pad, Tab/Space painting, keyboard/tap/long-press/drag-paint input, hint previews, conflicts, win, game menu, size presets, settings (crossings-only auto-apply, off-by-default wrong-pin checking against stored or computed solutions, and colorblind motifs + region labels), device-aware help, load/save/share, automatic localStorage resume, and worker-based level generation — done. New game uses a single square size and reuses the current setup by default.
-- Human solver: D0–D7, including 2/3/4+-line cluster tiers, blind/forced/deep contradictions, `Step` output, and hint API — done.
-- Auto-apply selector: D0–D7, grouped undo for the move plus auto deductions — implemented.
-- Bundled levels: `levels/example-5.kdoku` (5×5). Generated research/test fixtures live in `tests/fixtures/` and `analysis/generated-hard/`.
-- M2c: D8 bounded search, rating, and maximum-difficulty classification — done.
-- M3b integration: new-game presets run the generator in Web Workers with progress, cancel and continue; random requests use hedged workers, explicit seeds use a deterministic two-stream portfolio, and attempts carry deterministic work budgets. Production fallback policy, bundled packs, and exhaustive error reporting remain.
-- v1.1 fixes: incremental board updates for taps and strokes, auto-apply once at drag end, a solve-wave overlay outside the re-rendered DOM, a deterministic seed mixer, and work-budgeted parallel generation — see [`V1.1_FIXES.md`](V1.1_FIXES.md).
-- M3a generator prototype: connected growth, maze/sprawl/path seeds and targeted repair generate unique 5×5–15×15 levels. Rating-targeted local search (best-of-k lookahead + warm restarts + memoized oracle) reaches D6 at n=9 in ~0.27 s median and n=11 in ~1.2 s median. Single-threaded 14×14 D6 took 198 s; with 8 worker threads, 14×14 D6 is ~16 s median and 15×15 D6 took 284 s. D7 corpora exist at 11×11 (11 levels) and 12×12 (5 levels), generated by parallel pool search plus mutation. Saved research samples are in `analysis/generated-hard/`; shape analysis is in `analysis/HARD_LEVEL_ANALYSIS.md`.
-- Reference images: `data/lvl_img_meow/` and `data/ui-reference/` are local, git-ignored, and not shipped assets.
+- **Version:** `1.1.0` (`versionCode` `1001000`), GPL-3.0-or-later (`LICENSE`).
+- **Core:** model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI, D0–D8 human solver, hints, rating and maximum classification — done.
+- **UI:** dark Puzzles-style mobile-first shell, pin/cross switch, stretch-to-fit board, D-pad/keyboard/tap/long-press/drag-paint input, incremental cell updates, auto-apply D0–D7 with grouped undo, hint previews and contradiction ghosts, conflicts, solve celebration overlay, game menu, new-game presets, settings, colorblind motifs + region labels, wrong-pin checking, help, save/load/share, automatic localStorage resume, and worker-backed generation — done.
+- **v1.1 fixes:** incremental board updates for taps and strokes, auto-apply once at drag end, a solve-wave overlay outside the re-rendered DOM, a deterministic seed mixer, deterministic work budgets, hedged random generation, and a deterministic explicit-seed portfolio — see [`V1.1_FIXES.md`](V1.1_FIXES.md).
+- **Generation:** the worker UI supports generated sizes 5–14 and four difficulty labels (Easy/Tricky/Hard/Expert), with progress, cancel, and continue. Random requests use hedged workers; explicit seeds use a fixed two-stream deterministic portfolio with min-work selection; attempts carry composite work budgets. D6 is practical through n=13–14; D7 corpora exist at 11×11 and 12×12; D8.3+ has never appeared in generated samples and remains an open constructive problem. Saved research samples live in `analysis/generated-hard/`; shape analysis is in [`analysis/HARD_LEVEL_ANALYSIS.md`](analysis/HARD_LEVEL_ANALYSIS.md).
+- **Bundled levels:** only `levels/example-5.kdoku` (5×5) is bundled. The earlier translated Meowdoku corpus was removed in v1.1.0 for asset licensing; core tests use self-generated fixtures in `tests/fixtures/`. Optional generated level packs are deferred.
+- **Platforms:** Tauri 2 wraps the same Vite app for Linux, Windows, and Android. Linux bundles build and launch; Windows MSI/NSIS builds are wired through CI/build-all and the binary launches; Android has a native bridge for Save/Load/Share and system back, was verified on an API 34 emulator, and received a physical-phone pass on v1.1.0. macOS is untested; a manual desktop Save→Load smoke test is still pending.
+- **F-Droid:** packaging files and metadata are prepared (`FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, `fastlane/metadata/android/en-US/`), including a prepared `fdroiddata` fork for 1.1.0. Submission is shelved until roughly 2027-05-27 under F-Droid's 6-month active-development policy (unless a proven-users exception is accepted).
+- **Accessibility:** colorblind motifs/labels, keyboard control, focus styling, reduced-motion handling, and ARIA labels are implemented. A formal screen-reader/contrast/touch-target audit on real devices has not been performed and is deferred until an issue is reported.
+- **Tests:** 123 tests across 13 files; `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
 
 ## Difficulty labels
 
@@ -51,14 +49,11 @@ Friendly labels map to solver tiers as follows:
 | Expert | D7                                                 |
 | Max    | D8.3+ (solver-supported; not produced in practice) |
 
-New-game presets enforce these ranges with retries. The lower-level
-`generateRated(targetTier)` API is a **lower bound** (it returns that tier or
-higher); the worker filters out-of-range results before handing a level to the
-UI.
+New-game presets enforce these ranges. The lower-level `generateRated(targetTier)` API is a **lower bound** (it returns that tier or higher); the worker/client filters out-of-range results before handing a level to the UI.
 
 ## Development
 
-Requires Node.js 20+ (the scaffold was created with Node 26).
+Requires Node.js 22+ recommended (Vite builds on 20.19+, but Vitest 5 requires 22.12+; developed with Node 26).
 
 ```bash
 npm install
@@ -68,6 +63,7 @@ npm run test       # Vitest
 npm run typecheck
 npm run lint
 npm run format
+npm run format:check
 npm run validate:level -- levels/example-5.kdoku
 npm run generate:level -- 8 2 10 /tmp/generated-8.kdoku connected
 npm run generate:level -- 11 4 5 /tmp/generated-11.kdoku targeted
@@ -92,7 +88,7 @@ npm run stats:shape -- --summary  # aggregate Markdown table
 
 Seed modes for `targeted`/`rated`: `connected`, `sprawl`, `maze`, `path`, `spiral`, `wavy`.
 
-The playable UI, core validation/oracle, D0–D8 solver, hints, rating, bundled example, worker-backed generation, and research generator are implemented. Remaining work is generator research, packaging, and accessibility polish; see `MILESTONES.md`.
+The playable UI, core validation/oracle, D0–D8 solver, hints, rating, bundled example, worker-backed generation, and research generator are implemented. Remaining work is optional generator research/pack work, cancellation/failure contract tests, and desktop smoke tests; see `MILESTONES.md`. Update handling is deferred to F-Droid (submission shelved for now).
 
 ## Desktop and mobile (Tauri)
 
@@ -104,15 +100,18 @@ Desktop:
   headers, build tools, etc.).
 - `npm run tauri:dev` / `npm run tauri:build`. The release build produces
   `.deb`, `.rpm`, AppImage, and pacman bundles under
-  `src-tauri/target/release/bundle/`.
+  `src-tauri/target/release/bundle/`; the Linux app launches under WSLg.
+- Windows MSI/NSIS builds are produced by CI and `npm run build:all`; the
+  Windows binary launches. macOS is untested.
 - Save opens a native file dialog and writes the bundle through a small Tauri
-  command; Load uses the web file input.
+  command; Load uses the web file input. A manual desktop Save→Load smoke test
+  is still pending.
 
 Android:
 
-- Requires Rust, Android SDK + NDK, Java 17+, and the four Rust Android targets.
+- Requires Rust, Android SDK + NDK, Java 17+ (Java 21 used for builds), and the Rust Android targets.
 - Set `ANDROID_HOME`, `NDK_HOME`, and `JAVA_HOME`.
-- `npm run android:init` once (generates `src-tauri/gen/android`).
+- The Android project is committed under `src-tauri/gen/android`; `npm run android:init` regenerates it if needed.
 - `npm run android:dev` for a dev build.
 - `npm run android:build:debug` for a debug APK.
 - `npx tauri android build --debug --apk --target aarch64 x86_64 --split-per-abi`
@@ -174,7 +173,8 @@ file picker) and Share (Android share sheet); clipboard save/paste remains as a
 fallback. The bridge also marshals `window.knotdokuBackPressed` so back closes
 an open sheet before exiting. Release signing uses
 `src-tauri/gen/android/keystore.properties` (see above). A physical-phone pass
-is still pending.
+on v1.1.0 confirmed the accessibility/input improvements, solve animation, and
+generation behavior.
 
 ### Building all targets
 
@@ -241,15 +241,21 @@ ARCHITECTURE.md         core/UI/generator architecture
 TESTING.md              test strategy
 DECISIONS.md            design decisions
 RESEARCH.md             generation research
-LEVEL_STATS.md          historical corpus shape/size statistics
+LEVEL_STATS.md          bundled-level shape/size statistics
+HANDOVER.md             current state and handover notes
+V1.1_FIXES.md           v1.1 fixes and verification notes
+FDROID.md               F-Droid packaging notes (submission shelved)
+LICENSE                 GPL-3.0-or-later
+fastlane/               F-Droid store metadata and screenshots
+fdroid/                 upstream copy of the F-Droid build metadata
 analysis/generated-hard/ saved hard-level research samples (including 18 D6 11x11)
 USER_SPEC_1.md          archived original spec
 data/lvl_img_meow/      local reference screenshots (gitignored, not shipped)
 levels/                 bundled .kdoku levels (example-5)
 src/                    core (parser/validator/oracle/generator) + vanilla UI
-src-tauri/              Tauri 2 desktop/Android shell, icons, and generated Android project
-scripts/                dev tools (level validator)
-tests/                  core and UI tests
+src-tauri/              Tauri 2 desktop/Android shell, icons, and Android project
+scripts/                dev tools (level validator, generators, analyzers)
+tests/                  core/UI tests and generated fixtures
 ```
 
 ## Working principles

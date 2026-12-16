@@ -23,8 +23,9 @@ The draft metadata is in [`fdroid/com.chargou.knotdoku.yml`](fdroid/com.chargou.
 - `fastlane/metadata/android/en-US/changelogs/1001000.txt` — v1.1.0 changelog
   (under F-Droid's 500-character limit).
 - `fdroid/com.chargou.knotdoku.yml` — upstream copy of the F-Droid build
-  metadata, ready to copy to `metadata/com.chargou.knotdoku.yml` in an
-  `fdroiddata` fork.
+  metadata. A local `fdroiddata` fork at `../fdroiddata-knotdoku` already has
+  the corresponding `metadata/com.chargou.knotdoku.yml` for 1.1.0 (pinned to
+  release commit `366ea61`); no merge request has been opened.
 
 ## Versioning
 
@@ -79,12 +80,12 @@ then F-Droid signs its own build with the F-Droid repository key. Users moving
 from a locally/GitHub-signed APK to the F-Droid build will need to uninstall and
 reinstall because the signing keys differ.
 
-## Submitting
+## Submitting (when the policy window opens)
 
-1. Push the `v1.1.0` tag and the metadata commit to GitHub.
-2. Fork `fdroiddata`, copy `fdroid/com.chargou.knotdoku.yml` to
-   `metadata/com.chargou.knotdoku.yml`, and confirm the `commit:` hash matches
-   the pushed `v1.1.0` tag.
+1. Push the `v1.1.0` tag and metadata/docs commits to GitHub.
+2. Confirm the prepared `fdroiddata` fork (`../fdroiddata-knotdoku`) has
+   `metadata/com.chargou.knotdoku.yml` matching `fdroid/com.chargou.knotdoku.yml`
+   and that its `commit:` hash matches the pushed `v1.1.0` tag (`366ea61`).
 3. Optionally run `fdroid lint com.chargou.knotdoku` and
    `fdroid build -v -l com.chargou.knotdoku` locally.
 4. Open a merge request against `fdroiddata` (label `New App` and follow the

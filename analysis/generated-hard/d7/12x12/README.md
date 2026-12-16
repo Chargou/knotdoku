@@ -1,5 +1,7 @@
 # 12x12 D7 corpus
 
+> Historical research sample generated before the v1.1 seed-mixer/work-budget scheduler. Files are kept as-is and covered by the repository license.
+
 Five validated 12x12 levels rated exactly D7. All are 4-connected and unique.
 
 ## Method

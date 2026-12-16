@@ -1,5 +1,7 @@
 # 11x11 D6 Research Sample
 
+> Historical research sample generated before the v1.1 seed-mixer/work-budget scheduler. Files are kept as-is and covered by the repository license.
+
 18 validated unique 11x11 levels, all rated exactly D6.
 
 Generation deliberately rotates seed/geometry modes:

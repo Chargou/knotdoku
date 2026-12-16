@@ -35,7 +35,7 @@ Required. Followed by exactly `n` lines, each containing exactly `n` color chara
 - Every color must appear at least once.
 - A color may be a single cell. There is no equal-size requirement.
 
-This gives up to 36 colors in the text format. That is far beyond the supported game sizes. If a future experimental level needs more than 36 colors, a JSON level variant can be added later; this is a text-format limit, not a game-rule limit.
+This gives up to 62 colors in the text format (`0-9`, `A-Z`, `a-z`). That is far beyond the supported game sizes. If a future experimental level needs more than 62 colors, a JSON level variant can be added later; this is a text-format limit, not a game-rule limit.
 
 ### 1.4 `pins` section (optional)
 
@@ -110,7 +110,7 @@ Save files are JSON and are not intended for hand editing. They are separate fro
   "format": "knotdoku-save",
   "version": 1,
   "levelId": "knot-example-5",
-  "levelHash": "sha256:...",
+  "levelHash": "487ad11c",
   "size": 5,
   "cells": ["*....", "..*..", "....*", ".*...", "...*."],
   "selected": { "row": 0, "column": 0 },
@@ -123,7 +123,7 @@ Save files are JSON and are not intended for hand editing. They are separate fro
   - `.` = unknown;
   - `*` = pin;
   - `x` = crossed out.
-- `levelHash`: hash of the normalized level content; if it does not match, the save is invalid for that level and must not be loaded.
+- `levelHash`: stable 32-bit FNV-1a hash (8 lowercase hex digits) of the normalized color matrix; if it does not match, the save is invalid for that level and must not be loaded.
 - `selected`: optional cursor position.
 - `mode`: `place` or `cross`.
 - `elapsedMs`: optional; not required and not a scoring mechanism.
@@ -140,15 +140,15 @@ The UI saves and autosaves a wrapper around a level and its save:
   "version": 1,
   "level": "<knotdoku-level text>",
   "save": { "format": "knotdoku-save", "version": 1, "...": "..." },
-  "name": "Meow 1"
+  "name": "Example 5×5"
 }
 ```
 
-`version` must be `1`. Invalid bundles, missing levels, and unsupported save or bundle versions are rejected with an error; saves are not migrated.
+`version` must be `1`. Invalid bundles, missing levels, and unsupported save or bundle versions are rejected with an error; saves are not migrated. Automatic localStorage autosaves may also include a `savedAt` timestamp, which is informational only.
 
-## 3. Level packs (planned)
+## 3. Level packs (deferred)
 
-A future pack manifest may list level files, ids, sizes, ratings, and checksums. It is not part of v1. Individual `.kdoku` levels are the source of truth for now.
+No precomputed/bundled level pack is shipped. The app bundles only `levels/example-5.kdoku`, generates levels in-app, and saves/reloads individual `.kdoku` levels and bundles. A future manifest may list self-generated level files, ids, sizes, ratings, and checksums; that pack format is deferred.
 
 ## 4. Translating screenshot references
 
@@ -160,7 +160,7 @@ For each reference image:
 4. Give the level an `id`, e.g. `knot-0150`.
 5. Validate with the level validator and the exhaustive oracle.
 
-The Meowdoku images are reference/test material. Do not ship third-party level assets; use them to build our own test corpus.
+Local reference screenshots under `data/` are not shipped and are not part of the app or source archive. Do not ship third-party level assets; the earlier translated third-party corpus was removed in v1.1.0, and self-made/generated levels are the current test/bundled basis.
 
 ## 5. Error handling
 

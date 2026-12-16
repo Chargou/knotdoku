@@ -1,6 +1,8 @@
 # Generation Research
 
-This document records generation experiments and risks. It is exploratory, not normative. The normative rules are in `SPEC.md` and `RULES.md`.
+This document records generation experiments and risks. It is exploratory, not normative; the normative rules are in `SPEC.md` and `RULES.md`.
+
+**Historical scope note (v1.1.0):** These measurements were collected during the M2/M3 research phase, including comparisons against the earlier translated reference corpus that was removed in v1.1.0 for asset licensing. The production v1.1 scheduling changes (deterministic seed mixer, composite work budgets, hedged random workers, fixed explicit-seed portfolio) are documented in `V1.1_FIXES.md`, `ARCHITECTURE.md`, and `DECISIONS.md`. Measurements below remain the record of why the generator algorithm was chosen.
 
 ## 1. Why generation is the hardest part
 
@@ -308,7 +310,7 @@ A maze seed builds a random spanning tree on the grid and grows regions along tr
 
 ### 4.7.6 Shape analysis of the hard sample
 
-`scripts/shape-metrics.ts` now reports per-level and aggregate `--summary` data for the bundled corpus, the saved hard corpus and the 18-level 11×11 D6 set. Details and tables are in `analysis/HARD_LEVEL_ANALYSIS.md`.
+`scripts/shape-metrics.ts` reports per-level and aggregate `--summary` data for `levels/` plus the saved hard sets (including the 18-level 11×11 D6 set). At the time of this analysis `levels/` still held the former reference corpus; details and tables are in `analysis/HARD_LEVEL_ANALYSIS.md`.
 
 Main result: **there is no usable geometric signature for D6 at n=11.** Region-size histograms, perimeter, leaf/branch ratios, size entropy, adjacency degree, cycle rank, pin spacing and edge/corner pin counts all overlap between easy and hard levels.
 
@@ -320,7 +322,7 @@ The "hard levels have a tiny region" impression is selection bias:
 | generated D3–5 (28 levels) |        75% |        86% |                    43% |
 | generated D6 (18 levels)   |        72% |        94% |                    33% |
 
-The bundled `meow7correct.kdoku` is an 11×11 D6 with minimum region size 4, and generated `gen11-d6-017` has minimum size 3. Shape-only fitness is therefore not a promising generator objective.
+The former reference corpus included an 11×11 D6 level with minimum region size 4 (removed in v1.1.0), and generated `gen11-d6-017` has minimum size 3. Shape-only fitness is therefore not a promising generator objective.
 
 ### 4.7.7 Faster rating search
 
@@ -371,7 +373,7 @@ A greedy region-connectivization pass (recolour shortest paths between component
 - 500 connected n=8 and 500 connected n=9 levels;
 - 6,000 random non-contiguous n=7 levels;
 - 60 mixed n=11 and 14 mixed n=12 levels;
-- any bundled/reference level.
+- any bundled/reference level sampled before the corpus removal.
 
 The current bounded-search D8.2 is strong enough that ordinary generation does not produce levels requiring D8.3+. Maximum difficulty therefore remains an open constructive problem.
 
@@ -460,7 +462,7 @@ Uniqueness repair and difficulty targeting are now practical up to D6, with D7 a
 3. **Local search with a composite objective**: uniqueness, target tier, region size balance, connectivity.
 4. **Separate pool/filter**: generate many unique levels quickly, then rate and select; this may be easier than exact targeting in one search.
 5. **SAT/CP formulation** for region assignment with uniqueness constraints (research fallback; connectivity is the hard part).
-6. **Precomputed packs** for common size/difficulty combinations, especially on mobile/offline.
+6. **Curated generated packs** for common size/difficulty combinations, especially on mobile/offline (deferred; current app generates levels in-app and bundles only the example).
 
 ## 6. Fast exhaustive oracle
 
@@ -474,18 +476,23 @@ This is the same decision problem as D8.∞, implemented as an optimized exhaust
 
 ## 7. Open research questions
 
-- Can boundary repair reliably reach unique 10×10 levels?
-- What seed/repair combination gives the best uniqueness acceptance rate?
-- How to target a specific difficulty without destroying uniqueness?
-- What region-size/aesthetic constraints are compatible with uniqueness?
-- When is a pool-and-filter strategy better than exact search?
-- What is the practical failure/time curve for 11+ sizes?
+Resolved by the current prototype/integration: unique 10×10+ repair, seed/repair choices past the default, rating-targeted search, pool-and-filter for D7, and practical timing for 11+ sizes. Remaining questions:
+
+- Can D8.3+ (maximum difficulty) be constructed or found reliably at all?
+- Can n=11 D6 generation become sub-second on a phone, and can n=12+ D7 become practical?
+- What region-size/aesthetic constraints are compatible with uniqueness and D6 targeting without hurting generation reliability?
+- How should phone/emulator feedback refine the v1.1 work-budget and hedge constants?
 - Is a CP/SAT fallback needed for very large experimental sizes?
+- Would reusing solver analysis between high-tier auto-apply steps materially help D4–D7 on large boards?
 
-## 8. Reference levels
+## 8. Reference levels and current bundled content
 
-The Meowdoku images in `data/lvl_img_meow/` include at least one 8×8 and several 10×10 levels. They are reference/test material, not shipped assets. They are useful for:
+Local reference screenshots in `data/lvl_img_meow/` (and UI references in `data/ui-reference/`) are git-ignored, not shipped, and not used by the app. They remain useful for visual/colorblind calibration only. The translated Meowdoku corpus that was derived from them was removed in v1.1.0 for asset licensing.
 
-- checking the 8×8/10×10 solver path;
-- calibrating the visual/region design;
-- comparing human difficulty labels once translated.
+Current project-owned content:
+
+- `levels/example-5.kdoku` — only bundled level (D0 example).
+- `tests/fixtures/` — generated D1/D3/D6 fixtures and a multi-solution fixture.
+- `analysis/generated-hard/` — saved generated research samples and manifests.
+
+See `LEVEL_STATS.md`, `analysis/HARD_LEVEL_ANALYSIS.md`, and `analysis/generated-hard/` READMEs for current data.

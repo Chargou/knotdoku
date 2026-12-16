@@ -1,6 +1,6 @@
 # Knotdoku — Game Specification
 
-**Status:** design specification, no implementation code yet.  
+**Status:** implemented specification, current through v1.1.0. This file remains the product rule/UX specification; status details live in `MILESTONES.md` and `HANDOVER.md`.
 **Supersedes:** `USER_SPEC_1.md` (archived original).  
 **Milestones:** see `MILESTONES.md`.
 
@@ -107,7 +107,7 @@ Every official level MUST:
 - pass the level validator and the uniqueness oracle;
 - use the level format in `FORMAT.md`.
 
-There is **no hard maximum size**. The supported range is `5–10`; sizes `11+` are experimental. The game SHOULD warn that generation and solving may take a long time at experimental sizes, and MUST provide progress, cancel, and “continue searching” behaviour. A warning is not a hard block.
+There is **no hard maximum size**. The supported range is `5–10`; sizes `11+` are experimental (the UI currently accepts 5–14, with 11+ treated as experimental/slower). The game SHOULD warn that generation and solving may take a long time at experimental sizes, and MUST provide progress, cancel, and “continue searching” behaviour. A warning is not a hard block.
 
 ## 5. Difficulty and solvability
 
@@ -135,12 +135,13 @@ The fast exhaustive search is an internal oracle. It is allowed for validation, 
 
 - Undo and redo.
 - Restart.
-- Optional auto-apply: apply every solver rule up to a selected tier after each move (and immediately when the tier is selected). The player’s move and all auto-applied deductions form a single undo step.
+- Optional auto-apply: apply every solver rule up to a selected tier after each move (and immediately when the tier is selected). Per-tap moves apply auto immediately; a drag paints cells without per-cell auto and runs auto once at stroke end. The player’s move/stroke and all auto-applied deductions form a single undo step.
 - Conflict highlighting for duplicate row/column/color pins and touching pins. The player may make a conflicting placement, but it is visibly marked and cannot win.
 - Hint button that asks the human-technique solver for the next human-style step, with cell highlighting and a short explanation. Hints do not use the exhaustive oracle at lower difficulties. At maximum difficulty, a hint may show a trial step and must label it as such.
 - Rules/help screen.
-- Save and resume of the current board state (eventually; not required for the first playable prototype).
-- Level loading from a file or a minimal level picker. Command-line/folder loading is a development convenience, not the final player-facing UX.
+- Save and resume of the current board state (manual bundle save/load plus automatic localStorage resume; Android uses system file pickers/share).
+- Level loading from a file, bundled example picker, or in-app generator. Command-line/folder loading is a development convenience.
+- Solve celebration: a centre-out wave overlay that does not interrupt the board, survives later renders/taps, and is skipped under reduced-motion.
 
 ### 6.3 No gameplay bloat
 
@@ -154,6 +155,7 @@ Not included: timers as a core scoring mechanism, leaderboards, accounts, achiev
 - Respect reduced-motion settings.
 - Region boundaries should be visible independently of color.
 - Touch targets must remain usable at supported sizes.
+- The above features are implemented (motifs/labels, keyboard/touch input, focus styling, ARIA labels, reduced-motion handling). A formal real-device screen-reader/contrast/touch-target audit has not been performed and is deferred until an issue is reported; no compliance claim is made beyond the automated/manual checks documented in `TESTING.md` and `V1.1_FIXES.md`.
 
 ## 8. Technical direction
 
@@ -180,10 +182,13 @@ Not included: timers as a core scoring mechanism, leaderboards, accounts, achiev
 | ----------------- | ----------------------------------------------------------------------- |
 | `RULES.md`        | Formal solver rules, tiers, contradictions, rating, maximum difficulty. |
 | `FORMAT.md`       | Level and save formats, validation, translation guidance.               |
-| `ARCHITECTURE.md` | Core/UI split, planned modules, solver modes, generator architecture.   |
+| `ARCHITECTURE.md` | Core/UI split, modules, solver modes, generator/worker architecture.    |
 | `MILESTONES.md`   | Sub-milestones and acceptance criteria.                                 |
 | `TESTING.md`      | Oracles, test strategy, and definitions of done.                        |
 | `DECISIONS.md`    | Locked design decisions and open questions.                             |
 | `RESEARCH.md`     | Generation research, measurements, and risks.                           |
-| `README.md`       | Project overview and development setup.                                 |
+| `README.md`       | Project overview, status, development setup, packaging, and license.    |
+| `HANDOVER.md`     | Current state, platform notes, and deferred work.                       |
+| `V1.1_FIXES.md`   | Post-testing v1.1 fixes and verification results.                       |
+| `FDROID.md`       | F-Droid packaging metadata/status (submission shelved).                 |
 | `USER_SPEC_1.md`  | Archived original design notes.                                         |
