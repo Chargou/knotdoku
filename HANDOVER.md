@@ -11,7 +11,7 @@
 - M1b real UI is implemented: dark mobile-first shell modeled on the Puzzles app, board with pin/cross switch and D-pad, keyboard/tap/long-press/drag-paint input, hint previews with contradiction ghosts, conflicts, win state, game menu, new-game presets, settings, help, load/save/share, and worker-based level generation.
 - v1.1 fixes are implemented (see `V1.1_FIXES.md`): incremental cell updates and stroke auto batching, solve-wave overlay outside the re-rendered DOM, deterministic seed mixer + work budgets, hedged random generation, and a deterministic explicit-seed portfolio. Explicit seed mappings changed once with the mixer fix.
 - Version is `1.1.0` (`versionCode` `1001000`). Project license is `GPL-3.0-or-later` with a root `LICENSE`.
-- F-Droid packaging prep is in `FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, and `fastlane/metadata/android/en-US/`. The translated Meowdoku levels were removed and core tests now use generated fixtures in `tests/fixtures/`.
+- F-Droid packaging prep is in `FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, and `fastlane/metadata/android/en-US/`. Official F-Droid submission is shelved until roughly 2027-05-27 under the 6-month active-development rule (unless a proven-users exception is accepted). The translated Meowdoku levels were removed and core tests now use generated fixtures in `tests/fixtures/`.
 - M3a/M3b are in progress: D6 targeting is reliable, D7 corpora exist at 11×11/12×12, parallel seed search is available, and the UI generates in a worker with progress/cancel, and a cancelled generation can be continued from the new-game sheet (the seed sweep resumes at the next attempt). Production packs and contract tests remain.
 - Maximum D8.3+ has never appeared in generated samples; it remains an open constructive problem. D7 is the practical generated ceiling.
 - `scripts/level_editor.py` is a Tkinter level editor for translating reference screenshots.
@@ -81,7 +81,7 @@ Bundled levels live in `levels/` (`example-5.kdoku`); generated test fixtures li
 
 ## Likely next steps
 
-- Push v1.1.0 and tag, then submit the F-Droid metadata (see `FDROID.md`).
+- Push v1.1.0 and tag. F-Droid submission is shelved for now (see `FDROID.md`); keep the repo active and revisit around 2027-05-27.
 - M3b: production/optional generated level packs and cancellation/failure contract tests.
 - M4: desktop packaging on a machine with Tauri system deps, release signing; accessibility smoke test is deferred until an issue is reported.
 - Optional: exact-tier replay and game ID/link sharing.

@@ -1,9 +1,18 @@
 # F-Droid packaging
 
-Status: packaging files are prepared in the repository; the metadata file still
-needs to be submitted as a merge request to
-[`fdroiddata`](https://gitlab.com/fdroid/fdroiddata) (which requires a GitLab
-account). The draft metadata is in [`fdroid/com.chargou.knotdoku.yml`](fdroid/com.chargou.knotdoku.yml).
+Status: **shelved (2026-12-16)**. The packaging files are prepared and ready,
+but submission to the main F-Droid repository is deferred.
+
+F-Droid's Inclusion Policy (Quality Control point 6) requires applications to
+have been actively developed in public for at least 6 months, unless the app
+has been proven to have some users, the author maintains other apps on F-Droid,
+or it was developed only for an event. The "proven to have some users"
+exception has no numeric threshold in the policy and is up to reviewer
+discretion. Knotdoku's first public commit is 2026-11-27, so without an
+accepted exception it becomes eligible around 2027-05-27. Revisit submission
+then (and keep the repository actively maintained in the meantime).
+
+The draft metadata is in [`fdroid/com.chargou.knotdoku.yml`](fdroid/com.chargou.knotdoku.yml).
 
 ## Prepared in this repo
 
