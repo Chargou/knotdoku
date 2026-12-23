@@ -195,6 +195,19 @@ export class GameSession {
     return { changed: true, autoSteps: result.steps, autoStatus: result.status };
   }
 
+  // Drag strokes only fill empty cells: sweeping a cross stroke over a pin
+  // (or a pin stroke over a cross) must not erase existing markers.
+  paintStroke(row: number, column: number): MoveResult {
+    if (getCell(this.current, row, column) !== 'unknown') {
+      return { changed: false, autoSteps: [], autoStatus: null };
+    }
+    const desired: CellStatus = this.actionMode === 'place' ? 'pin' : 'crossed';
+    const before = this.current;
+    this.recordUndo(before);
+    this.current = withCell(this.current, row, column, desired);
+    return { changed: true, autoSteps: [], autoStatus: null };
+  }
+
   autoApply(maxTier: SolverTier): MoveResult {
     const before = this.current;
     const result = this.autoSolve(before, maxTier);

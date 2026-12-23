@@ -110,6 +110,32 @@ describe('GameSession', () => {
     expect(session.solved).toBe(true);
   });
 
+  it('leaves existing pins and crosses untouched while painting a stroke', () => {
+    const session = exampleSession();
+    session.apply(0, 0);
+
+    session.setMode('cross');
+    session.beginStroke();
+    expect(session.paintStroke(0, 0).changed).toBe(false);
+    expect(session.paintStroke(0, 1).changed).toBe(true);
+    expect(session.paintStroke(0, 1).changed).toBe(false);
+    expect(session.endStroke()).toBe(true);
+    expect(session.state.cells[0]).toBe('pin');
+    expect(session.state.cells[1]).toBe('crossed');
+
+    session.setMode('place');
+    session.beginStroke();
+    expect(session.paintStroke(0, 1).changed).toBe(false);
+    expect(session.paintStroke(0, 2).changed).toBe(true);
+    expect(session.endStroke()).toBe(true);
+    expect(session.state.cells[1]).toBe('crossed');
+    expect(session.state.cells[2]).toBe('pin');
+
+    expect(session.undo()).toBe(true);
+    expect(session.state.cells[1]).toBe('crossed');
+    expect(session.state.cells[2]).toBe('unknown');
+  });
+
   it('shows the solution and undoes it', () => {
     const session = exampleSession();
     expect(session.showSolution()).toBe(true);

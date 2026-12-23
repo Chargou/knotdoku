@@ -511,6 +511,43 @@ describe('mountApp', () => {
     expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
   });
 
+  it('does not overwrite existing pins or crosses while drag painting', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerdown', 10, 10));
+    cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerup', 10, 10));
+    expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
+    buttonByLabel(root, 'Cross').click();
+    cellAt(root, 1, 0).dispatchEvent(touchPointer('pointerdown', 10, 110));
+    cellAt(root, 1, 0).dispatchEvent(touchPointer('pointerup', 10, 110));
+    expect(cellAt(root, 1, 0).querySelector('.cross-icon')).not.toBeNull();
+
+    cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerdown', 10, 10));
+    cellAt(root, 0, 2).dispatchEvent(touchPointer('pointermove', 300, 10));
+    cellAt(root, 0, 2).dispatchEvent(touchPointer('pointerup', 300, 10));
+    expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
+    expect(cellAt(root, 0, 0).querySelector('.cross-icon')).toBeNull();
+    expect(cellAt(root, 0, 1).querySelector('.cross-icon')).not.toBeNull();
+    expect(cellAt(root, 0, 2).querySelector('.cross-icon')).not.toBeNull();
+
+    buttonByLabel(root, 'Pin').click();
+    cellAt(root, 1, 0).dispatchEvent(touchPointer('pointerdown', 10, 110));
+    cellAt(root, 1, 2).dispatchEvent(touchPointer('pointermove', 300, 110));
+    cellAt(root, 1, 2).dispatchEvent(touchPointer('pointerup', 300, 110));
+    expect(cellAt(root, 1, 0).querySelector('.cross-icon')).not.toBeNull();
+    expect(cellAt(root, 1, 0).querySelector('.pin-icon')).toBeNull();
+    expect(cellAt(root, 1, 1).querySelector('.pin-icon')).not.toBeNull();
+    expect(cellAt(root, 1, 2).querySelector('.pin-icon')).not.toBeNull();
+
+    buttonByLabel(root, 'Undo').click();
+    expect(cellAt(root, 1, 0).querySelector('.cross-icon')).not.toBeNull();
+    expect(cellAt(root, 1, 1).querySelector('.pin-icon')).toBeNull();
+    expect(cellAt(root, 0, 0).querySelector('.pin-icon')).not.toBeNull();
+    expect(cellAt(root, 0, 1).querySelector('.cross-icon')).not.toBeNull();
+  });
+
   it('hides the cursor box on a mouse click', () => {
     const root = document.createElement('div');
     document.body.append(root);

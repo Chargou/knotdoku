@@ -35,7 +35,7 @@ This repository contains the playable mobile-first UI, the D0–D8 human solver 
 - **Platforms:** Tauri 2 wraps the same Vite app for Linux, Windows, and Android. Linux bundles build and launch; Windows MSI/NSIS builds are wired through CI/build-all and the binary launches; Android has a native bridge for Save/Load/Share and system back, was verified on an API 34 emulator, and received a physical-phone pass on v1.1.0. macOS is untested; a manual desktop Save→Load smoke test is still pending.
 - **F-Droid:** packaging files and metadata are prepared (`FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, `fastlane/metadata/android/en-US/`), including a prepared `fdroiddata` fork for 1.1.0. Submission is shelved until roughly 2027-05-27 under F-Droid's 6-month active-development policy (unless a proven-users exception is accepted).
 - **Accessibility:** colorblind motifs/labels, keyboard control, focus styling, reduced-motion handling, and ARIA labels are implemented. A formal screen-reader/contrast/touch-target audit on real devices has not been performed and is deferred until an issue is reported.
-- **Tests:** 123 tests across 13 files; `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
+- **Tests:** 125 tests across 13 files; `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
 
 ## Difficulty labels
 

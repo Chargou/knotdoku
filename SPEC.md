@@ -135,7 +135,7 @@ The fast exhaustive search is an internal oracle. It is allowed for validation, 
 
 - Undo and redo.
 - Restart.
-- Optional auto-apply: apply every solver rule up to a selected tier after each move (and immediately when the tier is selected). Per-tap moves apply auto immediately; a drag paints cells without per-cell auto and runs auto once at stroke end. The player’s move/stroke and all auto-applied deductions form a single undo step.
+- Optional auto-apply: apply every solver rule up to a selected tier after each move (and immediately when the tier is selected). Per-tap moves apply auto immediately; a drag paints cells without per-cell auto and runs auto once at stroke end. Drag strokes only fill empty cells and do not overwrite existing pins or crosses. The player’s move/stroke and all auto-applied deductions form a single undo step.
 - Conflict highlighting for duplicate row/column/color pins and touching pins. The player may make a conflicting placement, but it is visibly marked and cannot win.
 - Hint button that asks the human-technique solver for the next human-style step, with cell highlighting and a short explanation. Hints do not use the exhaustive oracle at lower difficulties. At maximum difficulty, a hint may show a trial step and must label it as such.
 - Rules/help screen.

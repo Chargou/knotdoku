@@ -682,7 +682,7 @@ export function mountApp(
     if (session === undefined) return;
     session.setMode(defaultMode);
     cursor = { row, column };
-    session.paintWithAuto(row, column, null);
+    session.paintStroke(row, column);
     session.setMode(defaultMode);
     if (renderedBoard !== undefined) {
       renderedBoard.update({
@@ -1757,7 +1757,7 @@ export function mountApp(
     const body = createElement('div', 'sheet-body help-body');
     const controls = isTouchDevice()
       ? `
-        <p>Tap a cell to apply the switch's action. Long-press a cell for the other action. Drag across the board to paint the current tool along your finger; one drag undoes as a single step.</p>
+        <p>Tap a cell to apply the switch's action. Long-press a cell for the other action. Drag across the board to paint the current tool along your finger; existing pins and crosses are left untouched, and one drag undoes as a single step.</p>
         <p>Use the switch for the default action, the two shortcuts beside the up arrow to place a pin or cross at the cursor, and the D-pad to move.</p>
       `
       : `

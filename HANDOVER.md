@@ -13,7 +13,7 @@
 - **v1.1 fixes:** incremental rendering for taps/strokes, auto-apply once at drag end, solve-wave overlay outside the re-rendered DOM, deterministic seed mixer + work budgets, hedged random workers, and deterministic explicit-seed portfolio. Explicit seed mappings changed once with the mixer fix. Details and verification notes are in `V1.1_FIXES.md`.
 - **Generation/UI:** sizes 5–14 are selectable with Easy/Tricky/Hard/Expert labels; progress, cancel, and continue resume the worker streams. D6 is practical through n=13–14, D7 corpora exist at 11×11/12×12, and D8.3+ has never appeared in generated samples (open constructive problem). Saved research samples live in `analysis/generated-hard/`.
 - **Bundled levels:** only `levels/example-5.kdoku` (5×5). The translated Meowdoku corpus was removed in v1.1.0 for asset licensing; core tests use self-generated fixtures under `tests/fixtures/`. Local reference screenshot folders under `data/` (`lvl_img_meow/`, `ui-reference/`) remain local and git-ignored.
-- **Tests:** 123 passing across 13 files. `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
+- **Tests:** 125 passing across 13 files. `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
 - **Scripts:** `scripts/level_editor.py` is a Tkinter editor for translating reference screenshots; `scripts/render_level.py` renders levels to PNG previews; generator/analysis CLIs are listed in `README.md`.
 
 ## F-Droid packaging
