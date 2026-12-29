@@ -2,7 +2,7 @@
 
 The solver/generator is the highest-risk part of the project; testing is organized around a fast exhaustive oracle and differential checks against the human solver.
 
-**Current status (v1.1.0):** 125 tests across 13 files pass (`npm test`). Core tests run under Node; UI tests run with `jsdom`. Fixtures live in `tests/fixtures/` and bundled levels in `levels/`.
+**Current status (v1.1.0):** 133 tests across 14 files pass (`npm test`). Core tests run under Node; UI tests run with `jsdom`. Fixtures live in `tests/fixtures/` and bundled levels in `levels/`.
 
 ## 1. Test layers
 
@@ -71,7 +71,7 @@ Direct tests also cover each rule's minimal/no-op/contradiction cases, D2.2/D4.2
 - deterministic `maxWork` abort behavior and work metrics;
 - generator status/rating outputs.
 
-Worker scheduling and client behavior (`tests/ui/generate-client.test.ts`) cover explicit-seed portfolio selection by lowest work with spawn-order tie-break, worker termination, and the single-attempt worker protocol. Cancellation/failure contract tests and broader multi-seed production sweeps remain to be expanded.
+Worker scheduling and client behavior (`tests/ui/generate-client.test.ts`) cover explicit-seed portfolio selection by lowest work with spawn-order tie-break, deterministic cancel/continue of the in-flight explicit round, worker termination, and the single-attempt worker protocol. Difficulty-range acceptance is unit-tested in `tests/core/difficulty.test.ts`. Cancellation/failure contract tests and broader multi-seed production sweeps remain to be expanded.
 
 ### 1.6 UI tests
 
@@ -154,12 +154,12 @@ Solver tests cover D0–D8 on the example and generated fixtures, direct cluster
 - Valid levels with/without `pins`.
 - Wrong row/column count.
 - Wrong number of colors.
-- Color characters outside base62.
+- Color characters outside `0-9`/`A-Z` (lowercase normalized).
 - Disconnected regions with `connected4` vs `any`.
 - Pins: wrong count, duplicate unit, adjacency, wrong color, invalid shape.
 - `n=1` trivial, `n=2/3` unsolvable, `n=4` allowed-but-not-official, `n=5` official, large `n` warning.
 - Comments/blank lines/whitespace tolerance.
-- Save-state: invalid characters, wrong dimensions, level-hash mismatch, invalid pins, unsupported versions rejected (no migration).
+- Save-state: invalid characters, wrong dimensions, level-hash mismatch, unsupported versions rejected (no migration); conflicting in-progress pins allowed. Imported level pins validated.
 - Fuzzing the text parser; no crashes, no `eval`.
 
 ## 6. Reference corpus and fixtures
@@ -184,7 +184,7 @@ npm run build
 npm run format:check
 ```
 
-`vitest.config.ts` keeps `passWithNoTests: true` for historical partial-milestone checkouts; the current suite has 13 test files / 125 tests. CI also builds Linux, Windows, and Android packages (see `.github/workflows/build.yml`).
+`vitest.config.ts` keeps `passWithNoTests: true` for historical partial-milestone checkouts; the current suite has 14 test files / 133 tests. CI also builds Linux, Windows, and Android packages (see `.github/workflows/build.yml`).
 
 ## 8. Definition of done for solver/generator work
 

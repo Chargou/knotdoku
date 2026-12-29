@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** implemented through v1.1.0. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 125 passing.
+**Status:** implemented through v1.1.0. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 133 passing.
 
 ## 1. Principles
 
@@ -52,14 +52,16 @@ src/
     board.ts          # board rendering, incremental updates, ghost overlays, gestures
     icons.ts          # inline SVG icon set
     generate-client.ts # worker pool, hedged/deterministic scheduling, resume
+    analyze-client.ts  # background rating/solution analysis worker client
     session.ts        # moves, auto-apply, undo/redo, win/conflict state
     styles.css        # dark mobile-first UI styles
   workers/
     generate.worker.ts # single-attempt generation worker protocol
+    analyze.worker.ts  # background rating and solution worker
   main.ts             # app entry point
 
 src-tauri/            # Tauri 2 Rust shell
-  src/                # main/lib entry points, write_text_file command
+  src/                # main/lib entry points, dialog-backed save_text_file command
   gen/android/        # committed Android project (MainActivity bridge, Gradle)
   icons/              # desktop and Android/iOS app icons
   capabilities/       # Tauri permissions
@@ -137,7 +139,7 @@ v1.1 reliability/performance pieces:
 - **Worker protocol:** a worker performs one attempt per request (`AttemptRequest` → `AttemptResult`); the client owns pools and scheduling.
 - **Random requests:** hedged parallel workers (2 on coarse pointers, up to 4 on desktop), each running an independent disjoint mixed stream; first success wins; slower streams are not killed; a generous overall time budget reports honest failure.
 - **Explicit seeds:** fixed 2-stream deterministic portfolio, quota rounds, wait for each round, select the lowest-work success with lowest spawn index as tie-break, no wall-clock cutoff, deterministic round cap. Cancel snapshots stream positions and continue resumes the same streams.
-- **UI flow:** generation runs in workers with progress, cancel/continue, labels Easy D0–D2 / Tricky D3–D4 / Hard D5–D6 / Expert D7, and sizes 5–14 selectable (11+ experimental). No precomputed pack path is bundled currently; generated packs are deferred.
+- **UI flow:** generation runs in workers with progress, cancel/continue, labels Easy D0–D2 / Tricky D3–D4 / Hard D5–D6 / Expert D7+ (D7, D8.1, D8.2, Max), and sizes 5–14 selectable (11+ experimental). No precomputed pack path is bundled currently; generated packs are deferred.
 
 Generation must never block the UI. Very large sizes may be impractical for exhaustive validation; the client must fail gracefully and allow continue/cancel without silent wrong-size/wrong-tier fallback.
 
@@ -145,7 +147,7 @@ Generation must never block the UI. Very large sizes may be impractical for exha
 
 - **Level sources:** bundled levels, imported `.kdoku` files, saved bundles, and generated levels share the same parser/validator.
 - **Autosave:** localStorage stores the current bundle (`knotdoku-bundle` v1) after moves; storage failure is tolerated.
-- **Manual save/share:** JSON bundle export/import and share text. Android uses `MainActivity` intents (`ACTION_CREATE_DOCUMENT`, `ACTION_OPEN_DOCUMENT`, `ACTION_SEND`) with clipboard fallback; desktop Save uses `tauri-plugin-dialog` plus `write_text_file` and Load uses a web file input.
+- **Manual save/share:** JSON bundle export/import and share text. Android uses `MainActivity` intents (`ACTION_CREATE_DOCUMENT`, `ACTION_OPEN_DOCUMENT`, `ACTION_SEND`) with clipboard fallback; desktop Save uses a Rust command that opens the native save dialog and writes only the chosen path, and Load uses a web file input. The desktop CSP is restricted to local app assets and Tauri IPC.
 - **Save policy:** save/bundle versions other than 1 and mismatched level hashes are rejected with clear errors; no migration path exists. See `FORMAT.md`.
 - No accounts, cloud sync, or telemetry.
 
@@ -160,7 +162,8 @@ The UI owns:
 - undo/redo/restart, conflict highlighting;
 - hint presentation including contradiction ghost overlays;
 - level picker, help, settings, save/share, generation progress/cancel;
-- accessibility semantics and focus management.
+- accessibility semantics and focus management (Tab navigates normally; `M`/`1`/`2` switch mode; controls keep native Enter/Space activation);
+- background rating and solution analysis so imported levels and wrong-pin checks do not block the UI.
 
 The UI must not implement puzzle rules. It asks the core for legal/conflict state, win state, hint steps, and validation/rating.
 
@@ -170,7 +173,7 @@ The UI must not implement puzzle rules. It asks the core for legal/conflict stat
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck + production build
-npm run test       # Vitest (125 tests in 13 files)
+npm run test       # Vitest (133 tests in 14 files)
 npm run typecheck
 npm run lint
 npm run format
@@ -184,6 +187,7 @@ CI (`.github/workflows/build.yml`) runs typecheck/lint/tests/build on Linux and 
 - Optional generated level packs (precomputed/third-party packs are not shipped).
 - Cancellation/failure contract tests and broader generator error reporting.
 - Generator research: sub-second n=11 D6 on phone, D7 at larger sizes, D8.3+ construction, work-budget/hedge calibration on phone, high-tier solver analysis reuse.
+- Random-generation overall timeout and UI size-cap/error-placement follow-up from user reports (deferred).
 - Manual desktop Save→Load smoke test and macOS packaging.
 - F-Droid submission (shelved until ~2027-05-27 under the 6-month policy; metadata/fork already prepared) and update mechanism (left to F-Droid; no self-updater).
 - Formal screen-reader/contrast/touch-target audit on real devices (deferred until an issue is reported).

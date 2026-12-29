@@ -7,13 +7,14 @@
 
 - **Version:** `1.1.0` (`versionCode` `1001000`), tagged `v1.1.0` at release commit `366ea61`.
 - **License:** GPL-3.0-or-later (`LICENSE`, Cargo/npm metadata, Fastlane/F-Droid metadata).
-- **Core:** model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — done.
+- **Core:** model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — done. Save bundles enforce levelHash; in-progress conflicting boards are allowed. Imported levels validate provided pins and run rating/solution analysis off the UI thread.
 - **Human solver:** D0–D8, hints with contradiction ghosts, rating and maximum classification — done.
 - **UI:** dark mobile-first shell, board with pin/cross switch, D-pad, keyboard/tap/long-press/drag-paint input, incremental cell updates, auto-apply D0–D7 with grouped undo, conflicts, solve celebration overlay, game menu, new-game presets, settings (crossings-only auto-apply, off-by-default wrong-pin checking, colorblind motifs + region labels), device-aware help, save/load/share, automatic localStorage resume, and worker-backed generation — done.
 - **v1.1 fixes:** incremental rendering for taps/strokes, auto-apply once at drag end, solve-wave overlay outside the re-rendered DOM, deterministic seed mixer + work budgets, hedged random workers, and deterministic explicit-seed portfolio. Explicit seed mappings changed once with the mixer fix. Details and verification notes are in `V1.1_FIXES.md`.
-- **Generation/UI:** sizes 5–14 are selectable with Easy/Tricky/Hard/Expert labels; progress, cancel, and continue resume the worker streams. D6 is practical through n=13–14, D7 corpora exist at 11×11/12×12, and D8.3+ has never appeared in generated samples (open constructive problem). Saved research samples live in `analysis/generated-hard/`.
+- **Generation/UI:** sizes 5–14 are selectable with Easy/Tricky/Hard/Expert labels (Expert = D7 and above, including D8.1/D8.2/Max); progress, cancel, and continue resume the worker streams (explicit seeds re-run the in-flight round deterministically). D6 is practical through n=13–14, D7 corpora exist at 11×11/12×12, and D8.3+ has never appeared in generated samples (open constructive problem). Saved research samples live in `analysis/generated-hard/`.
+- **Post-review fixes:** difficulty-range filter (Expert = D7+), save levelHash validation, deterministic explicit-seed cancel/continue, full 36-color serializer, off-thread rating/solution analysis, keyboard Tab navigation with M/1/2 mode switching, async wrong-pin checks, dialog-scoped desktop save + CSP, and Android bounded file reads/bridge guards.
 - **Bundled levels:** only `levels/example-5.kdoku` (5×5). The translated Meowdoku corpus was removed in v1.1.0 for asset licensing; core tests use self-generated fixtures under `tests/fixtures/`. Local reference screenshot folders under `data/` (`lvl_img_meow/`, `ui-reference/`) remain local and git-ignored.
-- **Tests:** 125 passing across 13 files. `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
+- **Tests:** 133 passing across 14 files. `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
 - **Scripts:** `scripts/level_editor.py` is a Tkinter editor for translating reference screenshots; `scripts/render_level.py` renders levels to PNG previews; generator/analysis CLIs are listed in `README.md`.
 
 ## F-Droid packaging
@@ -37,7 +38,7 @@
 - Native bridge in `MainActivity`: Save uses `ACTION_CREATE_DOCUMENT`, Load uses `ACTION_OPEN_DOCUMENT`, Share uses an `ACTION_SEND` chooser. JS calls `window.KnotdokuNative` and receives `knotdokuNativeSaveResult` / `knotdokuNativeOpenResult` callbacks. Clipboard save/paste remains as a fallback.
 - System back is intercepted: it closes an open sheet, and exits only from the board (`window.knotdokuBackPressed`).
 - Release signing uses the git-ignored `src-tauri/gen/android/keystore.properties` and an upload key kept outside the repository. A signed `artifacts/Knotdoku-1.1.0-arm64.apk` was built locally with the upload key; `artifacts/` is git-ignored.
-- Desktop Linux: with WebKitGTK development packages installed, `npm run tauri:build` produces deb/rpm/AppImage/pacman bundles and the release binary launches under WSLg. Desktop Save uses `tauri-plugin-dialog` plus `write_text_file`; Load uses the web file input.
+- Desktop Linux: with WebKitGTK development packages installed, `npm run tauri:build` produces deb/rpm/AppImage/pacman bundles and the release binary launches under WSLg. Desktop Save uses a Rust command that opens the native save dialog and writes only the chosen path; Load uses the web file input.
 - Windows MSI/NSIS builds are produced by `npm run build:all`/CI and the Windows binary launches; a manual desktop Save→Load smoke test and macOS support remain unverified.
 - `npm run build:all` (`scripts/build-all.sh` + `scripts/build-windows.ps1`) builds Linux, Windows, and Android and copies versioned artifacts into `artifacts/`.
 - WSL emulator warning: a windowed/oversized emulator froze the host once. Use a headless run under a memory cap (`systemd-run --user --scope -p MemoryMax=3G -p MemoryHigh=2G emulator ... -no-window -cores 2 -memory 1536`) with Gradle stopped.
@@ -71,6 +72,7 @@ Bundled levels live in `levels/` (`example-5.kdoku`); generated test fixtures li
 - **Generator research:** sub-second n=11 D6 on phone, D7 at larger sizes, D8.3+ construction, work-budget/hedge calibration on phone, optional high-tier solver analysis reuse.
 - **Desktop/platform:** manual Save→Load smoke test on Linux/Windows; macOS builds; update mechanism deferred to F-Droid (no self-updater planned).
 - **Accessibility:** real-device screen-reader/contrast/touch-target audit is deferred until an issue is reported; no proof of full accessibility compliance is claimed.
+- **User report follow-up:** random generation still has an overall time budget and the UI still caps custom size at 14 with the error behind the new-game sheet; revisit later (remove auto-abort for requested generation, allow sizes above 14 with experimental warning, show validation errors in the visible form).
 
 ## Useful docs
 

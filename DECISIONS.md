@@ -237,7 +237,7 @@ Release signing uses a git-ignored `src-tauri/gen/android/keystore.properties` a
 
 **Status:** Accepted.
 
-Save and bundle formats (`knotdoku-save` v1, `knotdoku-bundle` v1) are versioned but not migrated. Invalid files, unsupported versions, wrong dimensions, mismatched level hashes, or invalid pins are rejected with clear errors. Undo/redo history is not persisted.
+Save and bundle formats (`knotdoku-save` v1, `knotdoku-bundle` v1) are versioned but not migrated. Invalid files, unsupported versions, wrong dimensions, mismatched level IDs/sizes/hashes, or invalid provided level pins are rejected with clear errors; conflicting in-progress board saves are allowed and restored with conflict highlighting. Undo/redo history is not persisted.
 
 **Consequences:** No migration machinery is needed unless the save format itself changes. The policy is implemented and documented in `FORMAT.md`.
 

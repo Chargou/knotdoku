@@ -129,7 +129,7 @@ The fast exhaustive search is an internal oracle. It is allowed for validation, 
 - A primary/secondary action model: the player can switch between **place pin** and **cross out**.
 - Keyboard-only play is supported with a visible cursor and focus ring.
 - Touch play uses the same primary/secondary mode switch; no hover-only interaction is required.
-- Recommended keys: arrows move; Space/Enter primary action; `X`/Backspace secondary action; `Tab` or `1`/`2` switch mode; `U` undo; `R` restart; `H` hint; `Esc` menu. Bindings may change, but the keyboard path must remain complete.
+- Recommended keys: arrows move; Space/Enter primary action; `X`/Backspace secondary action; `M` or `1`/`2` switch mode; `U` undo; `R` restart; `H` hint; `Esc` menu. `Tab` always performs normal focus navigation. Bindings may change, but the keyboard path must remain complete.
 
 ### 6.2 Core player features
 

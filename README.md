@@ -35,21 +35,21 @@ This repository contains the playable mobile-first UI, the D0–D8 human solver 
 - **Platforms:** Tauri 2 wraps the same Vite app for Linux, Windows, and Android. Linux bundles build and launch; Windows MSI/NSIS builds are wired through CI/build-all and the binary launches; Android has a native bridge for Save/Load/Share and system back, was verified on an API 34 emulator, and received a physical-phone pass on v1.1.0. macOS is untested; a manual desktop Save→Load smoke test is still pending.
 - **F-Droid:** packaging files and metadata are prepared (`FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, `fastlane/metadata/android/en-US/`), including a prepared `fdroiddata` fork for 1.1.0. Submission is shelved until roughly 2027-05-27 under F-Droid's 6-month active-development policy (unless a proven-users exception is accepted).
 - **Accessibility:** colorblind motifs/labels, keyboard control, focus styling, reduced-motion handling, and ARIA labels are implemented. A formal screen-reader/contrast/touch-target audit on real devices has not been performed and is deferred until an issue is reported.
-- **Tests:** 125 tests across 13 files; `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
+- **Tests:** 133 tests across 14 files; `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
 
 ## Difficulty labels
 
 Friendly labels map to solver tiers as follows:
 
-| Label  | Tiers                                              |
-| ------ | -------------------------------------------------- |
-| Easy   | D0–D2                                              |
-| Tricky | D3–D4                                              |
-| Hard   | D5–D6                                              |
-| Expert | D7                                                 |
-| Max    | D8.3+ (solver-supported; not produced in practice) |
+| Label  | Tiers                                                                 |
+| ------ | --------------------------------------------------------------------- |
+| Easy   | D0–D2                                                                 |
+| Tricky | D3–D4                                                                 |
+| Hard   | D5–D6                                                                 |
+| Expert | D7 and above (D7, D8.1, D8.2, Max)                                    |
+| Max    | D8.3+ display label (not a separate preset; not produced in practice) |
 
-New-game presets enforce these ranges. The lower-level `generateRated(targetTier)` API is a **lower bound** (it returns that tier or higher); the worker/client filters out-of-range results before handing a level to the UI.
+New-game presets enforce these bounds. The lower-level `generateRated(targetTier)` API is a **lower bound** (it returns that tier or higher); the worker accepts only rated results inside the selected label's range before handing a level to the UI.
 
 ## Development
 
@@ -122,7 +122,7 @@ Android:
   `CARGO_PROFILE_DEV_STRIP=debuginfo` to build a smaller debug APK.
 - Delete `src-tauri/gen/android/app/build` before repackaging after a native
   change; incremental packaging can otherwise leave a large gap in the APK.
-- `npm run android:build` builds release APKs/AABs (signing required).
+- `npm run android:build` builds signed release APKs/AABs (signing required); `npm run android:build:unsigned` is the explicit unsigned path for F-Droid/other external signers.
 
 ### Signing a release build
 

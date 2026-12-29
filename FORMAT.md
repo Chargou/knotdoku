@@ -28,14 +28,14 @@ This document defines the human-friendly level format and the save-state format.
 
 Required. Followed by exactly `n` lines, each containing exactly `n` color characters.
 
-- A color character is a single character from `0-9`, `A-Z`, or `a-z`. Case is normalized to uppercase.
+- A color character is a single character from `0-9` or `A-Z`; lowercase `a-z` is accepted and normalized to uppercase.
 - Each distinct character is one color.
 - The parser maps colors by first occurrence; the visual palette is not stored in the level.
 - Exactly `n` distinct colors must appear.
 - Every color must appear at least once.
 - A color may be a single cell. There is no equal-size requirement.
 
-This gives up to 62 colors in the text format (`0-9`, `A-Z`, `a-z`). That is far beyond the supported game sizes. If a future experimental level needs more than 62 colors, a JSON level variant can be added later; this is a text-format limit, not a game-rule limit.
+This gives up to 36 distinct colors in the text format (`0-9`, `A-Z`; case-insensitive). That is far beyond the supported game sizes. If a future experimental level needs more than 36 colors, a JSON level variant can be added later; this is a text-format limit, not a game-rule limit.
 
 ### 1.4 `pins` section (optional)
 
@@ -123,12 +123,12 @@ Save files are JSON and are not intended for hand editing. They are separate fro
   - `.` = unknown;
   - `*` = pin;
   - `x` = crossed out.
-- `levelHash`: stable 32-bit FNV-1a hash (8 lowercase hex digits) of the normalized color matrix; if it does not match, the save is invalid for that level and must not be loaded.
+- `levelHash`: stable 32-bit FNV-1a checksum (8 lowercase hex digits) of the normalized color matrix, canonicalizing color IDs by first row-major occurrence; if it does not match, the save is invalid for that level and must not be loaded.
 - `selected`: optional cursor position.
 - `mode`: `place` or `cross`.
 - `elapsedMs`: optional; not required and not a scoring mechanism.
 - Undo/redo history is not persisted. Only the current board state is saved.
-- Saves must be validated; invalid cell characters, wrong dimensions, or pins that violate units/adjacency are rejected with a clear message.
+- Saves must be validated; invalid cell characters, wrong dimensions, mismatched level id/size/hash, or unsupported versions are rejected with a clear message. In-progress saves may contain conflicting pins; they are restored with conflict highlighting.
 
 ### 2.1 Save bundles
 
