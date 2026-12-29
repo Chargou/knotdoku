@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RatingResult } from '../../src/core/rating';
 import { generateLevel } from '../../src/ui/generate-client';
 import type { AttemptRequest, AttemptResult } from '../../src/workers/generate.worker';
@@ -65,6 +65,82 @@ describe('generateLevel', () => {
 
   afterEach(() => {
     window.Worker = originalWorker;
+  });
+
+  it('keeps random generation running past the old overall timeout', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      const handle = generateLevel({ size: 14, difficulty: 'tricky' });
+      let settled = false;
+      void handle.promise.then(
+        () => {
+          settled = true;
+        },
+        () => {
+          settled = true;
+        },
+      );
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(settled).toBe(false);
+      expect(ScriptedWorker.requests.length).toBeGreaterThanOrEqual(1);
+
+      const cancelled = handle.promise.catch(() => undefined);
+      handle.cancel();
+      await cancelled;
+      expect(settled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps explicit-seed rounds going past 60 failed rounds', async () => {
+    const handle = generateLevel({
+      size: 9,
+      difficulty: 'tricky',
+      seed: 1234,
+      explicit: true,
+    });
+    let settled = false;
+    void handle.promise.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    const [worker0, worker1] = ScriptedWorker.instances;
+    if (worker0 === undefined || worker1 === undefined) {
+      throw new Error('expected two explicit streams');
+    }
+    for (let round = 0; round < 61; round += 1) {
+      const [request0, request1] = ScriptedWorker.requests.slice(-2);
+      if (request0 === undefined || request1 === undefined) {
+        throw new Error('expected two round requests');
+      }
+      worker0.emit({
+        type: 'attempt',
+        id: request0.id,
+        seed: request0.seed,
+        status: 'failed',
+        work: 1,
+      });
+      worker1.emit({
+        type: 'attempt',
+        id: request1.id,
+        seed: request1.seed,
+        status: 'failed',
+        work: 1,
+      });
+    }
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    expect(ScriptedWorker.requests).toHaveLength(2 + 61 * 2);
+
+    const cancelled = handle.promise.catch(() => undefined);
+    handle.cancel();
+    await cancelled;
+    expect(settled).toBe(true);
   });
 
   it('picks the least-work success among explicit-seed streams', async () => {

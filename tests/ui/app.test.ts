@@ -799,6 +799,42 @@ describe('mountApp', () => {
     }
   });
 
+  it('allows custom sizes above 14 and shows validation errors in the form', async () => {
+    const originalWorker = window.Worker;
+    FakeWorker.instances = [];
+    FakeWorker.requests = [];
+    window.Worker = FakeWorker as unknown as typeof Worker;
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+      buttonByLabel(root, 'Size options').click();
+      const size = root.querySelector<HTMLInputElement>('input[aria-label="Size"]');
+      if (size === null) throw new Error('size input not found');
+      expect(size.max).toBe('');
+
+      size.value = '4';
+      buttonByText(root, 'Generate').click();
+      const formError = root.querySelector<HTMLElement>('.form-error');
+      expect(formError?.hidden).toBe(false);
+      expect(formError?.textContent).toContain('at least 5');
+      expect(root.querySelector<HTMLElement>('.overlay')?.dataset.overlay).toBe('new-game');
+      expect(root.querySelector('.status')?.textContent).not.toContain('at least 5');
+
+      size.value = '15';
+      size.dispatchEvent(new Event('input', { bubbles: true }));
+      expect(formError?.hidden).toBe(true);
+      buttonByText(root, 'Generate').click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(FakeWorker.requests[0]).toMatchObject({ type: 'attempt', size: 15 });
+
+      buttonByLabel(root, 'Cancel generation').click();
+    } finally {
+      window.Worker = originalWorker;
+    }
+  });
+
   it('offers to continue a cancelled generation', async () => {
     const originalWorker = window.Worker;
     FakeWorker.instances = [];

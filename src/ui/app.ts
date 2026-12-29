@@ -1443,7 +1443,7 @@ export function mountApp(
       createElement(
         'p',
         'sheet-note',
-        'Easy D0–D2 · Tricky D3–D4 · Hard D5–D6 · Expert D7+. Generation runs in the background; Expert 11×11 can take several minutes.',
+        'Easy D0–D2 · Tricky D3–D4 · Hard D5–D6 · Expert D7+. Sizes 11+ are experimental and may take a long time; generation continues until found or cancelled.',
       ),
     );
 
@@ -1472,7 +1472,7 @@ export function mountApp(
 
     const currentSize = session?.level.puzzle.size;
     const currentDifficulty = difficultyKey(currentRating);
-    const defaultSize = Math.max(5, Math.min(14, currentSize ?? 9));
+    const defaultSize = Math.max(5, currentSize ?? 9);
     const defaultDifficulty: Difficulty = currentDifficulty ?? 'tricky';
 
     const currentIsPreset =
@@ -1522,7 +1522,7 @@ export function mountApp(
     const size = createElement('input');
     size.type = 'number';
     size.min = '5';
-    size.max = '14';
+    size.step = '1';
     size.value = String(defaultSize);
     size.setAttribute('aria-label', 'Size');
     sizeRow.append(size);
@@ -1547,13 +1547,22 @@ export function mountApp(
     seed.setAttribute('aria-label', 'Seed');
     seedRow.append(seed);
 
+    const formError = createElement('p', 'sheet-note form-error');
+    formError.setAttribute('role', 'alert');
+    formError.hidden = true;
+    size.addEventListener('input', () => {
+      formError.hidden = true;
+      formError.textContent = '';
+    });
+
     const generate = createElement('button', 'primary-button', 'Generate');
     generate.type = 'button';
     generate.addEventListener('click', () => {
       const sizeValue = Number(size.value);
-      if (!Number.isInteger(sizeValue) || sizeValue < 5 || sizeValue > 14) {
-        setError('Size must be an integer between 5 and 14.');
-        render(false);
+      if (!Number.isSafeInteger(sizeValue) || sizeValue < 5) {
+        formError.textContent = 'Size must be a whole number of at least 5.';
+        formError.hidden = false;
+        size.focus();
         return;
       }
       const seedValue = seed.value.trim() === '' ? undefined : Number(seed.value);
@@ -1566,7 +1575,7 @@ export function mountApp(
       );
     });
 
-    form.append(sizeRow, difficultyRow, seedRow, generate);
+    form.append(sizeRow, difficultyRow, seedRow, formError, generate);
     custom.append(form);
     body.append(custom);
     sheet.append(body);

@@ -803,6 +803,10 @@ body.cursor-hidden .cell.selected {
   line-height: 1.4;
 }
 
+.form-error {
+  color: #ff8a8a;
+}
+
 .preset-list {
   display: flex;
   flex-direction: column;

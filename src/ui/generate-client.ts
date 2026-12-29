@@ -41,16 +41,8 @@ export interface GenerationHandle {
   readonly snapshot: () => GenerationResume;
 }
 
-const BUDGET_MS: Record<Difficulty, number> = {
-  easy: 30_000,
-  tricky: 60_000,
-  hard: 180_000,
-  expert: 600_000,
-};
-
 const HEDGE_DELAY_MS = 1_500;
 const EXPLICIT_STREAMS = 2;
-const EXPLICIT_MAX_ROUNDS = 60;
 const PROGRESS_INTERVAL_MS = 250;
 
 const SIZE_WORK_BASE: Record<number, number> = {
@@ -267,10 +259,6 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
 
     const runRound = (): void => {
       if (settled) return;
-      if (round >= EXPLICIT_MAX_ROUNDS) {
-        fail(`No ${options.difficulty} level found within the deterministic search budget.`);
-        return;
-      }
       const currentRound = round;
       const maxWork = workBudgetFor(options.size, options.difficulty, currentRound);
       const results = new Map<number, AttemptResult>();
@@ -357,13 +345,6 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
     if (randomStreams.length < maxWorkers) {
       timers.push(window.setTimeout(hedge, HEDGE_DELAY_MS));
     }
-
-    const budgetTimer = window.setTimeout(() => {
-      fail(
-        `No ${options.difficulty} level found within ${Math.round(BUDGET_MS[options.difficulty] / 1000)}s.`,
-      );
-    }, BUDGET_MS[options.difficulty]);
-    timers.push(budgetTimer);
   }
 
   return {
