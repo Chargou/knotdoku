@@ -246,6 +246,41 @@ function parsePlayableLevel(text: string): Level {
   return level;
 }
 
+const PREVIEW_SIZE = 44;
+let previewCanvasSupported: boolean | undefined;
+
+function drawPackLevelPreview(canvas: HTMLCanvasElement, entry: PackLevelEntry): void {
+  if (canvas.dataset['previewDrawn'] === '1' || previewCanvasSupported === false) return;
+  try {
+    const level = parseLevel(entry.text);
+    const size = level.puzzle.size;
+    const ratio = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    const pixels = Math.round(PREVIEW_SIZE * ratio);
+    canvas.width = pixels;
+    canvas.height = pixels;
+    const context = canvas.getContext('2d');
+    if (context === null) {
+      previewCanvasSupported = false;
+      return;
+    }
+    previewCanvasSupported = true;
+    context.clearRect(0, 0, pixels, pixels);
+    const cell = pixels / size;
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        const color = level.puzzle.colors[row]?.[column] ?? 0;
+        const hue = (color * 137.508) % 360;
+        const lightness = 44 + (color % 3) * 5;
+        context.fillStyle = `hsl(${hue.toFixed(1)} 40% ${lightness}%)`;
+        context.fillRect(column * cell - 0.25, row * cell - 0.25, cell + 0.5, cell + 0.5);
+      }
+    }
+    canvas.dataset['previewDrawn'] = '1';
+  } catch {
+    previewCanvasSupported = false;
+  }
+}
+
 function isTouchDevice(): boolean {
   try {
     const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
@@ -468,6 +503,8 @@ export function mountApp(
   let screen: Screen = directGameStart ? { kind: 'game' } : { kind: 'main-menu' };
   const packFilters = new Map<string, PackFilterState>();
   const packScrollPositions = new Map<string, number>();
+  const previewEntries = new WeakMap<HTMLCanvasElement, PackLevelEntry>();
+  let packPreviewObserver: IntersectionObserver | undefined;
   let pendingNativeAction: NativeOpenKind | undefined;
 
   let session: GameSession | undefined;
@@ -572,6 +609,50 @@ export function mountApp(
       packFilters.set(packId, state);
     }
     return state;
+  };
+
+  const filteredPackEntries = (
+    packId: string,
+    entries: readonly PackLevelEntry[],
+    filter: PackFilterState,
+  ): PackLevelEntry[] =>
+    entries.filter((entry) => {
+      const completed = isPackLevelCompleted(packId, entry.id);
+      if (!filter.showCompleted && completed) return false;
+      if (filter.ratings.size > 0 && !filter.ratings.has(entry.rating)) return false;
+      if (filter.sizes.size > 0 && !filter.sizes.has(entry.size)) return false;
+      return true;
+    });
+
+  const clearPackPreviewObserver = (): void => {
+    packPreviewObserver?.disconnect();
+    packPreviewObserver = undefined;
+  };
+
+  const watchPackLevelPreview = (canvas: HTMLCanvasElement, entry: PackLevelEntry): void => {
+    if (typeof IntersectionObserver === 'undefined') {
+      drawPackLevelPreview(canvas, entry);
+      return;
+    }
+    if (packPreviewObserver === undefined) {
+      packPreviewObserver = new IntersectionObserver(
+        (observations) => {
+          for (const observation of observations) {
+            if (!observation.isIntersecting) continue;
+            const target = observation.target;
+            if (!(target instanceof HTMLCanvasElement)) continue;
+            const previewEntry = previewEntries.get(target);
+            if (previewEntry !== undefined) {
+              drawPackLevelPreview(target, previewEntry);
+            }
+            packPreviewObserver?.unobserve(target);
+          }
+        },
+        { rootMargin: '120px' },
+      );
+    }
+    previewEntries.set(canvas, entry);
+    packPreviewObserver.observe(canvas);
   };
 
   const parseAutosaveOrigin = (raw: string): GameOrigin => {
@@ -1035,7 +1116,7 @@ export function mountApp(
     wrongPinSet().has(`${row},${column}`);
 
   const renderAfterMove = (hadHint: boolean): void => {
-    if (hadHint) {
+    if (hadHint || (currentPack !== undefined && session?.solved === true)) {
       render(true);
     } else {
       updateBoardAfterMove();
@@ -1142,7 +1223,11 @@ export function mountApp(
       );
     }
     if (session.solved) markCurrentPackLevelComplete();
-    updateBoardAfterMove();
+    if (currentPack !== undefined && session.solved) {
+      render(true);
+    } else {
+      updateBoardAfterMove();
+    }
   };
 
   const moveCursor = (rowDelta: number, columnDelta: number): void => {
@@ -1741,6 +1826,43 @@ export function mountApp(
     autoSave();
   };
 
+  const renderSolvedPackActions = (): HTMLElement | null => {
+    if (currentPack === undefined || session?.solved !== true) return null;
+    const loaded = currentPack.pack;
+    const pack = loaded.pack;
+    const currentIndex = pack.levels.findIndex((entry) => entry.id === currentPack?.entry.id);
+    let nextEntry: PackLevelEntry | undefined;
+    for (let index = currentIndex + 1; index < pack.levels.length; index += 1) {
+      const candidate = pack.levels[index];
+      if (candidate !== undefined && !isPackLevelCompleted(pack.id, candidate.id)) {
+        nextEntry = candidate;
+        break;
+      }
+    }
+    const filter = getPackFilter(pack.id);
+    const randomCandidates = filteredPackEntries(pack.id, pack.levels, filter).filter(
+      (entry) => entry.id !== currentPack?.entry.id,
+    );
+    const actions = createElement('div', 'solved-actions');
+    const next = nextEntry;
+    if (next !== undefined) {
+      const nextButton = button('solved-action primary-button', 'Next level', () =>
+        loadPackLevel(loaded, next),
+      );
+      nextButton.append(icon('right'), createElement('span', undefined, 'Next'));
+      actions.append(nextButton);
+    }
+    if (randomCandidates.length > 0) {
+      const randomButton = button('solved-action secondary-button', 'Random level', () => {
+        const pick = randomCandidates[Math.floor(Math.random() * randomCandidates.length)];
+        if (pick !== undefined) loadPackLevel(loaded, pick);
+      });
+      randomButton.append(icon('shuffle'), createElement('span', undefined, 'Random'));
+      actions.append(randomButton);
+    }
+    return actions.childElementCount > 0 ? actions : null;
+  };
+
   const renderMain = (): HTMLElement => {
     const main = createElement('main', 'board-area');
     if (session !== undefined) {
@@ -1778,6 +1900,11 @@ export function mountApp(
       main.append(renderedBoard.element);
     } else {
       main.append(createElement('p', 'empty-state', 'No level loaded. Choose a game.'));
+    }
+    const solvedActions = renderSolvedPackActions();
+    if (solvedActions !== null) {
+      main.classList.add('has-solved-actions');
+      main.append(solvedActions);
     }
     const status = renderStatus();
     const detail = renderHintDetail();
@@ -2775,13 +2902,8 @@ export function mountApp(
     }
 
     const updateGrid = (): void => {
-      const visible = pack.levels.filter((entry) => {
-        const completed = isPackLevelCompleted(packId, entry.id);
-        if (!filter.showCompleted && completed) return false;
-        if (filter.ratings.size > 0 && !filter.ratings.has(entry.rating)) return false;
-        if (filter.sizes.size > 0 && !filter.sizes.has(entry.size)) return false;
-        return true;
-      });
+      clearPackPreviewObserver();
+      const visible = filteredPackEntries(packId, pack.levels, filter);
       const cards: HTMLElement[] = [];
       for (const entry of visible) {
         const completed = isPackLevelCompleted(packId, entry.id);
@@ -2790,10 +2912,15 @@ export function mountApp(
           `${entry.name}, ${entry.size}×${entry.size}, ${entry.rating}${completed ? ', completed' : ''}`,
           () => loadPackLevel(loaded, entry),
         );
-        card.append(
+        const preview = createElement('canvas', 'pack-level-preview');
+        preview.setAttribute('aria-hidden', 'true');
+        watchPackLevelPreview(preview, entry);
+        const info = createElement('span', 'pack-level-info');
+        info.append(
           createElement('span', 'pack-level-name', entry.name),
           createElement('span', 'pack-level-meta', `${entry.size}×${entry.size} · ${entry.rating}`),
         );
+        card.append(preview, info);
         if (completed) {
           card.append(createElement('span', 'pack-level-done', '✓'));
         }
@@ -2934,6 +3061,7 @@ export function mountApp(
   };
 
   const render = (focusBoard: boolean): void => {
+    clearPackPreviewObserver();
     const currentScreen = screen;
     const app = createElement('div', 'app');
     if (currentScreen.kind === 'game') {

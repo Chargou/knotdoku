@@ -1655,8 +1655,31 @@ body.cursor-hidden .cell.selected {
 
 .pack-level-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 9px;
+}
+
+.pack-level-preview {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: #141416;
+  image-rendering: pixelated;
+}
+
+.pack-level-card.completed .pack-level-preview {
+  opacity: 0.55;
+  filter: saturate(0.75);
+}
+
+.pack-level-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .pack-level-grid > .empty-state {
@@ -1666,10 +1689,10 @@ body.cursor-hidden .cell.selected {
 .pack-level-card {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
   min-height: 68px;
-  padding: 12px 12px;
+  padding: 10px 11px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.04);
@@ -1689,8 +1712,8 @@ body.cursor-hidden .cell.selected {
 }
 
 .pack-level-name {
-  padding-right: 20px;
-  font-size: 13px;
+  padding-right: 16px;
+  font-size: 12.5px;
   font-weight: 560;
   overflow-wrap: anywhere;
 }
@@ -1727,4 +1750,41 @@ body.cursor-hidden .cell.selected {
 .generated-load-button {
   width: 100%;
   margin-top: 16px;
+}
+
+/* Solved-state actions for pack levels */
+
+.solved-actions {
+  width: min(100%, 340px);
+  flex: none;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.solved-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.solved-action .icon {
+  display: flex;
+}
+
+.solved-action .icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.board-area.has-solved-actions .board-wrap {
+  width: min(100%, calc(100dvh - 315px));
 }

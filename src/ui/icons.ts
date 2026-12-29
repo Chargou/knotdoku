@@ -26,6 +26,7 @@ export const ICONS = {
   packs: `<svg ${SVG_ATTRIBUTES}><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>`,
   import: `<svg ${SVG_ATTRIBUTES}><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/></svg>`,
   trash: `<svg ${SVG_ATTRIBUTES}><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>`,
+  shuffle: `<svg ${SVG_ATTRIBUTES}><path d="M4 7h2.5c4.5 0 5.5 10 10 10H20M4 17h2.5c1.7 0 2.9-1.4 4-3.2M13.5 9.2C14.6 8.1 15.7 7 17 7h3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg>`,
   check: `<svg ${SVG_ATTRIBUTES}><path d="M5 12.5l4.5 4.5L19 7"/></svg>`,
   close: `<svg ${SVG_ATTRIBUTES}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
 } as const;

@@ -46,6 +46,41 @@ function mountMain(root: HTMLElement): void {
   mountApp(root, bundledLevels);
 }
 
+function packJsonWithLevels(
+  id: string,
+  title: string,
+  levels: readonly { id: string; rating: string }[],
+): string {
+  return JSON.stringify({
+    format: 'knotdoku-pack',
+    version: 1,
+    id,
+    title,
+    description: 'A test pack.',
+    order: 'ordered',
+    license: 'GPL-3.0-or-later',
+    levels: levels.map((level) => ({
+      id: level.id,
+      name: level.id,
+      size: 5,
+      rating: level.rating,
+      tags: [level.rating, 'connected', 'varied'],
+      text: exampleText,
+    })),
+  });
+}
+
+function storeImportedPack(packJson: string): void {
+  window.localStorage.setItem('knotdoku.importedPacks.v1', `[${packJson}]`);
+}
+
+function solveWithClicks(root: HTMLElement): void {
+  const solution = [0, 2, 4, 1, 3];
+  for (let row = 0; row < solution.length; row += 1) {
+    cellAt(root, row, solution[row] ?? 0).click();
+  }
+}
+
 function miniPackJson(): string {
   return JSON.stringify({
     format: 'knotdoku-pack',
@@ -76,6 +111,156 @@ describe('main menu and bundled packs', () => {
 
   afterEach(() => {
     delete window.KnotdokuNative;
+  });
+
+  it('draws lazily observed pack level previews', () => {
+    class FakeIntersectionObserver {
+      static instances: FakeIntersectionObserver[] = [];
+      readonly observed = new Set<Element>();
+      readonly callback: (entries: { target: Element; isIntersecting: boolean }[]) => void;
+      constructor(callback: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
+        this.callback = callback;
+        FakeIntersectionObserver.instances.push(this);
+      }
+      observe(target: Element): void {
+        this.observed.add(target);
+      }
+      unobserve(target: Element): void {
+        this.observed.delete(target);
+      }
+      disconnect(): void {
+        this.observed.clear();
+      }
+      triggerAll(): void {
+        const entries = [...this.observed].map((target) => ({ target, isIntersecting: true }));
+        this.callback(entries);
+      }
+    }
+    const originalObserver = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    const context = { clearRect: vi.fn(), fillRect: vi.fn(), fillStyle: '' };
+    Object.defineProperty(window, 'IntersectionObserver', {
+      value: FakeIntersectionObserver,
+      configurable: true,
+      writable: true,
+    });
+    HTMLCanvasElement.prototype.getContext = vi.fn(
+      () => context,
+    ) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      mountMain(root);
+      buttonByLabel(root, 'Level Packs').click();
+      buttonByLabel(root, 'Open Outliers').click();
+      expect(root.querySelectorAll('canvas.pack-level-preview')).toHaveLength(2);
+      expect(FakeIntersectionObserver.instances).toHaveLength(1);
+      const observer = FakeIntersectionObserver.instances[0]!;
+      expect(observer.observed.size).toBe(2);
+      expect(context.fillRect).not.toHaveBeenCalled();
+      observer.triggerAll();
+      expect(context.fillRect).toHaveBeenCalled();
+      expect(observer.observed.size).toBe(0);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = originalGetContext;
+      if (originalObserver === undefined) {
+        delete (window as unknown as Record<string, unknown>)['IntersectionObserver'];
+      } else {
+        Object.defineProperty(window, 'IntersectionObserver', originalObserver);
+      }
+    }
+  });
+
+  it('shows Next for the next unfinished pack level and hides it at the end', async () => {
+    storeImportedPack(
+      packJsonWithLevels('next-pack', 'Next Pack', [
+        { id: 'next-1', rating: 'D2' },
+        { id: 'next-2', rating: 'D2' },
+        { id: 'next-3', rating: 'D2' },
+      ]),
+    );
+    window.localStorage.setItem(
+      'knotdoku.packCompletion.v1',
+      JSON.stringify({ 'next-pack': { 'next-2': true } }),
+    );
+    const fresh = document.createElement('div');
+    document.body.append(fresh);
+    mountMain(fresh);
+    await tick();
+    buttonByLabel(fresh, 'Level Packs').click();
+    buttonByLabel(fresh, 'Open Next Pack').click();
+    const cards = [...fresh.querySelectorAll<HTMLButtonElement>('.pack-level-card')];
+    expect(cards).toHaveLength(2);
+    cards.find((card) => card.textContent?.includes('next-1'))?.click();
+    solveWithClicks(fresh);
+    expect(fresh.querySelector('.solved-actions')).not.toBeNull();
+    buttonByLabel(fresh, 'Next level').click();
+    expect(fresh.querySelector('.status')?.textContent).toContain('next-3');
+
+    solveWithClicks(fresh);
+    expect(fresh.querySelector('button[aria-label="Next level"]')).toBeNull();
+  });
+
+  it('undo hides solved actions and Random respects filters and Show completed', async () => {
+    storeImportedPack(
+      packJsonWithLevels('random-pack', 'Random Pack', [
+        { id: 'rand-1', rating: 'D2' },
+        { id: 'rand-2', rating: 'D3' },
+        { id: 'rand-3', rating: 'D3' },
+        { id: 'rand-4', rating: 'D3' },
+        { id: 'rand-5', rating: 'D2' },
+      ]),
+    );
+    window.localStorage.setItem(
+      'knotdoku.packCompletion.v1',
+      JSON.stringify({ 'random-pack': { 'rand-1': true, 'rand-3': true } }),
+    );
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountMain(root);
+    await tick();
+    buttonByLabel(root, 'Level Packs').click();
+    buttonByLabel(root, 'Open Random Pack').click();
+    const d3 = root.querySelector<HTMLInputElement>('input[aria-label="Difficulties D3"]');
+    if (d3 === null) throw new Error('D3 filter missing');
+    setCheckbox(d3, true);
+    // Completed rand-3 is hidden; rand-2 and rand-4 remain.
+    expect(root.querySelectorAll('.pack-level-card')).toHaveLength(2);
+    const cards = [...root.querySelectorAll<HTMLButtonElement>('.pack-level-card')];
+    cards.find((card) => card.textContent?.includes('rand-2'))?.click();
+    solveWithClicks(root);
+    expect(root.querySelector('.solved-actions')).not.toBeNull();
+    buttonByLabel(root, 'Undo').click();
+    expect(root.querySelector('.solved-actions')).toBeNull();
+    buttonByLabel(root, 'Redo').click();
+    expect(root.querySelector('.solved-actions')).not.toBeNull();
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      buttonByLabel(root, 'Random level').click();
+      expect(root.querySelector('.status')?.textContent).toContain('rand-4');
+    } finally {
+      randomSpy.mockRestore();
+    }
+
+    // With Show completed checked, completed matching levels join the random pool.
+    buttonByLabel(root, 'Back').click();
+    const showCompleted = root.querySelector<HTMLInputElement>(
+      'input[aria-label="Show completed"]',
+    );
+    if (showCompleted === null) throw new Error('Show completed missing');
+    setCheckbox(showCompleted, true);
+    const visibleCards = [...root.querySelectorAll<HTMLButtonElement>('.pack-level-card')];
+    expect(visibleCards).toHaveLength(3);
+    visibleCards.find((card) => card.textContent?.includes('rand-2'))?.click();
+    solveWithClicks(root);
+    const secondSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      buttonByLabel(root, 'Random level').click();
+      // rand-3 is completed but included because Show completed is checked.
+      expect(root.querySelector('.status')?.textContent).toContain('rand-3');
+    } finally {
+      secondSpy.mockRestore();
+    }
   });
 
   it('starts on the main menu and navigates through packs and Generated', () => {
