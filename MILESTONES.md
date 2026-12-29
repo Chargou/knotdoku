@@ -4,7 +4,7 @@ Milestones are deliberately split so solver/generator research can start early a
 
 Status legend: `planned`, `in progress`, `done`, `deferred`.
 
-**Release status:** v1.1.0 (2026-12). M0–M2 and the core of M3/M4 are complete. Remaining work is optional generator research, generated-pack/contract-test work, desktop smoke tests, and deferred accessibility/F-Droid/GitHub Pages PWA work.
+**Release status:** v1.1.1 (2026-12). M0–M2 and the core of M3/M4 are complete. Remaining work is optional generator research, generated-pack/contract-test work, desktop smoke tests, PWA/iOS smoke verification, and deferred accessibility/F-Droid work.
 
 ## M0 — Foundations and scaffold
 
@@ -223,7 +223,7 @@ Deliverables:
 - Save migration/versioning. ✅ accepted policy: reject unsupported/invalid saves/bundles and mismatched hashes; no migration path (see `FORMAT.md`, D020).
 - Cross-platform smoke tests. ⏳ Android emulator and physical phone verified; Linux launch and Windows build/launch verified; desktop Save→Load smoke test and macOS remain.
 - Release/update strategy. ✅ signing wired to a git-ignored upload key; signed builds use local keystore/CI; F-Droid metadata/fork prepared but submission shelved until ~2027-05-27; update mechanism deferred to F-Droid (no self-updater). Physical-phone pass completed.
-- Web/PWA deployment. ⏳ publish a GitHub Pages web build with service-worker offline caching and an installable PWA manifest (useful on iPhone via Safari Add to Home Screen; not iPhone-only); verify standalone Save/Share/storage behavior.
+- Web/PWA deployment. ✅ GitHub Pages workflow, generated service-worker precache, installable manifest/icons, and Download menu wired to GitHub Release assets. ⏳ first live deployment + iPhone standalone Save/Share/storage verification.
 
 Acceptance:
 

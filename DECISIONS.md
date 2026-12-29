@@ -246,10 +246,10 @@ Save and bundle formats (`knotdoku-save` v1, `knotdoku-bundle` v1) are versioned
 
 **Status:** Accepted (updated 2026-12-16).
 
-- Distribution is via local/CI/GitHub artifacts signed with the upload key.
+- Distribution is via permanent GitHub Release assets (standardized names + `SHA256SUMS.txt`) produced by the tag release workflow, plus the GitHub Pages PWA web build and local/CI artifacts. Full platform builds are on demand; normal push/PR CI runs checks only.
 - F-Droid packaging prep (GPL license, Fastlane metadata/screenshots, build recipe, prepared `fdroiddata` metadata/fork) is kept in the repo.
 - Official F-Droid submission is **shelved** until roughly 2027-05-27 because of F-Droid's 6-month active-development policy unless a proven-users exception is accepted (no numeric threshold in policy; reviewer discretion). The local `fdroiddata` fork already has the 1.1.0 metadata.
-- An in-app update mechanism is deferred; update handling is left to F-Droid/GitHub releases, with no self-updater planned.
+- An in-app update mechanism is deferred; desktop/Android updates are left to F-Droid/GitHub releases with no self-updater planned. The GitHub Pages PWA updates through its versioned service-worker precache cache on reload.
 - Accessibility formal audit is deferred until an issue is reported; no full compliance claim is made.
 
 **Consequences:** No app-store/update code is added now. Revisit F-Droid after the policy window and keep the repo active.

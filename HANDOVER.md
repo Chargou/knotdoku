@@ -1,11 +1,11 @@
 # Handover
 
-**Date:** 2026-12-16
-**Branch:** `main` (local; includes v1.1.0, F-Droid prep, and documentation updates)
+**Date:** 2026-12-29
+**Branch:** `main` (local; includes v1.1.1, PWA/GitHub Pages, and release automation)
 
 ## Current state
 
-- **Version:** `1.1.0` (`versionCode` `1001000`), tagged `v1.1.0` at release commit `366ea61`.
+- **Version:** `1.1.1` (`versionCode` `1001001`); local tag `v1.1.1` is pre-release according to `release.json`. The v1.1.0 tag/release remains the previous stable release.
 - **License:** GPL-3.0-or-later (`LICENSE`, Cargo/npm metadata, Fastlane/F-Droid metadata).
 - **Core:** model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — done. Save bundles enforce levelHash; in-progress conflicting boards are allowed. Imported levels validate provided pins and run rating/solution analysis off the UI thread.
 - **Human solver:** D0–D8, hints with contradiction ghosts, rating and maximum classification — done.
@@ -13,8 +13,9 @@
 - **v1.1 fixes:** incremental rendering for taps/strokes, auto-apply once at drag end, solve-wave overlay outside the re-rendered DOM, deterministic seed mixer + work budgets, hedged random workers, and deterministic explicit-seed portfolio. Explicit seed mappings changed once with the mixer fix. Details and verification notes are in `V1.1_FIXES.md`.
 - **Generation/UI:** custom sizes ≥5 are selectable with Easy/Tricky/Hard/Expert labels (Expert = D7 and above, including D8.1/D8.2/Max); 11+ is experimental. Progress, cancel, and continue resume the worker streams (explicit seeds re-run the in-flight round deterministically). Requested generation continues until found or cancelled (no overall timeout). D6 is practical through n=13–14, D7 corpora exist at 11×11/12×12, and D8.3+ has never appeared in generated samples (open constructive problem). Saved research samples live in `analysis/generated-hard/`.
 - **Post-review fixes:** difficulty-range filter (Expert = D7+), save levelHash validation, deterministic explicit-seed cancel/continue, full 36-color serializer, off-thread rating/solution analysis, keyboard Tab navigation with M/1/2 mode switching, async wrong-pin checks, dialog-scoped desktop save + CSP, Android bounded file reads/bridge guards, removal of automatic generation timeouts/round caps, uncapped custom sizes (minimum 5) with inline validation errors, and visible experimental-size warnings.
+- **Web/PWA + release pipeline:** GitHub Pages workflow builds the offline PWA with generated `sw.js` precache and `manifest.webmanifest`; release workflow publishes permanent named assets + `SHA256SUMS.txt` to GitHub Releases using curated `CHANGELOG.md` notes and `release.json` prerelease flag; Download menu detects client platform with a More platforms list; build-all/platform builds are on demand, not automatic on every push.
 - **Bundled levels:** only `levels/example-5.kdoku` (5×5). The translated Meowdoku corpus was removed in v1.1.0 for asset licensing; core tests use self-generated fixtures under `tests/fixtures/`. Local reference screenshot folders under `data/` (`lvl_img_meow/`, `ui-reference/`) remain local and git-ignored.
-- **Tests:** 136 passing across 14 files. `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
+- **Tests:** 143 passing across 15 files. `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
 - **Scripts:** `scripts/level_editor.py` is a Tkinter editor for translating reference screenshots; `scripts/render_level.py` renders levels to PNG previews; generator/analysis CLIs are listed in `README.md`.
 
 ## F-Droid packaging
@@ -71,8 +72,8 @@ Bundled levels live in `levels/` (`example-5.kdoku`); generated test fixtures li
 - **M3b tests:** cancellation/failure contract tests and broader error-reporting coverage.
 - **Generator research:** sub-second n=11 D6 on phone, D7 at larger sizes, D8.3+ construction, work-budget/hedge calibration on phone, optional high-tier solver analysis reuse.
 - **Desktop/platform:** manual Save→Load smoke test on Linux/Windows; macOS builds; update mechanism deferred to F-Droid (no self-updater planned).
+- **PWA/iOS:** verify GitHub Pages workflow run, standalone Save/Share/storage behavior, and Add to Home Screen behavior on an iPhone. F-Droid fork metadata remains prepared for 1.1.0 until its next update.
 - **Accessibility:** real-device screen-reader/contrast/touch-target audit is deferred until an issue is reported; no proof of full accessibility compliance is claimed.
-- **GitHub Pages + PWA:** publish the web build on GitHub Pages with a service worker for offline play and an installable PWA manifest (useful for iPhone via Safari Add to Home Screen, but not iPhone-only); test standalone Save/Share and storage behavior on iOS.
 
 ## Useful docs
 

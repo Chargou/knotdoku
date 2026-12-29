@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** implemented through v1.1.0. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 136 passing.
+**Status:** implemented through v1.1.1. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 143 passing.
 
 ## 1. Principles
 
@@ -149,6 +149,7 @@ Generation must never block the UI. Very large sizes may be impractical for exha
 - **Autosave:** localStorage stores the current bundle (`knotdoku-bundle` v1) after moves; storage failure is tolerated.
 - **Manual save/share:** JSON bundle export/import and share text. Android uses `MainActivity` intents (`ACTION_CREATE_DOCUMENT`, `ACTION_OPEN_DOCUMENT`, `ACTION_SEND`) with clipboard fallback; desktop Save uses a Rust command that opens the native save dialog and writes only the chosen path, and Load uses a web file input. The desktop CSP is restricted to local app assets and Tauri IPC.
 - **Save policy:** save/bundle versions other than 1 and mismatched level hashes are rejected with clear errors; no migration path exists. See `FORMAT.md`.
+- **Web/PWA + release assets:** `vite.config.ts` generates a precache `sw.js`; `manifest.webmanifest` + icons make the app installable; GitHub Pages deploys the web build and generates `downloads.json` from GitHub Releases; the in-app Download menu offers platform-matched assets with a full list fallback. Release workflow validates tag/version/`CHANGELOG.md`/`release.json` before publishing named release assets and checksums.
 - No accounts, cloud sync, or telemetry.
 
 ## 9. UI boundaries and performance
@@ -173,7 +174,7 @@ The UI must not implement puzzle rules. It asks the core for legal/conflict stat
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck + production build
-npm run test       # Vitest (136 tests in 14 files)
+npm run test       # Vitest (143 tests in 15 files)
 npm run typecheck
 npm run lint
 npm run format
@@ -190,7 +191,7 @@ CI (`.github/workflows/build.yml`) runs typecheck/lint/tests/build on Linux and 
 - Manual desktop Save→Load smoke test and macOS packaging.
 - F-Droid submission (shelved until ~2027-05-27 under the 6-month policy; metadata/fork already prepared) and update mechanism (left to F-Droid; no self-updater).
 - Formal screen-reader/contrast/touch-target audit on real devices (deferred until an issue is reported).
-- **GitHub Pages + PWA:** publish the web build on GitHub Pages with a service worker for offline play and an installable PWA manifest (useful for iPhone via Safari Add to Home Screen, but not iPhone-only); test standalone file/share/storage behavior. Localization remains deferred.
+- Localization remains deferred.
 
 ## 12. Document map
 
