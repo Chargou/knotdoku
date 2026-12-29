@@ -104,3 +104,12 @@ The generator has no wall-clock cutoffs or hidden round caps; all job limits
 are deterministic work budgets. The runner's optional `--budget-seconds` is an
 operational scheduling limit for the offline process only and does not affect
 which levels are accepted.
+
+## Final results (2026-12-29 run)
+
+- **Tricky 8–12:** 1,000 levels (D3: 823, D4: 177; sizes 220/220/200/190/170 for 8–12).
+- **Hard & Expert 9–14:** 333 levels (250 exact D6, 83 exact D7; sizes 9:55, 10:55, 11:75, 12:100, 13:43, 14:5).
+- **The 100:** 100 ordered levels from 5×5 to 14×14, ending with a 13×13 exact D7 and a 14×14 exact D7.
+- **Outliers:** 2 fresh levels — a 15×15 exact D6 and a 16×16 D5. Larger-size probes (17–24) did not yield additional levels in the time budget, and the historical 15×15 D6 fallback was not needed.
+- **D8+ research:** no accidental D8.1/D8.2/max levels were produced; the reserved directory is `analysis/generated-hard/d8/`.
+- **Verification:** all 1,435 packed levels re-validated (unique, 4-connected, pins match, exact rating), with zero canonical duplicates across packs. See `analysis/PACKS_2026.md`.

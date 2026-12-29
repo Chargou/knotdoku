@@ -156,6 +156,15 @@ export const BUCKETS: readonly BucketSpec[] = [
     modes: TRICKY_MODES,
     budgetFactor: 4,
   },
+  ...[17, 18, 19, 20, 22, 24].map((size): BucketSpec => ({
+    id: `outlier-${size}-sprawl`,
+    pool: 'outliers',
+    size,
+    targetTier: 0,
+    difficulty: 'easy',
+    modes: [{ seedMode: 'sprawl', growthMode: 'extreme' }],
+    budgetFactor: 1.5,
+  })),
   ...[16, 17, 18, 19, 20, 22].map((size): BucketSpec => ({
     id: `outlier-${size}-plus`,
     pool: 'outliers',
