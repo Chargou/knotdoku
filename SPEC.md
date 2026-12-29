@@ -107,7 +107,7 @@ Every official level MUST:
 - pass the level validator and the uniqueness oracle;
 - use the level format in `FORMAT.md`.
 
-There is **no hard maximum size**. The supported range is `5–10`; sizes `11+` are experimental (the UI currently accepts 5–14, with 11+ treated as experimental/slower). The game SHOULD warn that generation and solving may take a long time at experimental sizes, and MUST provide progress, cancel, and “continue searching” behaviour. A warning is not a hard block.
+There is **no hard maximum size**. The supported range is `5–10`; sizes `11+` are experimental (the UI accepts integers ≥5, with 11+ treated as experimental/slower). The game SHOULD warn that generation and solving may take a long time at experimental sizes, and MUST provide progress, cancel, and “continue searching” behaviour. A warning is not a hard block, and a user-requested search must not abort on an arbitrary time limit.
 
 ## 5. Difficulty and solvability
 

@@ -20,7 +20,7 @@ The board is `n × n` with exactly `n` colors. Each row, column, and color conta
 - `n = 1` is trivial and not official.
 - `n = 2`, `n = 3`: unsolvable.
 - Supported range: `5–10`.
-- `11+`: experimental, allowed with progress/cancel/continue; the UI currently accepts custom sizes up to 14.
+- `11+`: experimental, allowed with progress/cancel/continue; the UI accepts custom sizes ≥5 (no hard maximum).
 - No hard maximum size.
 
 **Consequences:** The UI warns that experimental sizes are slow, and the generator fails gracefully when a target is impractical. A fast PC does not make factorial search tractable at arbitrary sizes.
@@ -215,9 +215,10 @@ Release signing uses a git-ignored `src-tauri/gen/android/keystore.properties` a
 
 - Replace arithmetic seed stepping (`+1009`) with deterministic 32-bit mixing (`deriveSeed(base, ...parts)`), preventing stream/candidate overlap.
 - Use a deterministic composite work counter (oracle nodes, solver/rating steps, per-call charges) with per-attempt `maxWork` budgets calibrated by size/difficulty and escalated deterministically. No flat per-seed wall-clock abandonment/restart loops.
-- Random requests use hedged parallel workers (2 coarse pointers, up to 4 desktop): first success wins, slow streams are not killed. A generous overall failure time budget is allowed.
+- Random requests use hedged parallel workers (2 coarse pointers, up to 4 desktop): first success wins, slow streams are not killed, and generation continues until success or user cancellation.
 - Explicit seeds use a fixed 2-stream portfolio, quota rounds, and min-work + lowest-spawn-index selection; no wall-clock cutoff and no dependence on hardware concurrency. Cancel/continue snapshots/resumes the same streams.
 - Seed-remap compatibility: old explicit seed mappings changed once with the v1.1 mixer/schedule; this is accepted.
+- **No automatic abort:** requested generation continues until a level is found or the user cancels; there is no overall wall-clock timeout or fixed explicit-round cap.
 
 **Consequences:** Explicit seeds are deterministic across runs/hardware; random generation has much lower worst-case latency with slightly higher medians (phone-verified). Work-budget constants were calibrated on desktop and can be tuned with phone data.
 

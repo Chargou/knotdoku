@@ -4,7 +4,7 @@ Milestones are deliberately split so solver/generator research can start early a
 
 Status legend: `planned`, `in progress`, `done`, `deferred`.
 
-**Release status:** v1.1.0 (2026-12). M0–M2 and the core of M3/M4 are complete. Remaining work is optional generator research, generated-pack/contract-test work, desktop smoke tests, and deferred accessibility/F-Droid work.
+**Release status:** v1.1.0 (2026-12). M0–M2 and the core of M3/M4 are complete. Remaining work is optional generator research, generated-pack/contract-test work, desktop smoke tests, and deferred accessibility/F-Droid/GitHub Pages PWA work.
 
 ## M0 — Foundations and scaffold
 
@@ -198,7 +198,7 @@ Deliverables:
 - Unique + rated output; explicit status/reason. ✅ `found`/`failed`/`unsupported` in core; client reports progress/elapsed/failure honestly.
 - Difficulty targeting and fallback policy. ✅ friendly ranges with retries; failures report honestly; no silent wrong-size/difficulty fallback.
 - Deterministic explicit-seed scheduling. ✅ fixed 2-stream quota portfolio, min-work + lowest-spawn-index selection, no wall-clock cutoff.
-- Random scheduling. ✅ hedged workers with disjoint mixed streams; first success wins; slower streams not killed; overall time budget for honest failure. Cancel/continue snapshots resume streams.
+- Random scheduling. ✅ hedged workers with disjoint mixed streams; first success wins; slower streams not killed; generation continues until found or cancelled (no overall timeout). Cancel/continue snapshots resume streams.
 - Precomputed/bundled pack path for common size/difficulty combinations. ⏳ deferred; current bundled content is only the self-contained example. Curated self-generated packs may be added later.
 - Tests: uniqueness, rating, determinism, size/connectivity, cancellation, failure behavior. ⏳ core/UI tests exist (including seed-mixer/work-budget/explicit-selection/generation-client tests); cancellation/failure contract tests remain.
 
@@ -208,7 +208,7 @@ Acceptance:
 - The UI can cancel and continue a long search. ✅
 - The generator never blocks the UI. ✅
 - Failure is reported honestly; no silent fallback to the wrong size/difficulty. ✅
-- Supported sizes 5–10 work; 11+ warns/is treated as experimental and is allowed (UI accepts 5–14). ✅
+- Supported sizes 5–10 work; 11+ warns/is treated as experimental and is allowed (UI accepts any integer ≥5). ✅
 
 ## M4 — Packaging and accessibility
 
@@ -223,6 +223,7 @@ Deliverables:
 - Save migration/versioning. ✅ accepted policy: reject unsupported/invalid saves/bundles and mismatched hashes; no migration path (see `FORMAT.md`, D020).
 - Cross-platform smoke tests. ⏳ Android emulator and physical phone verified; Linux launch and Windows build/launch verified; desktop Save→Load smoke test and macOS remain.
 - Release/update strategy. ✅ signing wired to a git-ignored upload key; signed builds use local keystore/CI; F-Droid metadata/fork prepared but submission shelved until ~2027-05-27; update mechanism deferred to F-Droid (no self-updater). Physical-phone pass completed.
+- Web/PWA deployment. ⏳ publish a GitHub Pages web build with service-worker offline caching and an installable PWA manifest (useful on iPhone via Safari Add to Home Screen; not iPhone-only); verify standalone Save/Share/storage behavior.
 
 Acceptance:
 

@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** implemented through v1.1.0. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 133 passing.
+**Status:** implemented through v1.1.0. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 136 passing.
 
 ## 1. Principles
 
@@ -137,9 +137,9 @@ v1.1 reliability/performance pieces:
 - **Seed mixing:** `deriveSeed(base, ...parts)` uses a deterministic 32-bit mixer, so streams/candidates do not overlap arithmetically.
 - **Composite work budget:** oracle nodes, solver/rating steps (`1 + steps.length`), and per-call charges accumulate in `GeneratorMetrics.work`; `maxWork` deterministically aborts when exceeded. Budgets escalate by attempt/phase per size/difficulty rather than using flat wall-clock caps.
 - **Worker protocol:** a worker performs one attempt per request (`AttemptRequest` → `AttemptResult`); the client owns pools and scheduling.
-- **Random requests:** hedged parallel workers (2 on coarse pointers, up to 4 on desktop), each running an independent disjoint mixed stream; first success wins; slower streams are not killed; a generous overall time budget reports honest failure.
-- **Explicit seeds:** fixed 2-stream deterministic portfolio, quota rounds, wait for each round, select the lowest-work success with lowest spawn index as tie-break, no wall-clock cutoff, deterministic round cap. Cancel snapshots stream positions and continue resumes the same streams.
-- **UI flow:** generation runs in workers with progress, cancel/continue, labels Easy D0–D2 / Tricky D3–D4 / Hard D5–D6 / Expert D7+ (D7, D8.1, D8.2, Max), and sizes 5–14 selectable (11+ experimental). No precomputed pack path is bundled currently; generated packs are deferred.
+- **Random requests:** hedged parallel workers (2 on coarse pointers, up to 4 on desktop), each running an independent disjoint mixed stream; first success wins; slower streams are not killed; generation continues until a level is found or the user cancels (no overall wall-clock abort).
+- **Explicit seeds:** fixed 2-stream deterministic portfolio, quota rounds, wait for each round, select the lowest-work success with lowest spawn index as tie-break, no wall-clock cutoff or fixed round cap. Cancel snapshots stream positions and continue resumes the same streams.
+- **UI flow:** generation runs in workers with progress, cancel/continue, labels Easy D0–D2 / Tricky D3–D4 / Hard D5–D6 / Expert D7+ (D7, D8.1, D8.2, Max), and custom sizes ≥5 selectable (11+ experimental). No precomputed pack path is bundled currently; generated packs are deferred.
 
 Generation must never block the UI. Very large sizes may be impractical for exhaustive validation; the client must fail gracefully and allow continue/cancel without silent wrong-size/wrong-tier fallback.
 
@@ -173,7 +173,7 @@ The UI must not implement puzzle rules. It asks the core for legal/conflict stat
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck + production build
-npm run test       # Vitest (133 tests in 14 files)
+npm run test       # Vitest (136 tests in 14 files)
 npm run typecheck
 npm run lint
 npm run format
@@ -187,11 +187,10 @@ CI (`.github/workflows/build.yml`) runs typecheck/lint/tests/build on Linux and 
 - Optional generated level packs (precomputed/third-party packs are not shipped).
 - Cancellation/failure contract tests and broader generator error reporting.
 - Generator research: sub-second n=11 D6 on phone, D7 at larger sizes, D8.3+ construction, work-budget/hedge calibration on phone, high-tier solver analysis reuse.
-- Random-generation overall timeout and UI size-cap/error-placement follow-up from user reports (deferred).
 - Manual desktop Save→Load smoke test and macOS packaging.
 - F-Droid submission (shelved until ~2027-05-27 under the 6-month policy; metadata/fork already prepared) and update mechanism (left to F-Droid; no self-updater).
 - Formal screen-reader/contrast/touch-target audit on real devices (deferred until an issue is reported).
-- PWA/service-worker offline installation and localization.
+- **GitHub Pages + PWA:** publish the web build on GitHub Pages with a service worker for offline play and an installable PWA manifest (useful for iPhone via Safari Add to Home Screen, but not iPhone-only); test standalone file/share/storage behavior. Localization remains deferred.
 
 ## 12. Document map
 
