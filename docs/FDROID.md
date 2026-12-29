@@ -12,30 +12,33 @@ discretion. Knotdoku's first public commit is 2026-11-27, so without an
 accepted exception it becomes eligible around 2027-05-27. Revisit submission
 then (and keep the repository actively maintained in the meantime).
 
-The draft metadata is in [`fdroid/com.chargou.knotdoku.yml`](fdroid/com.chargou.knotdoku.yml).
+The draft metadata is in [`fdroid/com.chargou.knotdoku.yml`](../fdroid/com.chargou.knotdoku.yml).
 
 ## Prepared in this repo
 
 - `LICENSE` — GPL-3.0-or-later (SPDX identifier used in `Cargo.toml`,
   `package.json`, and the F-Droid metadata).
 - `fastlane/metadata/android/en-US/` — short/full description, 512×512 icon,
-  five 1080×1920 phone screenshots, and `changelogs/1001000.txt`.
-- `fastlane/metadata/android/en-US/changelogs/1001000.txt` — v1.1.0 changelog
-  (under F-Droid's 500-character limit).
+  five 1080×1920 phone screenshots, and changelogs (`1001000.txt` for 1.1.0,
+  `1001001.txt` for 1.1.1).
+- `../fastlane/metadata/android/en-US/changelogs/1001000.txt` — v1.1.0 changelog
+  (under F-Droid's 500-character limit); `1001001.txt` is prepared for 1.1.1.
 - `fdroid/com.chargou.knotdoku.yml` — upstream copy of the F-Droid build
-  metadata. A local `fdroiddata` fork at `../fdroiddata-knotdoku` already has
+  metadata. A local `fdroiddata` fork at `../../fdroiddata-knotdoku` already has
   the corresponding `metadata/com.chargou.knotdoku.yml` for 1.1.0 (pinned to
   release commit `366ea61`); no merge request has been opened.
 
 ## Versioning
 
 - Release version lives in `src-tauri/tauri.conf.json` (`version`, currently
-  `1.1.0`) and `bundle.android.versionCode` (currently `1001000`). Tauri's
+  `1.1.1`) and `bundle.android.versionCode` (currently `1001001`). Tauri's
   derived formula is `major * 1_000_000 + minor * 1000 + patch`.
 - `Cargo.toml`, `Cargo.lock`, `package.json`, and `package-lock.json` carry
-  `1.1.0` for consistency.
-- Release commits are tagged `vX.Y.Z` (for this release: `v1.1.0`). F-Droid's
-  `UpdateCheckMode` uses tags matching `^v[0-9]+\.[0-9]+\.[0-9]+$` and reads
+  `1.1.1` for consistency. The prepared F-Droid recipe/fork still pin the
+  shelved `1.1.0` release (`1001000`) and should be refreshed when submitting.
+- Release commits are tagged `vX.Y.Z` (the shelved F-Droid recipe currently
+  pins `v1.1.0`). F-Droid's `UpdateCheckMode` uses tags matching
+  `^v[0-9]+\.[0-9]+\.[0-9]+$` and reads
   both `version` and `versionCode` from `src-tauri/tauri.conf.json`, so future
   releases need only bump those two fields and tag the commit.
 - The build block in `fdroid/com.chargou.knotdoku.yml` pins the full commit hash
@@ -82,11 +85,14 @@ reinstall because the signing keys differ.
 
 ## Submitting (when the policy window opens)
 
-1. Push the `v1.1.0` tag and metadata/docs commits to GitHub.
-2. Confirm the prepared `fdroiddata` fork (`../fdroiddata-knotdoku`) has
-   `metadata/com.chargou.knotdoku.yml` matching `fdroid/com.chargou.knotdoku.yml`
-   and that its `commit:` hash matches the pushed `v1.1.0` tag (`366ea61`).
-3. Optionally run `fdroid lint com.chargou.knotdoku` and
+1. Refresh `fdroid/com.chargou.knotdoku.yml` and the local `fdroiddata` fork
+   (`../../fdroiddata-knotdoku`) from the shelved `1.1.0` metadata to the
+   release tag being submitted, including that tag's full commit hash,
+   version/versionCode, and changelog path.
+2. Push the chosen release tag and metadata/docs commits to GitHub.
+3. Confirm the fork's `metadata/com.chargou.knotdoku.yml` matches
+   `fdroid/com.chargou.knotdoku.yml` and its `commit:` hash matches the pushed
+   tag. Optionally run `fdroid lint com.chargou.knotdoku` and
    `fdroid build -v -l com.chargou.knotdoku` locally.
 4. Open a merge request against `fdroiddata` (label `New App` and follow the
    F-Droid submission queue process). The F-Droid build server will build from

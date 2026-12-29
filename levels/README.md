@@ -1,6 +1,6 @@
 # Levels
 
-Bundled `.kdoku` levels live here. See [`../FORMAT.md`](../FORMAT.md) for the
+Bundled `.kdoku` levels live here. See [`../docs/FORMAT.md`](../docs/FORMAT.md) for the
 `knotdoku-level` v1 format.
 
 Current bundled content:

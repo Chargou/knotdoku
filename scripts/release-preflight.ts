@@ -85,21 +85,21 @@ if (override === 'true') {
   fail(`PRERELEASE_OVERRIDE must be auto, true, or false; got '${override}'`);
 }
 
-const changelog = readFileSync('CHANGELOG.md', 'utf8');
+const changelog = readFileSync('docs/CHANGELOG.md', 'utf8');
 const headingPattern = new RegExp(
   `^## \\[${tagVersion.replace(/\./g, '\\.')}\\](?:\\s+-\\s+.*)?$`,
   'm',
 );
 const headingMatch = headingPattern.exec(changelog);
 if (headingMatch === null || headingMatch.index === undefined) {
-  fail(`CHANGELOG.md has no '## [${tagVersion}]' section`);
+  fail(`docs/CHANGELOG.md has no '## [${tagVersion}]' section`);
 }
 const sectionStart = headingMatch.index + headingMatch[0].length;
 const rest = changelog.slice(sectionStart);
 const nextHeading = rest.search(/^## \[/m);
 const section = (nextHeading === -1 ? rest : rest.slice(0, nextHeading)).trim();
 if (section.length === 0) {
-  fail(`CHANGELOG.md section for ${tagVersion} is empty`);
+  fail(`docs/CHANGELOG.md section for ${tagVersion} is empty`);
 }
 
 const notesPath = process.argv[3];

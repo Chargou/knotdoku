@@ -1,6 +1,6 @@
 # Knotdoku — Game Specification
 
-**Status:** implemented specification, current through v1.1.0. This file remains the product rule/UX specification; status details live in `MILESTONES.md` and `HANDOVER.md`.
+**Status:** implemented specification, current through v1.1.1. This file remains the product rule/UX specification; status details live in `MILESTONES.md` and `HANDOVER.md`.
 **Supersedes:** `USER_SPEC_1.md` (archived original).  
 **Milestones:** see `MILESTONES.md`.
 
@@ -160,7 +160,7 @@ Not included: timers as a core scoring mechanism, leaderboards, accounts, achiev
 ## 8. Technical direction
 
 - Development stack: TypeScript with a pure, platform-independent core. The development UI may run in a desktop browser.
-- Packaging: Tauri 2 wraps desktop and Android; the built frontend is bundled for offline play. See `README.md` for build and signing steps.
+- Packaging: Tauri 2 wraps desktop and Android; the built frontend is bundled for offline play. See `../README.md` for build and signing steps.
 - The core MUST NOT depend on the DOM, Tauri, or any storage API.
 - Solver and generator work may run in a Web Worker so the UI stays responsive.
 - The level format is text-based and human-friendly; see `FORMAT.md`.
@@ -187,7 +187,7 @@ Not included: timers as a core scoring mechanism, leaderboards, accounts, achiev
 | `TESTING.md`      | Oracles, test strategy, and definitions of done.                        |
 | `DECISIONS.md`    | Locked design decisions and open questions.                             |
 | `RESEARCH.md`     | Generation research, measurements, and risks.                           |
-| `README.md`       | Project overview, status, development setup, packaging, and license.    |
+| `../README.md`    | Project overview, status, development setup, packaging, and license.    |
 | `HANDOVER.md`     | Current state, platform notes, and deferred work.                       |
 | `V1.1_FIXES.md`   | Post-testing v1.1 fixes and verification results.                       |
 | `FDROID.md`       | F-Droid packaging metadata/status (submission shelved).                 |

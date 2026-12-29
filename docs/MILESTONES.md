@@ -20,7 +20,7 @@ Deliverables:
 Acceptance:
 
 - `npm ci`/`npm install`, `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build` succeed.
-- Documentation is internally consistent and linked from `README.md`.
+- Documentation is internally consistent and linked from `../README.md`.
 - The scaffold itself contains only foundations; game rules and UI arrive in later milestones.
 
 ## M1a — Core model, format, validator
@@ -164,7 +164,7 @@ Deliverables:
 - Metrics: uniqueness acceptance rate, time, size, region-size distribution, difficulty distribution, connectivity. ✅
 - Measurements at 5×5 through 15×15 exploratory. ✅
 - Comparison of seed strategies and repair strategies. ✅ (row-band, connected growth, wavy, spiral, sprawl, maze, path, greed/DFS targeted repair, growth-weight modes, annealing)
-- Documented integration recommendation/architecture for M3b. ✅ (`ARCHITECTURE.md`, `RESEARCH.md`, `README.md`)
+- Documented integration recommendation/architecture for M3b. ✅ (`ARCHITECTURE.md`, `RESEARCH.md`, `../README.md`)
 - v1.1 reliability work: deterministic seed mixer, composite deterministic work budget, hedged random scheduling, deterministic explicit-seed portfolio. ✅
 
 Acceptance:
@@ -222,8 +222,8 @@ Deliverables:
 - Accessibility: colorblind labels/patterns, keyboard, touch, focus, reduced motion, and ARIA labels are done. ✅ A formal real-device screen-reader/contrast/touch-target audit has not been done; it is deferred until an issue is reported (no full compliance claim). ⏳
 - Save migration/versioning. ✅ accepted policy: reject unsupported/invalid saves/bundles and mismatched hashes; no migration path (see `FORMAT.md`, D020).
 - Cross-platform smoke tests. ⏳ Android emulator and physical phone verified; Linux launch and Windows build/launch verified; desktop Save→Load smoke test and macOS remain.
-- Release/update strategy. ✅ signing wired to a git-ignored upload key; signed builds use local keystore/CI; F-Droid metadata/fork prepared but submission shelved until ~2027-05-27; update mechanism deferred to F-Droid (no self-updater). Physical-phone pass completed.
-- Web/PWA deployment. ✅ GitHub Pages workflow, generated service-worker precache, installable manifest/icons, and Download menu wired to GitHub Release assets. ⏳ first live deployment + iPhone standalone Save/Share/storage verification.
+- Release/update strategy. ✅ signing wired to a git-ignored upload key; signed builds use local keystore/CI; GitHub Release `v1.1.1` pre-release and permanent assets published by workflow; F-Droid metadata/fork prepared but submission shelved until ~2027-05-27; update mechanism deferred to F-Droid (no self-updater). Physical-phone pass completed.
+- Web/PWA deployment. ✅ GitHub Pages workflow ran successfully, with generated service-worker precache, installable manifest/icons, and Download menu wired to GitHub Release assets (https://chargou.github.io/knotdoku/). ⏳ iPhone standalone Save/Share/storage verification.
 
 Acceptance:
 

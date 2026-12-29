@@ -181,7 +181,7 @@ npm run format
 npm run format:check
 ```
 
-CI (`.github/workflows/build.yml`) runs typecheck/lint/tests/build on Linux and builds Linux bundles, Windows installers, and Android APKs. Native platform details, toolchain versions, and build/signing steps are in `README.md` and `HANDOVER.md`; F-Droid notes are in `FDROID.md`.
+CI (`.github/workflows/build.yml`) runs typecheck/lint/tests/web build on push and PRs; full Linux/Windows/Android platform builds are on demand (`workflow_dispatch`) through `.github/workflows/build-platforms.yml`. Tags run `.github/workflows/release.yml` to publish permanent GitHub Release assets, and `main` runs `.github/workflows/pages.yml` to deploy the PWA. Native platform details, toolchain versions, and build/signing steps are in `../README.md` and `HANDOVER.md`; F-Droid notes are in `FDROID.md`.
 
 ## 11. Deferred work
 

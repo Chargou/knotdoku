@@ -20,7 +20,7 @@ from the project in v1.1.0 for asset licensing. Current bundled content is
 
 ## Reference use
 
-- Translate manually to the `knotdoku-level` text format in `../FORMAT.md` only
+- Translate manually to the `knotdoku-level` text format in `../docs/FORMAT.md` only
   for local reference/calibration, not for shipped third-party level assets.
 - Use `N` images for the color grid.
 - Use `S` images for the `pins` grid when available.

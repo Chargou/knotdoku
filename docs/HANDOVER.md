@@ -5,7 +5,7 @@
 
 ## Current state
 
-- **Version:** `1.1.1` (`versionCode` `1001001`); local tag `v1.1.1` is pre-release according to `release.json`. The v1.1.0 tag/release remains the previous stable release.
+- **Version:** `1.1.1` (`versionCode` `1001001`); GitHub Release `v1.1.1` is published as a pre-release according to `release.json`. The v1.1.0 tag/release remains the previous stable release. GitHub Pages PWA is deployed at https://chargou.github.io/knotdoku/; iPhone standalone verification is still pending.
 - **License:** GPL-3.0-or-later (`LICENSE`, Cargo/npm metadata, Fastlane/F-Droid metadata).
 - **Core:** model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — done. Save bundles enforce levelHash; in-progress conflicting boards are allowed. Imported levels validate provided pins and run rating/solution analysis off the UI thread.
 - **Human solver:** D0–D8, hints with contradiction ghosts, rating and maximum classification — done.
@@ -13,15 +13,15 @@
 - **v1.1 fixes:** incremental rendering for taps/strokes, auto-apply once at drag end, solve-wave overlay outside the re-rendered DOM, deterministic seed mixer + work budgets, hedged random workers, and deterministic explicit-seed portfolio. Explicit seed mappings changed once with the mixer fix. Details and verification notes are in `V1.1_FIXES.md`.
 - **Generation/UI:** custom sizes ≥5 are selectable with Easy/Tricky/Hard/Expert labels (Expert = D7 and above, including D8.1/D8.2/Max); 11+ is experimental. Progress, cancel, and continue resume the worker streams (explicit seeds re-run the in-flight round deterministically). Requested generation continues until found or cancelled (no overall timeout). D6 is practical through n=13–14, D7 corpora exist at 11×11/12×12, and D8.3+ has never appeared in generated samples (open constructive problem). Saved research samples live in `analysis/generated-hard/`.
 - **Post-review fixes:** difficulty-range filter (Expert = D7+), save levelHash validation, deterministic explicit-seed cancel/continue, full 36-color serializer, off-thread rating/solution analysis, keyboard Tab navigation with M/1/2 mode switching, async wrong-pin checks, dialog-scoped desktop save + CSP, Android bounded file reads/bridge guards, removal of automatic generation timeouts/round caps, uncapped custom sizes (minimum 5) with inline validation errors, and visible experimental-size warnings.
-- **Web/PWA + release pipeline:** GitHub Pages workflow builds the offline PWA with generated `sw.js` precache and `manifest.webmanifest`; release workflow publishes permanent named assets + `SHA256SUMS.txt` to GitHub Releases using curated `CHANGELOG.md` notes and `release.json` prerelease flag; Download menu detects client platform with a More platforms list; build-all/platform builds are on demand, not automatic on every push.
+- **Web/PWA + release pipeline:** GitHub Pages workflow builds the offline PWA with generated `sw.js` precache and `manifest.webmanifest`; release workflow publishes permanent named assets + `SHA256SUMS.txt` to GitHub Releases using curated `CHANGELOG.md` notes and `release.json` prerelease flag; Download menu detects client platform with a More platforms list; build-all/platform builds are on demand, not automatic on every push. GitHub Pages and the v1.1.1 pre-release workflow ran successfully on 2026-12-29.
 - **Bundled levels:** only `levels/example-5.kdoku` (5×5). The translated Meowdoku corpus was removed in v1.1.0 for asset licensing; core tests use self-generated fixtures under `tests/fixtures/`. Local reference screenshot folders under `data/` (`lvl_img_meow/`, `ui-reference/`) remain local and git-ignored.
 - **Tests:** 143 passing across 15 files. `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
-- **Scripts:** `scripts/level_editor.py` is a Tkinter editor for translating reference screenshots; `scripts/render_level.py` renders levels to PNG previews; generator/analysis CLIs are listed in `README.md`.
+- **Scripts:** `scripts/level_editor.py` is a Tkinter editor for translating reference screenshots; `scripts/render_level.py` renders levels to PNG previews; generator/analysis CLIs are listed in `../README.md`.
 
 ## F-Droid packaging
 
-- Prepared in `FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, and `fastlane/metadata/android/en-US/` (short/full description, 512×512 icon, five 1080×1920 screenshots, `changelogs/1001000.txt`).
-- A local `fdroiddata` fork at `../fdroiddata-knotdoku` has `metadata/com.chargou.knotdoku.yml` for 1.1.0 (pinned to release commit `366ea61`). No merge request has been opened.
+- Prepared in `FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, and `fastlane/metadata/android/en-US/` (short/full description, 512×512 icon, five 1080×1920 screenshots, `changelogs/1001000.txt` and `changelogs/1001001.txt`).
+- A local `fdroiddata` fork at `../../fdroiddata-knotdoku` has `metadata/com.chargou.knotdoku.yml` for 1.1.0 (pinned to release commit `366ea61`). No merge request has been opened.
 - Submission is **shelved** (decision 2026-12-16): F-Droid requires at least 6 months of active public development (or a proven-users/other-app/event exception). First public commit is 2026-11-27, so eligibility is around 2027-05-27 without an exception. Keep the repo active until then.
 - The F-Droid build recipe was simulated locally from a clean copy without keystore/generated Android files/Gradle wrapper jar and produced the expected unsigned ARM64 1.1.0 APK.
 
@@ -46,7 +46,7 @@
 
 ## Documentation notes
 
-- All project Markdown docs were reviewed and cleaned for v1.1.0 (2026-12-16): `README.md`, `HANDOVER.md`, `ARCHITECTURE.md`, `TESTING.md`, `SPEC.md`, `DECISIONS.md`, `MILESTONES.md`, `V1.1_FIXES.md`, `FDROID.md`, `FORMAT.md`, `LEVEL_STATS.md`, `RESEARCH.md`, `USER_SPEC_1.md`, `data/README.md`, `levels/README.md`, `tests/fixtures/README.md`, and the analysis READMEs.
+- Project documentation lives in `docs/` (plus the root `../README.md` entry point); folder-local READMEs remain in `analysis/`, `data/`, `levels/`, and `tests/fixtures/`. All Markdown docs were reviewed and cleaned for v1.1.1 (2026-12-29).
 - Historical research notes in `LEVEL_STATS.md`, `RESEARCH.md`, and `analysis/HARD_LEVEL_ANALYSIS.md` refer to the removed translated corpus where measurements were made against it; they are marked historical. Current bundled content is only `levels/example-5.kdoku`.
 
 ## Level editor
@@ -67,16 +67,17 @@ Bundled levels live in `levels/` (`example-5.kdoku`); generated test fixtures li
 
 ## Deferred / open work
 
-- **F-Droid:** revisit around 2027-05-27 (or if a proven-users exception becomes justifiable); the prepared fork/metadata already target 1.1.0.
+- **F-Droid:** revisit around 2027-05-27 (or if a proven-users exception becomes justifiable); the prepared fork/metadata still target 1.1.0 and need refreshing to the current release/tag before submission.
 - **Generated level packs:** deferred until a curated set of self-generated levels is collected; the earlier translated corpus is gone.
 - **M3b tests:** cancellation/failure contract tests and broader error-reporting coverage.
 - **Generator research:** sub-second n=11 D6 on phone, D7 at larger sizes, D8.3+ construction, work-budget/hedge calibration on phone, optional high-tier solver analysis reuse.
 - **Desktop/platform:** manual Save→Load smoke test on Linux/Windows; macOS builds; update mechanism deferred to F-Droid (no self-updater planned).
-- **PWA/iOS:** verify GitHub Pages workflow run, standalone Save/Share/storage behavior, and Add to Home Screen behavior on an iPhone. F-Droid fork metadata remains prepared for 1.1.0 until its next update.
+- **PWA/iOS:** workflow deployed successfully; verify standalone Save/Share/storage behavior and Add to Home Screen behavior on an iPhone. F-Droid fork metadata remains prepared for 1.1.0 until its next update.
 - **Accessibility:** real-device screen-reader/contrast/touch-target audit is deferred until an issue is reported; no proof of full accessibility compliance is claimed.
 
 ## Useful docs
 
+- `../README.md` — project overview, development setup, and release/dev commands.
 - `SPEC.md` — rules and product requirements.
 - `RULES.md` — solver rules and maximum-difficulty definition.
 - `FORMAT.md` — level/save formats.
