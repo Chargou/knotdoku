@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import java.io.ByteArrayOutputStream
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,11 +49,9 @@ class MainActivity : TauriActivity() {
       try {
         val name = displayName(uri)
         val bytes =
-          contentResolver.openInputStream(uri)?.use { stream -> stream.readBytes() }
-            ?: throw IllegalStateException("The selected file could not be read.")
-        if (bytes.size > 5_000_000) {
-          throw IllegalStateException("That file is too large to be a game.")
-        }
+          contentResolver.openInputStream(uri)?.use { stream ->
+            readLimitedBytes(stream, MAX_FILE_BYTES)
+          } ?: throw IllegalStateException("The selected file could not be read.")
         val text = bytes.toString(Charsets.UTF_8)
         callJs(
           "window.knotdokuNativeOpenResult?.(${JSONObject.quote(text)}, ${JSONObject.quote(name)})"
@@ -67,7 +66,34 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     this.webView = webView
+    webView.settings.allowFileAccess = false
+    webView.settings.allowContentAccess = false
     webView.post { webView.addJavascriptInterface(Bridge(), "KnotdokuNative") }
+  }
+
+  private fun readLimitedBytes(stream: java.io.InputStream, maxBytes: Int): ByteArray {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    var total = 0
+    while (true) {
+      val read = stream.read(buffer)
+      if (read == -1) {
+        break
+      }
+      total += read
+      if (total > maxBytes) {
+        throw IllegalStateException("That file is too large to be a game.")
+      }
+      output.write(buffer, 0, read)
+    }
+    return output.toByteArray()
+  }
+
+  private fun isTrustedPage(): Boolean {
+    val url = webView?.url ?: return false
+    val parsed = Uri.parse(url)
+    val host = parsed.host ?: return false
+    return (parsed.scheme == "http" || parsed.scheme == "https") && host == "tauri.localhost"
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -136,6 +162,7 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun saveText(fileName: String, text: String) {
       runOnUiThread {
+        if (!isTrustedPage()) return@runOnUiThread
         pendingSaveText = text
         try {
           saveLauncher.launch(fileName)
@@ -151,6 +178,7 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun openText() {
       runOnUiThread {
+        if (!isTrustedPage()) return@runOnUiThread
         try {
           openLauncher.launch(
             arrayOf("application/json", "text/plain", "application/octet-stream")
@@ -166,6 +194,7 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun shareText(subject: String, text: String) {
       runOnUiThread {
+        if (!isTrustedPage()) return@runOnUiThread
         val send =
           Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -175,5 +204,9 @@ class MainActivity : TauriActivity() {
         startActivity(Intent.createChooser(send, subject))
       }
     }
+  }
+
+  private companion object {
+    const val MAX_FILE_BYTES = 5_000_000
   }
 }

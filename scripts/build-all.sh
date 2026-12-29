@@ -74,8 +74,13 @@ if [[ ! -d "$WIN_DIR" ]]; then
   echo "Set KNOTDOKU_WINDOWS_DIR=/mnt/c/... to point at it." >&2
   exit 1
 fi
+if [[ -d "$WIN_DIR/.git" ]] && [[ -z "$(git -C "$ROOT" status --porcelain)" ]] && [[ -n "$(git -C "$WIN_DIR" status --porcelain 2>/dev/null || true)" ]]; then
+  echo "Windows clone has local changes while the Linux tree is clean: $WIN_DIR" >&2
+  echo "Commit/stash them (or make changes in the Linux tree) before rerunning." >&2
+  exit 1
+fi
 echo "Syncing sources to $WIN_DIR"
-rsync -a \
+rsync -a --delete \
   --exclude '.git' \
   --exclude 'node_modules' \
   --exclude 'dist' \
