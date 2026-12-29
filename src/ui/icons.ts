@@ -23,6 +23,10 @@ export const ICONS = {
   share: `<svg ${SVG_ATTRIBUTES}><circle cx="6" cy="12" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 11l8-4M8 13l8 4"/></svg>`,
   settings: `<svg ${SVG_ATTRIBUTES}><circle cx="12" cy="12" r="3"/><path d="M12 2.8v3M12 18.2v3M4.2 7l2.6 1.5M17.2 15.5l2.6 1.5M4.2 17l2.6-1.5M17.2 8.5l2.6-1.5"/></svg>`,
   download: `<svg ${SVG_ATTRIBUTES}><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/></svg>`,
+  packs: `<svg ${SVG_ATTRIBUTES}><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>`,
+  import: `<svg ${SVG_ATTRIBUTES}><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/></svg>`,
+  trash: `<svg ${SVG_ATTRIBUTES}><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>`,
+  check: `<svg ${SVG_ATTRIBUTES}><path d="M5 12.5l4.5 4.5L19 7"/></svg>`,
   close: `<svg ${SVG_ATTRIBUTES}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
 } as const;
 

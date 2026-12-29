@@ -65,8 +65,8 @@ The draft metadata is in [`fdroid/com.chargou.knotdoku.yml`](../fdroid/com.charg
 
 The previously bundled translated Meowdoku levels (`levels/meow*.kdoku`) were
 removed in v1.1.0 to avoid shipping third-party level assets without permission.
-The app currently bundles only `levels/example-5.kdoku`; gameplay generates
-levels in-app. Self-generated fixtures are under `tests/fixtures/` and generated
+The app bundles `levels/example-5.kdoku` plus self-generated curated packs in
+`levels/packs/`; gameplay also generates levels in-app. Self-generated fixtures are under `tests/fixtures/` and generated
 research samples under `analysis/generated-hard/`. Optional generated level
 packs can be added in a later update.
 

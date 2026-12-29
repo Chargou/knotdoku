@@ -148,7 +148,7 @@ The UI saves and autosaves a wrapper around a level and its save:
 
 ## 3. Level packs (deferred)
 
-No precomputed/bundled level pack is shipped. The app bundles only `levels/example-5.kdoku`, generates levels in-app, and saves/reloads individual `.kdoku` levels and bundles. A future manifest may list self-generated level files, ids, sizes, ratings, and checksums; that pack format is deferred.
+Self-generated curated packs are bundled as `*.kdokupack` files under `levels/packs/` (schema in `src/core/pack.ts`); the original `levels/example-5.kdoku` remains as a generated-flow sample. Gameplay also generates levels in-app and saves/reloads individual `.kdoku` levels and bundles.
 
 ## 4. Translating screenshot references
 

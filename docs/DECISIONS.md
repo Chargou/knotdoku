@@ -161,7 +161,7 @@ Non-goals: accounts, leaderboards, social features, daily challenges/streaks, st
 - The earlier translated Meowdoku level corpus that was derived from reference screenshots was removed in v1.1.0 for asset licensing (see D019).
 - Generated/self-made levels and fixtures are the current test/bundled-content basis.
 
-**Consequences:** Asset licensing for F-Droid/GitHub releases stays clean. The app currently bundles only `levels/example-5.kdoku`.
+**Consequences:** Asset licensing for F-Droid/GitHub releases stays clean. The app bundles the self-generated `levels/example-5.kdoku` and self-generated curated packs in `levels/packs/`.
 
 ## D014 — Documentation separation
 
@@ -228,7 +228,7 @@ Release signing uses a git-ignored `src-tauri/gen/android/keystore.properties` a
 
 - The project is licensed **GPL-3.0-or-later** with a root `LICENSE`; package/Cargo metadata use the same SPDX identifier.
 - Remove the translated Meowdoku corpus; do not bundle third-party level assets without permission.
-- Current bundled content is only `levels/example-5.kdoku`.
+- Current bundled content is `levels/example-5.kdoku` plus curated self-generated packs in `levels/packs/`.
 - Core tests use self-generated fixtures in `tests/fixtures/`; research samples live in `analysis/generated-hard/`.
 - Generated level packs may be added later after collecting/curating project-generated levels; precomputed third-party packs are out of scope.
 

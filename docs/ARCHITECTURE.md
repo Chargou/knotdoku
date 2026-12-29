@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** implemented through v1.1.1. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 150 passing.
+**Status:** implemented through v1.1.1. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 158 passing.
 
 ## 1. Principles
 
@@ -14,19 +14,19 @@
 
 ## 2. Development stack
 
-| Concern               | Choice                                                                                                   |
-| --------------------- | -------------------------------------------------------------------------------------------------------- |
-| Language              | TypeScript, strict.                                                                                      |
-| Dev server/build      | Vite 8.                                                                                                  |
-| Tests                 | Vitest 5 (Node 22.12+ for tests; Vite builds on Node 20.19+).                                            |
-| Lint/format           | ESLint flat config + Prettier.                                                                           |
-| UI                    | Vanilla TypeScript/DOM (no UI framework); mobile-first CSS.                                              |
-| Desktop/Android shell | Tauri 2 with Rust 1.100.1; SVG icons; committed Android Gradle project.                                  |
-| Desktop targets       | Linux bundles, Windows MSI/NSIS (macOS untested).                                                        |
-| Android target        | API 24+, ARM64 release (`aarch64`), SDK 37 / NDK 28.2.13676358 / Java 21.                                |
-| Persistence           | localStorage autosave + JSON `.kdoku`/bundle files; native Save/Load.                                    |
-| Runtime dependencies  | No core dependencies; `@tauri-apps/plugin-clipboard-manager` and `plugin-dialog` for native integration. |
-| Distribution          | GitHub releases/CI artifacts; F-Droid metadata prepared but submission shelved.                          |
+| Concern               | Choice                                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Language              | TypeScript, strict.                                                                                         |
+| Dev server/build      | Vite 8.                                                                                                     |
+| Tests                 | Vitest 5 (Node 22.12+ for tests; Vite builds on Node 20.19+).                                               |
+| Lint/format           | ESLint flat config + Prettier.                                                                              |
+| UI                    | Vanilla TypeScript/DOM (no UI framework); mobile-first CSS.                                                 |
+| Desktop/Android shell | Tauri 2 with Rust 1.100.1; SVG icons; committed Android Gradle project.                                     |
+| Desktop targets       | Linux bundles, Windows MSI/NSIS (macOS untested).                                                           |
+| Android target        | API 24+, ARM64 release (`aarch64`), SDK 37 / NDK 28.2.13676358 / Java 21.                                   |
+| Persistence           | localStorage autosave/completion + IndexedDB imported packs + JSON `.kdoku`/bundle files; native Save/Load. |
+| Runtime dependencies  | No core dependencies; `@tauri-apps/plugin-clipboard-manager` and `plugin-dialog` for native integration.    |
+| Distribution          | GitHub releases/CI artifacts; F-Droid metadata prepared but submission shelved.                             |
 
 The core must remain framework- and platform-free; the vanilla UI decision is settled unless there is a concrete reason to revisit it.
 
@@ -46,9 +46,11 @@ src/
     serialize.ts      # level serialization and stable level hash
     index.ts          # core exports
   data/
-    bundledLevels.ts  # bundled raw .kdoku levels (currently example-5)
+    bundledLevels.ts  # bundled raw .kdoku levels (generated-flow sample example-5)
+    bundledPacks.ts   # raw *.kdokupack texts bundled into the app
   ui/
-    app.ts            # UI shell, menus, dialogs, input, generation flow
+    app.ts            # UI shell, main/pack screens, dialogs, input, generation flow
+    packs.ts          # bundled/imported pack storage, pack ratings, completion store
     board.ts          # board rendering, incremental updates, ghost overlays, gestures
     icons.ts          # inline SVG icon set
     generate-client.ts # worker pool, hedged/deterministic scheduling, resume
@@ -71,7 +73,7 @@ tests/
   core/               # parser/validation/oracle/solver/rating/generator tests
   ui/                 # app, session, generation-client tests (jsdom)
   fixtures/           # self-generated test levels
-levels/               # bundled .kdoku levels (example-5.kdoku)
+levels/               # bundled .kdoku example and curated packs/ (*.kdokupack)
 analysis/generated-hard/ # saved generated research samples and manifests
 fastlane/             # F-Droid/Fastlane upstream metadata, icon, screenshots
 fdroid/               # upstream copy of the F-Droid build metadata
@@ -145,7 +147,7 @@ Generation must never block the UI. Very large sizes may be impractical for exha
 
 ## 8. Persistence and level sources
 
-- **Level sources:** bundled levels, imported `.kdoku` files, saved bundles, and generated levels share the same parser/validator.
+- **Level sources:** bundled/imported `*.kdokupack` packs, bundled sample/imported `.kdoku` files, saved bundles, and generated levels share the same parser/validator. Pack metadata drives the grid (ratings/sizes) without rating all levels at startup; pack level text is parsed lazily on open. Pack-level Load restores pin/cross state only when the saved file matches the level's size and color layout.
 - **Autosave:** localStorage stores the current bundle (`knotdoku-bundle` v1) after moves; storage failure is tolerated.
 - **Manual save/share:** JSON bundle export/import and share text. Android uses `MainActivity` intents (`ACTION_CREATE_DOCUMENT`, `ACTION_OPEN_DOCUMENT`, `ACTION_SEND`) with clipboard fallback; desktop Save uses a Rust command that opens the native save dialog and writes only the chosen path, and Load uses a web file input. The desktop CSP is restricted to local app assets and Tauri IPC.
 - **Save policy:** save/bundle versions other than 1 and mismatched level hashes are rejected with clear errors; no migration path exists. See `FORMAT.md`.
@@ -174,7 +176,7 @@ The UI must not implement puzzle rules. It asks the core for legal/conflict stat
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck + production build
-npm run test       # Vitest (150 tests in 15 files)
+npm run test       # Vitest (158 tests in 17 files)
 npm run typecheck
 npm run lint
 npm run format

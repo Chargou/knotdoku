@@ -1,4 +1,6 @@
 import { parseLevel } from '../core/level';
+import { parsePackJson } from '../core/pack';
+import type { PackLevelEntry } from '../core/pack';
 import type { CellRef, Level } from '../core/model';
 import { rate, ratingScore } from '../core/rating';
 import type { RatingResult } from '../core/rating';
@@ -9,6 +11,7 @@ import { boardStateFromSave, parseSave, validateSaveForLevel } from '../core/sav
 import type { SaveMode, SaveState } from '../core/save';
 import { validateSolution } from '../core/validation';
 import type { BundledLevel } from '../data/bundledLevels';
+import { THE_100_PACK_ID } from '../data/bundledPacks';
 import { analyzeRating, computeSolutionAsync } from './analyze-client';
 import { createBoard } from './board';
 import {
@@ -29,6 +32,18 @@ import type {
 } from './generate-client';
 import { icon } from './icons';
 import type { IconName } from './icons';
+import {
+  loadBundledPacks,
+  loadImportedPacks,
+  packLevelFromEntry,
+  ratingFromPackLabel,
+  readPackCompletions,
+  removeImportedPack,
+  saveImportedPack,
+  validateImportedPackLevels,
+  writePackCompletions,
+} from './packs';
+import type { LoadedPack, PackCompletionMap } from './packs';
 import { GameSession } from './session';
 import type { ActionMode } from './session';
 
@@ -114,6 +129,7 @@ type Overlay =
   | { readonly kind: 'menu' }
   | { readonly kind: 'new-game' }
   | { readonly kind: 'load' }
+  | { readonly kind: 'load-state' }
   | { readonly kind: 'settings' }
   | { readonly kind: 'help' }
   | { readonly kind: 'download' }
@@ -126,8 +142,28 @@ type Overlay =
     }
   | { readonly kind: 'generating' };
 
+type Screen =
+  | { readonly kind: 'main-menu' }
+  | { readonly kind: 'packs' }
+  | { readonly kind: 'pack-grid'; readonly packId: string }
+  | { readonly kind: 'generated' }
+  | { readonly kind: 'game' };
+
+type GameOrigin =
+  | { readonly kind: 'pack'; readonly packId: string; readonly levelId: string }
+  | { readonly kind: 'generated' };
+
+interface PackFilterState {
+  showCompleted: boolean;
+  readonly ratings: Set<string>;
+  readonly sizes: Set<number>;
+}
+
+type NativeOpenKind = 'open-level' | 'open-state' | 'import-pack';
+
 export interface MountOptions {
   readonly initialLevelId?: string;
+  readonly startScreen?: 'main-menu' | 'game';
 }
 
 function createElement<K extends keyof HTMLElementTagNameMap>(
@@ -424,6 +460,16 @@ export function mountApp(
     }
   }
 
+  const directGameStart = options.startScreen === 'game';
+  let loadedPacks: LoadedPack[] = loadBundledPacks();
+  let packCompletions: PackCompletionMap = readPackCompletions();
+  let currentPack: { readonly pack: LoadedPack; readonly entry: PackLevelEntry } | undefined;
+  let currentOrigin: GameOrigin = { kind: 'generated' };
+  let screen: Screen = directGameStart ? { kind: 'game' } : { kind: 'main-menu' };
+  const packFilters = new Map<string, PackFilterState>();
+  const packScrollPositions = new Map<string, number>();
+  let pendingNativeAction: NativeOpenKind | undefined;
+
   let session: GameSession | undefined;
   let currentLevelId: string | undefined;
   let currentLevelName: string | undefined;
@@ -477,6 +523,107 @@ export function mountApp(
     warningMessage = message;
     errorMessage = null;
     noticeMessage = null;
+  };
+
+  const findLoadedPack = (packId: string): LoadedPack | undefined =>
+    loadedPacks.find((loaded) => loaded.pack.id === packId);
+
+  const packLevelDisplayName = (pack: LoadedPack, entry: PackLevelEntry): string =>
+    `${pack.pack.title} · ${entry.name}`;
+
+  const completedCountForPack = (packId: string): number => {
+    const done = packCompletions[packId];
+    return done === undefined ? 0 : Object.keys(done).length;
+  };
+
+  const isPackLevelCompleted = (packId: string, levelId: string): boolean =>
+    packCompletions[packId]?.[levelId] === true;
+
+  const markCurrentPackLevelComplete = (): void => {
+    if (currentPack === undefined || session?.solved !== true) return;
+    const packId = currentPack.pack.pack.id;
+    const levelId = currentPack.entry.id;
+    if (packCompletions[packId]?.[levelId] === true) return;
+    packCompletions = {
+      ...packCompletions,
+      [packId]: { ...(packCompletions[packId] ?? {}), [levelId]: true },
+    };
+    writePackCompletions(packCompletions);
+  };
+
+  const setOriginContext = (origin: GameOrigin): void => {
+    currentOrigin = origin;
+    if (origin.kind === 'pack') {
+      const loaded = findLoadedPack(origin.packId);
+      const entry = loaded?.pack.levels.find((candidate) => candidate.id === origin.levelId);
+      if (loaded !== undefined && entry !== undefined) {
+        currentPack = { pack: loaded, entry };
+        return;
+      }
+      currentOrigin = { kind: 'generated' };
+    }
+    currentPack = undefined;
+  };
+
+  const getPackFilter = (packId: string): PackFilterState => {
+    let state = packFilters.get(packId);
+    if (state === undefined) {
+      state = { showCompleted: false, ratings: new Set<string>(), sizes: new Set<number>() };
+      packFilters.set(packId, state);
+    }
+    return state;
+  };
+
+  const parseAutosaveOrigin = (raw: string): GameOrigin => {
+    try {
+      const parsed = JSON.parse(raw) as { origin?: unknown };
+      const origin = parsed.origin;
+      if (typeof origin === 'object' && origin !== null && !Array.isArray(origin)) {
+        const record = origin as Record<string, unknown>;
+        if (
+          record['kind'] === 'pack' &&
+          typeof record['packId'] === 'string' &&
+          typeof record['levelId'] === 'string'
+        ) {
+          return { kind: 'pack', packId: record['packId'], levelId: record['levelId'] };
+        }
+      }
+    } catch {
+      // Fall through to a generated origin if the autosave is malformed.
+    }
+    return { kind: 'generated' };
+  };
+
+  const readAutosaveSummary = ():
+    { readonly name: string; readonly origin: GameOrigin } | undefined => {
+    try {
+      const raw = window.localStorage.getItem(AUTOSAVE_KEY);
+      if (raw === null) return undefined;
+      const parsed = JSON.parse(raw) as { name?: unknown };
+      const origin = parseAutosaveOrigin(raw);
+      if (origin.kind === 'pack') {
+        const loaded = findLoadedPack(origin.packId);
+        const entry = loaded?.pack.levels.find((candidate) => candidate.id === origin.levelId);
+        if (loaded !== undefined && entry !== undefined) {
+          return { name: packLevelDisplayName(loaded, entry), origin };
+        }
+      }
+      return {
+        name:
+          typeof parsed.name === 'string' && parsed.name.length > 0 ? parsed.name : 'Saved game',
+        origin,
+      };
+    } catch {
+      return undefined;
+    }
+  };
+
+  const savePackScrollPosition = (): void => {
+    if (screen.kind !== 'pack-grid') return;
+    const scroll = root.querySelector<HTMLElement>('.screen-scroll');
+    if (scroll !== null) {
+      packScrollPositions.set(screen.packId, scroll.scrollTop);
+    }
   };
 
   const requestSolution = (callback?: (solution: readonly number[] | undefined) => void): void => {
@@ -555,13 +702,32 @@ export function mountApp(
   };
 
   const loadBundled = (info: BundledInfo): void => {
+    setOriginContext({ kind: 'generated' });
     loadLevelObject(info.level, info.bundled.id, info.rating, info.bundled.name);
+    screen = { kind: 'game' };
     overlay = { kind: 'none' };
     setNotice(`Loaded ${info.bundled.name}.`);
     render(true);
   };
 
-  const loadFromText = (text: string, name?: string): void => {
+  const loadPackLevel = (pack: LoadedPack, entry: PackLevelEntry): void => {
+    savePackScrollPosition();
+    try {
+      const level = packLevelFromEntry(entry);
+      const rating = ratingFromPackLabel(entry.rating);
+      setOriginContext({ kind: 'pack', packId: pack.pack.id, levelId: entry.id });
+      loadLevelObject(level, entry.id, rating, packLevelDisplayName(pack, entry));
+      screen = { kind: 'game' };
+      overlay = { kind: 'none' };
+      setNotice(`Loaded ${entry.name}.`);
+      render(true);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+      render(false);
+    }
+  };
+
+  const loadFromText = (text: string, name?: string, origin?: GameOrigin): void => {
     const trimmed = text.trim();
     if (trimmed.startsWith('{')) {
       try {
@@ -585,10 +751,13 @@ export function mountApp(
           if (issues.length > 0) {
             throw new Error(issues[0]?.message ?? 'Save does not match the level.');
           }
+          setOriginContext(origin ?? { kind: 'generated' });
+          const packRating =
+            currentPack === undefined ? undefined : ratingFromPackLabel(currentPack.entry.rating);
           loadLevelObject(
             level,
             save.levelId,
-            undefined,
+            packRating,
             parsed.name ?? name ?? save.levelId,
             false,
           );
@@ -598,6 +767,7 @@ export function mountApp(
           if (save.selected !== undefined) {
             cursor = save.selected;
           }
+          screen = { kind: 'game' };
           overlay = { kind: 'none' };
           setNotice('Saved game loaded.');
           render(true);
@@ -615,6 +785,7 @@ export function mountApp(
           if (save.selected !== undefined) {
             cursor = save.selected;
           }
+          screen = { kind: 'game' };
           overlay = { kind: 'none' };
           setNotice('Saved game loaded.');
           render(true);
@@ -630,7 +801,9 @@ export function mountApp(
 
     try {
       const level = parsePlayableLevel(trimmed);
+      setOriginContext(origin ?? { kind: 'generated' });
       loadLevelObject(level, level.puzzle.id, undefined, name ?? level.puzzle.id);
+      screen = { kind: 'game' };
       overlay = { kind: 'none' };
       setNotice('Level loaded.');
       render(true);
@@ -638,6 +811,205 @@ export function mountApp(
       setError(error instanceof Error ? error.message : String(error));
       render(false);
     }
+  };
+
+  const loadPackSavedState = (text: string): void => {
+    if (currentPack === undefined || session === undefined) {
+      overlay = { kind: 'none' };
+      setError('Open a pack level before loading a saved state.');
+      render(false);
+      return;
+    }
+    try {
+      const trimmed = text.trim();
+      if (!trimmed.startsWith('{')) {
+        throw new Error('Pack levels only accept saved pin/cross state.');
+      }
+      const parsed = JSON.parse(trimmed) as {
+        format?: string;
+        version?: number;
+        level?: string;
+        save?: unknown;
+      };
+      const currentLevel = session.level;
+      let save: SaveState;
+      if (parsed.format === 'knotdoku-bundle') {
+        if (parsed.version !== 1) {
+          throw new Error(`Unsupported save bundle version '${String(parsed.version)}'.`);
+        }
+        if (typeof parsed.level !== 'string') {
+          throw new Error('The save bundle has no level.');
+        }
+        const embedded = parseLevel(parsed.level);
+        if (
+          embedded.puzzle.size !== currentLevel.puzzle.size ||
+          hashLevel(embedded) !== hashLevel(currentLevel)
+        ) {
+          throw new Error('Saved level metadata does not match this pack level.');
+        }
+        save = parseSave(JSON.stringify(parsed.save));
+      } else if (parsed.format === 'knotdoku-save') {
+        save = parseSave(trimmed);
+      } else {
+        throw new Error('Pack levels only accept saved pin/cross state.');
+      }
+      const issues = validateSaveForLevel(save, currentLevel).filter(
+        (issue) => issue.code !== 'save-level-id-mismatch',
+      );
+      if (issues.length > 0) {
+        throw new Error(issues[0]?.message ?? 'Saved state does not match this level.');
+      }
+      session.restore(boardStateFromSave(save));
+      defaultMode = save.mode;
+      session.setMode(defaultMode);
+      if (save.selected !== undefined) {
+        cursor = save.selected;
+      }
+      overlay = { kind: 'none' };
+      setNotice('Saved state loaded.');
+      render(true);
+    } catch (error) {
+      overlay = { kind: 'none' };
+      setError(error instanceof Error ? error.message : String(error));
+      render(false);
+    }
+  };
+
+  const importPackText = (text: string, fileName?: string): void => {
+    const result = parsePackJson(text);
+    if (!result.ok) {
+      overlay = { kind: 'none' };
+      setError(
+        `Could not import ${fileName ?? 'pack'}: ${result.errors[0]?.message ?? 'invalid pack file'}`,
+      );
+      render(false);
+      return;
+    }
+    const pack = result.pack;
+    if (loadedPacks.some((loaded) => loaded.pack.id === pack.id)) {
+      overlay = { kind: 'none' };
+      setError(`Pack '${pack.title}' is already installed.`);
+      render(false);
+      return;
+    }
+    try {
+      validateImportedPackLevels(pack);
+    } catch (error) {
+      overlay = { kind: 'none' };
+      setError(
+        `Could not import ${pack.title}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      render(false);
+      return;
+    }
+    void saveImportedPack(pack)
+      .then(() => {
+        loadedPacks = [...loadedPacks, { pack, source: 'imported' }];
+        overlay = { kind: 'none' };
+        setNotice(`Imported ${pack.title}.`);
+        render(false);
+      })
+      .catch((error: unknown) => {
+        overlay = { kind: 'none' };
+        setError(
+          `Could not import ${pack.title}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        render(false);
+      });
+  };
+
+  const confirmRemoveImportedPack = (pack: LoadedPack): void => {
+    openOverlay({
+      kind: 'confirm',
+      title: 'Remove imported pack?',
+      message: `Remove "${pack.pack.title}" and its completion records from this device?`,
+      confirmLabel: 'Remove',
+      action: () => {
+        const packId = pack.pack.id;
+        void removeImportedPack(packId)
+          .then(() => {
+            loadedPacks = loadedPacks.filter((loaded) => loaded.pack.id !== packId);
+            if (packCompletions[packId] !== undefined) {
+              const next = { ...packCompletions };
+              delete next[packId];
+              packCompletions = next;
+              writePackCompletions(packCompletions);
+            }
+            packFilters.delete(packId);
+            packScrollPositions.delete(packId);
+            if (screen.kind === 'pack-grid' && screen.packId === packId) {
+              screen = { kind: 'packs' };
+            }
+            overlay = { kind: 'none' };
+            setNotice(`Removed ${pack.pack.title}.`);
+            render(false);
+          })
+          .catch((error: unknown) => {
+            overlay = { kind: 'none' };
+            setError(
+              `Could not remove ${pack.pack.title}: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            render(false);
+          });
+      },
+    });
+  };
+
+  const openMainMenu = (): void => {
+    clearTransient();
+    overlay = { kind: 'none' };
+    screen = { kind: 'main-menu' };
+    render(false);
+  };
+
+  const openPacksList = (): void => {
+    clearTransient();
+    overlay = { kind: 'none' };
+    screen = { kind: 'packs' };
+    render(false);
+  };
+
+  const openPackGrid = (packId: string): void => {
+    clearTransient();
+    overlay = { kind: 'none' };
+    screen = { kind: 'pack-grid', packId };
+    render(false);
+  };
+
+  const openGenerated = (): void => {
+    clearTransient();
+    overlay = { kind: 'none' };
+    screen = { kind: 'generated' };
+    render(false);
+  };
+
+  const navigateBack = (): boolean => {
+    if (overlay.kind !== 'none') {
+      closeOverlay();
+      return true;
+    }
+    if (directGameStart) return false;
+    if (screen.kind === 'game') {
+      if (currentPack !== undefined) {
+        openPackGrid(currentPack.pack.pack.id);
+      } else {
+        openGenerated();
+      }
+      return true;
+    }
+    if (screen.kind === 'pack-grid') {
+      if (screen.packId === THE_100_PACK_ID) {
+        openMainMenu();
+      } else {
+        openPacksList();
+      }
+      return true;
+    }
+    if (screen.kind === 'packs' || screen.kind === 'generated') {
+      openMainMenu();
+      return true;
+    }
+    return false;
   };
 
   const wrongPinSet = (): Set<string> => {
@@ -702,6 +1074,7 @@ export function mountApp(
         `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`,
       );
     }
+    if (session.solved) markCurrentPackLevelComplete();
     renderAfterMove(hadHint);
   };
 
@@ -731,6 +1104,7 @@ export function mountApp(
         `Auto-applied ${result.autoSteps.length} step${result.autoSteps.length === 1 ? '' : 's'}.`,
       );
     }
+    if (session.solved) markCurrentPackLevelComplete();
     renderAfterMove(hadHint);
   };
 
@@ -767,6 +1141,7 @@ export function mountApp(
         `Auto-applied ${autoResult.autoSteps.length} step${autoResult.autoSteps.length === 1 ? '' : 's'}.`,
       );
     }
+    if (session.solved) markCurrentPackLevelComplete();
     updateBoardAfterMove();
   };
 
@@ -833,6 +1208,7 @@ export function mountApp(
       const target =
         step.crossings[step.crossings.length - 1] ?? step.placements[step.placements.length - 1];
       if (target !== undefined) cursor = target;
+      if (session.solved) markCurrentPackLevelComplete();
       render(true);
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
@@ -934,6 +1310,7 @@ export function mountApp(
           format: 'knotdoku-bundle',
           version: 1,
           ...bundle,
+          origin: currentOrigin,
           savedAt: new Date().toISOString(),
         }),
       );
@@ -1073,7 +1450,9 @@ export function mountApp(
         generation = undefined;
         try {
           const level = parsePlayableLevel(result.text);
+          setOriginContext({ kind: 'generated' });
           loadLevelObject(level, level.puzzle.id, result.rating, `Generated ${label}`);
+          screen = { kind: 'game' };
           overlay = { kind: 'none' };
           setNotice(`Generated ${label}.`);
           render(true);
@@ -1211,8 +1590,10 @@ export function mountApp(
     const back = iconButton('back', 'Back', () => {
       if (overlay.kind !== 'none') {
         closeOverlay();
-      } else {
+      } else if (directGameStart) {
         openOverlay({ kind: 'new-game' });
+      } else {
+        navigateBack();
       }
     });
     const titleBlock = createElement('div', 'title-block');
@@ -1227,11 +1608,11 @@ export function mountApp(
     );
     titleBlock.append(title, subtitle);
     const actions = createElement('div', 'app-actions');
-    actions.append(
-      iconButton('options', 'Game options', () => openOverlay({ kind: 'menu' })),
-      iconButton('size', 'Size options', () => openOverlay({ kind: 'new-game' })),
-      iconButton('help', 'How to play', () => openOverlay({ kind: 'help' })),
-    );
+    actions.append(iconButton('options', 'Game options', () => openOverlay({ kind: 'menu' })));
+    if (currentPack === undefined) {
+      actions.append(iconButton('size', 'Size options', () => openOverlay({ kind: 'new-game' })));
+    }
+    actions.append(iconButton('help', 'How to play', () => openOverlay({ kind: 'help' })));
     appbar.append(back, titleBlock, actions);
     return appbar;
   };
@@ -1422,8 +1803,10 @@ export function mountApp(
     header.append(createElement('span', 'drawer-title', 'Knotdoku'));
     header.append(iconButton('close', 'Close menu', closeOverlay));
     const list = createElement('div', 'menu-list');
+    if (currentPack === undefined) {
+      list.append(menuItem('newGame', 'New game', startCurrentGeneration));
+    }
     list.append(
-      menuItem('newGame', 'New game', startCurrentGeneration),
       menuItem('restart', 'Restart', () => {
         overlay = { kind: 'none' };
         restart();
@@ -1437,7 +1820,9 @@ export function mountApp(
           action: showSolution,
         }),
       ),
-      menuItem('load', 'Load…', () => openOverlay({ kind: 'load' })),
+      menuItem('load', 'Load…', () =>
+        openOverlay(currentPack === undefined ? { kind: 'load' } : { kind: 'load-state' }),
+      ),
       menuItem('save', 'Save…', saveGame),
       menuItem('share', 'Share…', shareGame),
     );
@@ -1462,13 +1847,7 @@ export function mountApp(
     return header;
   };
 
-  const renderNewGame = (): HTMLElement => {
-    const overlayRoot = createElement('div', 'overlay');
-    overlayRoot.dataset['overlay'] = 'new-game';
-    const scrim = createElement('div', 'scrim');
-    scrim.addEventListener('click', closeOverlay);
-    const sheet = createElement('section', 'sheet');
-    sheet.append(sheetHeader('New game'));
+  const buildNewGameBody = (): HTMLElement => {
     const body = createElement('div', 'sheet-body');
 
     body.append(
@@ -1610,6 +1989,81 @@ export function mountApp(
     form.append(sizeRow, difficultyRow, seedRow, formError, generate);
     custom.append(form);
     body.append(custom);
+    return body;
+  };
+
+  const renderNewGame = (): HTMLElement => {
+    const overlayRoot = createElement('div', 'overlay');
+    overlayRoot.dataset['overlay'] = 'new-game';
+    const scrim = createElement('div', 'scrim');
+    scrim.addEventListener('click', closeOverlay);
+    const sheet = createElement('section', 'sheet');
+    sheet.append(sheetHeader('New game'), buildNewGameBody());
+    overlayRoot.append(scrim, sheet);
+    return overlayRoot;
+  };
+
+  const renderLoadState = (): HTMLElement => {
+    const overlayRoot = createElement('div', 'overlay');
+    overlayRoot.dataset['overlay'] = 'load-state';
+    const scrim = createElement('div', 'scrim');
+    scrim.addEventListener('click', closeOverlay);
+    const sheet = createElement('section', 'sheet');
+    sheet.append(sheetHeader('Load saved state'));
+    const body = createElement('div', 'sheet-body');
+    body.append(
+      createElement(
+        'p',
+        'sheet-note',
+        'Loads only pins and crosses onto the current pack level. The saved file must match this level’s size and color layout.',
+      ),
+    );
+    const native = nativeBridge();
+    if (native !== undefined) {
+      const openButton = createElement('button', 'file-button', 'Open saved state');
+      openButton.addEventListener('click', () => {
+        pendingNativeAction = 'open-state';
+        overlay = { kind: 'none' };
+        render(false);
+        native.openText();
+      });
+      body.append(openButton);
+    }
+    if (isAndroidWebView()) {
+      const pasteButton = createElement('button', 'file-button', 'Paste saved state');
+      pasteButton.addEventListener('click', () => {
+        void readClipboardText().then((text) => {
+          if (text === undefined) {
+            setError('The clipboard is empty or unavailable.');
+            render(false);
+            return;
+          }
+          loadPackSavedState(text);
+        });
+      });
+      body.append(pasteButton);
+    } else if (native === undefined) {
+      const fileLabel = createElement('label', 'file-button', 'Open saved state');
+      const fileInput = createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = '.json,application/json,text/plain';
+      fileInput.className = 'visually-hidden';
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (file === undefined) return;
+        void file
+          .text()
+          .then((text) => loadPackSavedState(text))
+          .catch((error: unknown) => {
+            overlay = { kind: 'none' };
+            setError(error instanceof Error ? error.message : String(error));
+            render(false);
+          });
+        fileInput.value = '';
+      });
+      fileLabel.append(fileInput);
+      body.append(fileLabel);
+    }
     sheet.append(body);
     overlayRoot.append(scrim, sheet);
     return overlayRoot;
@@ -1662,6 +2116,7 @@ export function mountApp(
     if (native !== undefined) {
       const openButton = createElement('button', 'file-button', 'Open .kdoku or saved game');
       openButton.addEventListener('click', () => {
+        pendingNativeAction = 'open-level';
         overlay = { kind: 'none' };
         render(false);
         native.openText();
@@ -1732,7 +2187,7 @@ export function mountApp(
     select.addEventListener('change', () => {
       autoTier = parseAutoTier(select.value);
       storeAutoTier(autoTier);
-      if (session !== undefined && autoTier !== null) {
+      if (screen.kind === 'game' && session !== undefined && autoTier !== null) {
         const result = session.autoApply(autoTier);
         if (!session.solved && session.conflicts.length === 0) {
           if (result.autoStatus === 'contradiction') {
@@ -1759,7 +2214,7 @@ export function mountApp(
       autoCrossingsOnly = crossings.checked;
       storeAutoCrossingsOnly(autoCrossingsOnly);
       session?.setCrossingsOnlyAuto(autoCrossingsOnly);
-      if (session !== undefined && autoTier !== null) {
+      if (screen.kind === 'game' && session !== undefined && autoTier !== null) {
         const result = session.autoApply(autoTier);
         if (!session.solved && session.conflicts.length === 0) {
           if (result.autoSteps.length > 0) {
@@ -1859,8 +2314,10 @@ export function mountApp(
       <p>Place exactly one pin in every row, every column, and every coloured region. Pins may not touch, including diagonally.</p>
       <h3>Controls</h3>
       ${controls}
+      <h3>Menus and level packs</h3>
+      <p>Choose The 100, Level Packs, or Generated from the main menu. The 100 is an ordered journey, while Level Packs can be filtered by completion, difficulty, and size. Imported <code>.kdokupack</code> files appear alongside the bundled packs.</p>
       <h3>New games</h3>
-      <p>New game from the menu reuses the current size and difficulty. Use the size icon in the top bar to choose a preset or a custom setup.</p>
+      <p>In Generated mode, New game from the menu reuses the current size and difficulty. Use the size icon in the top bar to choose a preset or a custom setup.</p>
       <h3>Hints</h3>
       <p>Hint previews the next deduction. Press Hint again to apply it. For contradiction hints, the ghost overlay shows the trial pins: cyan is the hypothesis, amber is forced, pink marks the contradiction.</p>
       <h3>Wrong-pin checking</h3>
@@ -1870,7 +2327,7 @@ export function mountApp(
       <h3>Auto-apply</h3>
       <p>Auto-apply is off by default. When enabled it runs once on a newly loaded puzzle and then after each move. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins: when a pin is forced it leaves it for you and keeps applying the crossings that do not depend on it. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
-      <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text. In the Android app, Save and Load use the system file picker, Share opens the share sheet, and clipboard paste is also available.</p>
+      <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. In a pack level, Load only restores pins and crosses from a saved file whose size and color layout match that level. Share sends the level text. In the Android app, Save and Load use the system file picker, Share opens the share sheet, and clipboard paste is also available.</p>
       <h3>Install and offline play</h3>
       <p>In a web browser, use your browser’s install or Add to Home Screen option to keep Knotdoku handy and play offline. Desktop apps are available from the Download menu where offered.</p>
     `;
@@ -2054,6 +2511,403 @@ export function mountApp(
     return overlayRoot;
   };
 
+  const renderScreenMessage = (): HTMLElement | null => {
+    if (errorMessage !== null) {
+      return createElement('p', 'screen-status error', errorMessage);
+    }
+    if (noticeMessage !== null) {
+      return createElement('p', 'screen-status notice', noticeMessage);
+    }
+    return null;
+  };
+
+  const renderScreenHeader = (
+    title: string,
+    onBack: () => void,
+    actions: readonly HTMLElement[] = [],
+  ): HTMLElement => {
+    const header = createElement('header', 'screen-header');
+    const back = iconButton('back', 'Back', onBack);
+    const heading = createElement('h1', 'screen-title', title);
+    const actionWrap = createElement('div', 'screen-actions');
+    actionWrap.append(...actions);
+    header.append(back, heading, actionWrap);
+    return header;
+  };
+
+  const mainMenuCard = (
+    title: string,
+    description: string,
+    meta: string,
+    iconName: IconName,
+    onClick: () => void,
+    className = '',
+  ): HTMLButtonElement => {
+    const content = createElement('span', 'menu-card-content');
+    const iconWrap = createElement('span', 'menu-card-icon');
+    iconWrap.append(icon(iconName));
+    const text = createElement('span', 'menu-card-text');
+    text.append(
+      createElement('span', 'menu-card-title', title),
+      createElement('span', 'menu-card-description', description),
+      createElement('span', 'menu-card-meta', meta),
+    );
+    content.append(iconWrap, text);
+    return button(
+      `menu-card${className.length > 0 ? ` ${className}` : ''}`,
+      title,
+      onClick,
+      content,
+    );
+  };
+
+  const renderMainMenuScreen = (): HTMLElement => {
+    const wrap = createElement('div', 'screen main-menu-screen');
+    const header = createElement('header', 'screen-header main-menu-header');
+    header.append(createElement('h1', 'screen-title', 'Knotdoku'));
+    const actions = createElement('div', 'screen-actions');
+    actions.append(
+      iconButton('settings', 'Settings', () => openOverlay({ kind: 'settings' })),
+      iconButton('help', 'How to play', () => openOverlay({ kind: 'help' })),
+    );
+    if (!isTauri() && nativeBridge() === undefined) {
+      actions.append(iconButton('download', 'Download', () => openOverlay({ kind: 'download' })));
+    }
+    header.append(actions);
+
+    const scroll = createElement('div', 'screen-scroll');
+    const body = createElement('div', 'main-menu-body');
+    const resumeInfo = readAutosaveSummary();
+    if (resumeInfo !== undefined) {
+      body.append(
+        mainMenuCard(
+          'Resume',
+          resumeInfo.name,
+          'Continue the saved game',
+          'restart',
+          () => {
+            if (restoreAutosave()) {
+              overlay = { kind: 'none' };
+              screen = { kind: 'game' };
+              render(true);
+            }
+          },
+          'resume-card',
+        ),
+      );
+    }
+    const the100 = findLoadedPack(THE_100_PACK_ID);
+    if (the100 !== undefined) {
+      body.append(
+        mainMenuCard(
+          'The 100',
+          the100.pack.description,
+          `${completedCountForPack(THE_100_PACK_ID)}/${the100.pack.levels.length} completed`,
+          'solution',
+          () => openPackGrid(THE_100_PACK_ID),
+        ),
+      );
+    }
+    const levelPacks = loadedPacks.filter((loaded) => loaded.pack.id !== THE_100_PACK_ID);
+    const totalLevels = levelPacks.reduce((sum, loaded) => sum + loaded.pack.levels.length, 0);
+    body.append(
+      mainMenuCard(
+        'Level Packs',
+        'Browse curated Tricky, Hard, Expert, and outlier collections.',
+        `${levelPacks.length} pack${levelPacks.length === 1 ? '' : 's'} · ${totalLevels} levels`,
+        'packs',
+        openPacksList,
+      ),
+      mainMenuCard(
+        'Generated',
+        'Create a fresh puzzle for any size and difficulty.',
+        'Endless generation · custom sizes and seeds',
+        'newGame',
+        openGenerated,
+      ),
+    );
+    const message = renderScreenMessage();
+    if (message !== null) body.append(message);
+    scroll.append(body);
+    wrap.append(header, scroll);
+    return wrap;
+  };
+
+  const renderPacksListScreen = (): HTMLElement => {
+    const wrap = createElement('div', 'screen packs-screen');
+    wrap.append(renderScreenHeader('Level Packs', openMainMenu));
+    const scroll = createElement('div', 'screen-scroll');
+    const message = renderScreenMessage();
+    if (message !== null) scroll.append(message);
+    const list = createElement('div', 'pack-list');
+    const packs = loadedPacks.filter((loaded) => loaded.pack.id !== THE_100_PACK_ID);
+    if (packs.length === 0) {
+      list.append(createElement('p', 'empty-state', 'No level packs are installed.'));
+    }
+    for (const loaded of packs) {
+      const pack = loaded.pack;
+      const card = createElement('article', 'pack-card');
+      const content = createElement('span', 'pack-card-content');
+      content.append(
+        createElement('span', 'pack-card-title', pack.title),
+        createElement('span', 'pack-card-description', pack.description),
+        createElement(
+          'span',
+          'pack-card-meta',
+          `${pack.levels.length} levels · ${completedCountForPack(pack.id)}/${pack.levels.length} completed`,
+        ),
+      );
+      if (loaded.source === 'imported') {
+        content.append(createElement('span', 'pack-source-badge', 'Imported'));
+      }
+      const open = button(
+        'pack-card-open',
+        `Open ${pack.title}`,
+        () => openPackGrid(pack.id),
+        content,
+      );
+      card.append(open);
+      if (loaded.source === 'imported') {
+        const remove = iconButton(
+          'trash',
+          `Remove ${pack.title}`,
+          () => confirmRemoveImportedPack(loaded),
+          'icon-button pack-remove',
+        );
+        card.append(remove);
+      }
+      list.append(card);
+    }
+    scroll.append(list);
+    wrap.append(scroll);
+
+    const importBar = createElement('footer', 'import-bar');
+    const native = nativeBridge();
+    const fileInput = createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = '.kdokupack,.json,application/json,text/plain';
+    fileInput.className = 'visually-hidden';
+    fileInput.setAttribute('aria-label', 'Import pack file');
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (file === undefined) return;
+      void file
+        .text()
+        .then((text) => importPackText(text, file.name))
+        .catch((error: unknown) => {
+          setError(error instanceof Error ? error.message : String(error));
+          render(false);
+        });
+      fileInput.value = '';
+    });
+    const importButton = button(
+      'primary-button import-button',
+      'Import pack',
+      () => {
+        if (native !== undefined) {
+          pendingNativeAction = 'import-pack';
+          native.openText();
+        } else {
+          fileInput.click();
+        }
+      },
+      'Import pack',
+    );
+    importBar.append(importButton, fileInput);
+    wrap.append(importBar);
+    return wrap;
+  };
+
+  const ratingSortValue = (label: string): number => {
+    if (label === 'max (D8.3+)') return 9;
+    const match = /^D(\d+(?:\.\d+)?)$/.exec(label);
+    if (match?.[1] !== undefined) return Number(match[1]);
+    return 99;
+  };
+
+  const renderPackGridScreen = (packId: string): HTMLElement => {
+    const loaded = findLoadedPack(packId);
+    const wrap = createElement('div', 'screen pack-grid-screen');
+    if (loaded === undefined) {
+      wrap.append(renderScreenHeader('Pack not found', openPacksList));
+      const scroll = createElement('div', 'screen-scroll');
+      scroll.append(createElement('p', 'empty-state', 'That pack is not installed.'));
+      wrap.append(scroll);
+      return wrap;
+    }
+    const pack = loaded.pack;
+    const filter = getPackFilter(packId);
+    wrap.append(renderScreenHeader(pack.title, () => navigateBack()));
+
+    const scroll = createElement('div', 'screen-scroll');
+    scroll.addEventListener(
+      'scroll',
+      () => {
+        packScrollPositions.set(packId, scroll.scrollTop);
+      },
+      { passive: true },
+    );
+
+    const intro = createElement('div', 'pack-grid-intro');
+    intro.append(createElement('p', 'pack-description', pack.description));
+    intro.append(
+      createElement(
+        'p',
+        'pack-progress',
+        `${completedCountForPack(packId)}/${pack.levels.length} completed`,
+      ),
+    );
+    const message = renderScreenMessage();
+    if (message !== null) intro.append(message);
+
+    const grid = createElement('div', 'pack-level-grid');
+    const ratingValues = [...new Set(pack.levels.map((entry) => entry.rating))].sort(
+      (left, right) => ratingSortValue(left) - ratingSortValue(right),
+    );
+    const sizeValues = [...new Set(pack.levels.map((entry) => entry.size))].sort(
+      (left, right) => left - right,
+    );
+    const ratingCounts = new Map<string, number>();
+    const sizeCounts = new Map<number, number>();
+    for (const entry of pack.levels) {
+      ratingCounts.set(entry.rating, (ratingCounts.get(entry.rating) ?? 0) + 1);
+      sizeCounts.set(entry.size, (sizeCounts.get(entry.size) ?? 0) + 1);
+    }
+
+    const updateGrid = (): void => {
+      const visible = pack.levels.filter((entry) => {
+        const completed = isPackLevelCompleted(packId, entry.id);
+        if (!filter.showCompleted && completed) return false;
+        if (filter.ratings.size > 0 && !filter.ratings.has(entry.rating)) return false;
+        if (filter.sizes.size > 0 && !filter.sizes.has(entry.size)) return false;
+        return true;
+      });
+      const cards: HTMLElement[] = [];
+      for (const entry of visible) {
+        const completed = isPackLevelCompleted(packId, entry.id);
+        const card = button(
+          `pack-level-card${completed ? ' completed' : ''}`,
+          `${entry.name}, ${entry.size}×${entry.size}, ${entry.rating}${completed ? ', completed' : ''}`,
+          () => loadPackLevel(loaded, entry),
+        );
+        card.append(
+          createElement('span', 'pack-level-name', entry.name),
+          createElement('span', 'pack-level-meta', `${entry.size}×${entry.size} · ${entry.rating}`),
+        );
+        if (completed) {
+          card.append(createElement('span', 'pack-level-done', '✓'));
+        }
+        cards.push(card);
+      }
+      if (cards.length === 0) {
+        const hasFilters = filter.ratings.size > 0 || filter.sizes.size > 0;
+        const allCompleted =
+          !filter.showCompleted && completedCountForPack(packId) >= pack.levels.length;
+        grid.replaceChildren(
+          createElement(
+            'p',
+            'empty-state',
+            allCompleted && !hasFilters
+              ? 'All levels completed — check Show completed to see them.'
+              : 'No levels match these filters.',
+          ),
+        );
+      } else {
+        grid.replaceChildren(...cards);
+      }
+    };
+
+    const filterBar = createElement('div', 'pack-filter-bar');
+    const showLabel = createElement('label', 'filter-check');
+    const showInput = createElement('input');
+    showInput.type = 'checkbox';
+    showInput.checked = filter.showCompleted;
+    showInput.setAttribute('aria-label', 'Show completed');
+    showInput.addEventListener('change', () => {
+      filter.showCompleted = showInput.checked;
+      updateGrid();
+    });
+    showLabel.append(showInput, createElement('span', undefined, 'Show completed'));
+
+    const makeFilterDropdown = <T extends string | number>(
+      labelText: string,
+      values: readonly T[],
+      counts: ReadonlyMap<T, number>,
+      selected: Set<T>,
+      formatLabel: (value: T) => string,
+    ): HTMLElement => {
+      const details = createElement('details', 'filter-dropdown');
+      const summary = createElement('summary', 'filter-summary');
+      const updateSummary = (): void => {
+        summary.textContent = selected.size === 0 ? labelText : `${labelText} (${selected.size})`;
+      };
+      updateSummary();
+      const options = createElement('div', 'filter-options');
+      for (const value of values) {
+        const optionLabel = createElement('label', 'filter-option');
+        const input = createElement('input');
+        input.type = 'checkbox';
+        input.checked = selected.has(value);
+        input.setAttribute('aria-label', `${labelText} ${formatLabel(value)}`);
+        input.addEventListener('change', () => {
+          if (input.checked) {
+            selected.add(value);
+          } else {
+            selected.delete(value);
+          }
+          updateSummary();
+          updateGrid();
+        });
+        optionLabel.append(
+          input,
+          createElement('span', undefined, `${formatLabel(value)} (${counts.get(value) ?? 0})`),
+        );
+        options.append(optionLabel);
+      }
+      details.append(summary, options);
+      return details;
+    };
+
+    const difficultyDropdown = makeFilterDropdown(
+      'Difficulties',
+      ratingValues,
+      ratingCounts,
+      filter.ratings,
+      (value) => value,
+    );
+    const sizeDropdown = makeFilterDropdown(
+      'Sizes',
+      sizeValues,
+      sizeCounts,
+      filter.sizes,
+      (value) => `${value}×${value}`,
+    );
+    filterBar.append(showLabel, difficultyDropdown, sizeDropdown);
+    updateGrid();
+    scroll.append(intro, filterBar, grid);
+    wrap.append(scroll);
+    return wrap;
+  };
+
+  const renderGeneratedScreen = (): HTMLElement => {
+    const wrap = createElement('div', 'screen generated-screen');
+    wrap.append(renderScreenHeader('Generated', openMainMenu));
+    const scroll = createElement('div', 'screen-scroll');
+    const body = buildNewGameBody();
+    body.classList.add('generated-body');
+    body.append(
+      button(
+        'secondary-button generated-load-button',
+        'Load level or saved game…',
+        () => openOverlay({ kind: 'load' }),
+        'Load level or saved game…',
+      ),
+    );
+    scroll.append(body);
+    wrap.append(scroll);
+    return wrap;
+  };
+
   const renderOverlay = (): HTMLElement | null => {
     switch (overlay.kind) {
       case 'none':
@@ -2064,6 +2918,8 @@ export function mountApp(
         return renderNewGame();
       case 'load':
         return renderLoad();
+      case 'load-state':
+        return renderLoadState();
       case 'settings':
         return renderSettings();
       case 'help':
@@ -2078,35 +2934,53 @@ export function mountApp(
   };
 
   const render = (focusBoard: boolean): void => {
+    const currentScreen = screen;
     const app = createElement('div', 'app');
-    app.append(renderAppBar(), renderMain(), renderToolbar());
+    if (currentScreen.kind === 'game') {
+      app.append(renderAppBar(), renderMain(), renderToolbar());
+    } else if (currentScreen.kind === 'main-menu') {
+      app.append(renderMainMenuScreen());
+    } else if (currentScreen.kind === 'packs') {
+      app.append(renderPacksListScreen());
+    } else if (currentScreen.kind === 'pack-grid') {
+      app.append(renderPackGridScreen(currentScreen.packId));
+    } else {
+      app.append(renderGeneratedScreen());
+    }
     const overlayElement = renderOverlay();
     if (overlayElement !== null) app.append(overlayElement);
     root.replaceChildren(app);
     syncCelebration();
 
+    if (currentScreen.kind === 'pack-grid') {
+      const scroll = root.querySelector<HTMLElement>('.screen-scroll');
+      if (scroll !== null) {
+        scroll.scrollTop = packScrollPositions.get(currentScreen.packId) ?? 0;
+      }
+    }
     if (overlayElement !== null) {
       const focusable = overlayElement.querySelector<HTMLElement>(
         'button, select, input, a[href], [tabindex="0"]',
       );
       focusable?.focus();
-    } else if (focusBoard) {
+    } else if (currentScreen.kind === 'game' && focusBoard) {
       renderedBoard?.focus();
     }
     if (overlay.kind === 'generating') {
       updateGenerationProgress();
     }
-    if (session !== undefined) {
+    if (currentScreen.kind === 'game' && session !== undefined) {
       autoSave();
     }
   };
 
-  const tryRestoreAutosave = (): boolean => {
+  const restoreAutosave = (): boolean => {
     try {
       const text = window.localStorage.getItem(AUTOSAVE_KEY);
       if (text === null) return false;
       const before = session;
-      loadFromText(text);
+      const origin = parseAutosaveOrigin(text);
+      loadFromText(text, undefined, origin);
       if (session !== undefined && session !== before) {
         return true;
       }
@@ -2119,30 +2993,54 @@ export function mountApp(
 
   document.body.classList.toggle(CURSOR_HIDDEN_CLASS, isCoarsePointer());
 
-  placeInitialLevel: {
-    if (tryRestoreAutosave()) {
-      break placeInitialLevel;
-    }
-    const initial =
-      bundledInfos.find((info) => info.bundled.id === options.initialLevelId) ?? bundledInfos[0];
-    if (initial === undefined) {
-      setError('No bundled levels are available.');
+  if (directGameStart) {
+    placeInitialLevel: {
+      if (restoreAutosave()) {
+        break placeInitialLevel;
+      }
+      const initial =
+        bundledInfos.find((info) => info.bundled.id === options.initialLevelId) ?? bundledInfos[0];
+      if (initial === undefined) {
+        setError('No bundled levels are available.');
+        render(false);
+        break placeInitialLevel;
+      }
+      loadLevelObject(initial.level, initial.bundled.id, initial.rating, initial.bundled.name);
+      screen = { kind: 'game' };
       render(false);
-      break placeInitialLevel;
     }
-    loadLevelObject(initial.level, initial.bundled.id, initial.rating, initial.bundled.name);
+  } else {
+    screen = { kind: 'main-menu' };
     render(false);
   }
+
+  void loadImportedPacks()
+    .then((packs) => {
+      let changed = false;
+      for (const pack of packs) {
+        if (loadedPacks.some((loaded) => loaded.pack.id === pack.id)) continue;
+        loadedPacks = [...loadedPacks, { pack, source: 'imported' }];
+        changed = true;
+      }
+      if (changed && (screen.kind === 'packs' || screen.kind === 'main-menu')) {
+        render(false);
+      }
+    })
+    .catch(() => undefined);
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       if (overlay.kind !== 'none') {
         event.preventDefault();
         closeOverlay();
+      } else if (!directGameStart && screen.kind !== 'main-menu') {
+        event.preventDefault();
+        navigateBack();
       }
       return;
     }
     if (overlay.kind !== 'none') return;
+    if (screen.kind !== 'game') return;
     const target = event.target;
     if (
       target instanceof Element &&
@@ -2221,7 +3119,7 @@ export function mountApp(
       closeOverlay();
       return true;
     }
-    return false;
+    return navigateBack();
   };
 
   window.knotdokuNativeSaveResult = (saved: boolean): void => {
@@ -2235,10 +3133,21 @@ export function mountApp(
   };
 
   window.knotdokuNativeOpenResult = (text: string, name: string): void => {
+    const action = pendingNativeAction;
+    pendingNativeAction = undefined;
+    if (action === 'import-pack') {
+      importPackText(text, name);
+      return;
+    }
+    if (action === 'open-state' || (action === undefined && currentPack !== undefined)) {
+      loadPackSavedState(text);
+      return;
+    }
     loadFromText(text, name);
   };
 
   window.knotdokuNativeOpenError = (message: string): void => {
+    pendingNativeAction = undefined;
     setError(message);
     render(false);
   };

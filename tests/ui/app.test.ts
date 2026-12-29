@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountApp } from '../../src/ui/app';
+import { mountApp as mountAppImpl } from '../../src/ui/app';
 import { bundledLevels } from '../../src/data/bundledLevels';
 import { parseLevel } from '../../src/core/level';
 import { GameSession } from '../../src/ui/session';
 import { createEmptyState } from '../../src/core/model';
 import { solve } from '../../src/core/solver';
 import type { Step } from '../../src/core/solver';
+
+function mountApp(
+  root: HTMLElement,
+  levels: Parameters<typeof mountAppImpl>[1],
+  options: NonNullable<Parameters<typeof mountAppImpl>[2]> = {},
+): void {
+  mountAppImpl(root, levels, { startScreen: 'game', ...options });
+}
 
 const exampleText = readFileSync('levels/example-5.kdoku', 'utf8');
 const d6FixtureText = readFileSync('tests/fixtures/generated-d6-8.kdoku', 'utf8');
