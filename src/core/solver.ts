@@ -247,6 +247,51 @@ function makeUnit(ref: UnitRef): UnitState {
   return { ref, candidates: [], pins: [] };
 }
 
+type AnalysisSlot = 'normal' | 'propagate';
+
+interface AnalysisWorkspace {
+  readonly size: number;
+  readonly rows: UnitState[];
+  readonly columns: UnitState[];
+  readonly colors: UnitState[];
+  readonly units: UnitState[];
+  readonly issues: StateIssue[];
+}
+
+// Normal finds may still be holding an Analysis while a later contradiction
+// finder runs a propagation closure, so give propagations their own reusable
+// workspaces. This avoids per-analysis unit allocation without invalidating
+// outer analyses that D4/D5 finders still read.
+const analysisWorkspaces: Record<AnalysisSlot, AnalysisWorkspace | null> = {
+  normal: null,
+  propagate: null,
+};
+
+function getAnalysisWorkspace(size: number, slot: AnalysisSlot): AnalysisWorkspace {
+  const existing = analysisWorkspaces[slot];
+  if (existing !== null && existing.size === size) {
+    existing.issues.length = 0;
+    for (const unit of existing.units) {
+      unit.candidates.length = 0;
+      unit.pins.length = 0;
+    }
+    return existing;
+  }
+  const rows = Array.from({ length: size }, (_, index) => makeUnit({ type: 'row', index }));
+  const columns = Array.from({ length: size }, (_, index) => makeUnit({ type: 'column', index }));
+  const colors = Array.from({ length: size }, (_, index) => makeUnit({ type: 'color', index }));
+  const workspace: AnalysisWorkspace = {
+    size,
+    rows,
+    columns,
+    colors,
+    units: [...rows, ...columns, ...colors],
+    issues: [],
+  };
+  analysisWorkspaces[slot] = workspace;
+  return workspace;
+}
+
 function unitCells(puzzle: Puzzle, ref: UnitRef): number[] {
   const size = puzzle.size;
   const cells: number[] = [];
@@ -271,7 +316,7 @@ function unitCells(puzzle: Puzzle, ref: UnitRef): number[] {
   return cells;
 }
 
-function buildAnalysis(puzzle: Puzzle, state: BoardState): Analysis {
+function buildAnalysis(puzzle: Puzzle, state: BoardState, slot: AnalysisSlot = 'normal'): Analysis {
   const size = puzzle.size;
   if (state.size !== size) {
     throw new RangeError(`State size ${state.size} does not match puzzle size ${size}`);
@@ -279,10 +324,8 @@ function buildAnalysis(puzzle: Puzzle, state: BoardState): Analysis {
   chargeSolver('analyses');
   chargeSolver('analysisCells', size * size);
 
-  const rows = Array.from({ length: size }, (_, index) => makeUnit({ type: 'row', index }));
-  const columns = Array.from({ length: size }, (_, index) => makeUnit({ type: 'column', index }));
-  const colors = Array.from({ length: size }, (_, index) => makeUnit({ type: 'color', index }));
-  const issues: StateIssue[] = [];
+  const workspace = getAnalysisWorkspace(size, slot);
+  const { rows, columns, colors, issues } = workspace;
   const allPins = new Set<number>();
 
   for (let row = 0; row < size; row += 1) {
@@ -313,7 +356,7 @@ function buildAnalysis(puzzle: Puzzle, state: BoardState): Analysis {
     }
   }
 
-  const units = [...rows, ...columns, ...colors];
+  const units = workspace.units;
   for (const unit of units) {
     if (unit.pins.length > 1) {
       issues.push({
@@ -879,9 +922,9 @@ function propagate(puzzle: Puzzle, initial: BoardState, mode: ClosureMode): Clos
   chargeSolver('propagations');
   let current = initial;
   for (let count = 0; count < 10_000; count += 1) {
-    const analysis = buildAnalysis(puzzle, current);
+    const analysis = buildAnalysis(puzzle, current, 'propagate');
     if (analysis.issues.length > 0) {
-      return { state: current, issues: analysis.issues };
+      return { state: current, issues: analysis.issues.slice() };
     }
     if (analysisIsSolved(analysis)) {
       return { state: current, issues: [] };
@@ -1012,7 +1055,8 @@ function d8Search(
   let sawInconclusive = false;
   let firstContradiction: { state: BoardState; issues: readonly StateIssue[] } | undefined;
 
-  for (const candidate of unit.candidates) {
+  const candidates = unit.candidates.slice();
+  for (const candidate of candidates) {
     const cell = indexToRef(puzzle, candidate);
     const hypothesis = withCell(closure.state, cell.row, cell.column, 'pin');
     const result = d8Search(puzzle, hypothesis, guessesUsed + 1, maxGuesses, budget);
@@ -1164,7 +1208,7 @@ export function findNextStep(
 ): NextStep {
   const analysis = buildAnalysis(puzzle, state);
   if (analysis.issues.length > 0) {
-    return { kind: 'contradiction', issues: analysis.issues };
+    return { kind: 'contradiction', issues: analysis.issues.slice() };
   }
   if (analysisIsSolved(analysis)) {
     return { kind: 'solved' };
