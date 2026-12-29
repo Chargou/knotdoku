@@ -136,6 +136,37 @@ describe('GameSession', () => {
     expect(session.state.cells[2]).toBe('unknown');
   });
 
+  it('erases matching marks along a drag stroke as one undo step', () => {
+    const session = exampleSession();
+    session.setMode('cross');
+    expect(session.apply(0, 0)).toBe(true);
+    expect(session.apply(0, 1)).toBe(true);
+    expect(session.apply(0, 2)).toBe(true);
+    session.setMode('place');
+    expect(session.apply(1, 0)).toBe(true);
+
+    session.setMode('cross');
+    session.beginStroke();
+    expect(session.paintStroke(0, 0).changed).toBe(true);
+    expect(session.paintStroke(0, 1).changed).toBe(true);
+    expect(session.paintStroke(0, 2).changed).toBe(true);
+    // Erase strokes leave empty cells and the opposite mark type untouched.
+    expect(session.paintStroke(0, 3).changed).toBe(false);
+    expect(session.paintStroke(1, 0).changed).toBe(false);
+    expect(session.endStroke()).toBe(true);
+
+    expect(session.state.cells[0]).toBe('unknown');
+    expect(session.state.cells[1]).toBe('unknown');
+    expect(session.state.cells[2]).toBe('unknown');
+    expect(session.state.cells[5]).toBe('pin');
+
+    expect(session.undo()).toBe(true);
+    expect(session.state.cells[0]).toBe('crossed');
+    expect(session.state.cells[1]).toBe('crossed');
+    expect(session.state.cells[2]).toBe('crossed');
+    expect(session.state.cells[5]).toBe('pin');
+  });
+
   it('shows the solution and undoes it', () => {
     const session = exampleSession();
     expect(session.showSolution()).toBe(true);

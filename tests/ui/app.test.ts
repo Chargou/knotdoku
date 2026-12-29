@@ -697,6 +697,39 @@ describe('mountApp', () => {
     expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
   });
 
+  it('drag-erases matching marks without touching opposite marks', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    const tap = (row: number, column: number): void => {
+      cellAt(root, row, column).dispatchEvent(touchPointer('pointerdown', 10, 10));
+      cellAt(root, row, column).dispatchEvent(touchPointer('pointerup', 10, 10));
+    };
+
+    buttonByLabel(root, 'Cross').click();
+    for (let column = 0; column < 4; column += 1) {
+      tap(0, column);
+    }
+    buttonByLabel(root, 'Pin').click();
+    tap(1, 0);
+    buttonByLabel(root, 'Cross').click();
+
+    cellAt(root, 0, 0).dispatchEvent(touchPointer('pointerdown', 10, 10));
+    cellAt(root, 0, 3).dispatchEvent(touchPointer('pointermove', 400, 10));
+    cellAt(root, 0, 3).dispatchEvent(touchPointer('pointerup', 400, 10));
+    for (let column = 0; column < 4; column += 1) {
+      expect(cellAt(root, 0, column).querySelector('.cross-icon')).toBeNull();
+    }
+    expect(cellAt(root, 1, 0).querySelector('.pin-icon')).not.toBeNull();
+
+    buttonByLabel(root, 'Undo').click();
+    for (let column = 0; column < 4; column += 1) {
+      expect(cellAt(root, 0, column).querySelector('.cross-icon')).not.toBeNull();
+    }
+    expect(cellAt(root, 1, 0).querySelector('.pin-icon')).not.toBeNull();
+  });
+
   it('applies the alternate action on a long press', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {

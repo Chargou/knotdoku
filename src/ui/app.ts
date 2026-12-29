@@ -1814,6 +1814,12 @@ export function mountApp(
       render(true);
       return;
     }
+    const wantsSolvedActions = currentPack !== undefined && session.solved;
+    const hasSolvedActions = root.querySelector('.solved-actions') !== null;
+    if (wantsSolvedActions !== hasSolvedActions) {
+      render(true);
+      return;
+    }
     renderedBoard.update({
       state: session.state,
       cursor,
@@ -2429,12 +2435,12 @@ export function mountApp(
     const body = createElement('div', 'sheet-body help-body');
     const controls = isTouchDevice()
       ? `
-        <p>Tap a cell to apply the switch's action. Long-press a cell for the other action. Drag across the board to paint the current tool along your finger; existing pins and crosses are left untouched, and one drag undoes as a single step.</p>
+        <p>Tap a cell to apply the switch's action. Long-press a cell for the other action. Drag from an empty cell to paint the current tool along your finger, or drag from a cell already carrying the current mark to erase that mark along the stroke. Other marks are left untouched, and one drag undoes as a single step.</p>
         <p>Use the switch for the default action, the two shortcuts beside the up arrow to place a pin or cross at the cursor, and the D-pad to move.</p>
       `
       : `
         <p>Click a cell to apply the switch's action. Right-click for the other action. Arrow keys or the D-pad move the cursor. <strong>M</strong> swaps pin and cross (or use <strong>1</strong>/<strong>2</strong>).</p>
-        <p>Hold <strong>Space</strong> while moving with the arrow keys to paint a line. Enter applies at the cursor. The shortcuts beside the up arrow place a pin or cross at the cursor.</p>
+        <p>Hold <strong>Space</strong> while moving with the arrow keys to paint a line. Enter applies at the cursor. The shortcuts beside the up arrow place a pin or cross at the cursor. Dragging from an empty cell paints; dragging from a cell carrying the current mark erases that mark along the stroke.</p>
       `;
     body.innerHTML = `
       <h3>Goal</h3>
