@@ -11,6 +11,15 @@ import { validateSolution } from '../core/validation';
 import type { BundledLevel } from '../data/bundledLevels';
 import { analyzeRating, computeSolutionAsync } from './analyze-client';
 import { createBoard } from './board';
+import {
+  DEFAULT_RELEASES_URL,
+  detectClientPlatform,
+  loadDownloadManifest,
+  platformLabel,
+  selectRecommendedAsset,
+  sortAssetsForDisplay,
+} from './downloads';
+import type { DownloadManifest } from './downloads';
 import { generateLevel } from './generate-client';
 import type {
   Difficulty,
@@ -107,6 +116,7 @@ type Overlay =
   | { readonly kind: 'load' }
   | { readonly kind: 'settings' }
   | { readonly kind: 'help' }
+  | { readonly kind: 'download' }
   | {
       readonly kind: 'confirm';
       readonly title: string;
@@ -440,6 +450,8 @@ export function mountApp(
   let renderedBoard: ReturnType<typeof createBoard> | undefined;
   let wasSolved = false;
   let lastGestureAt = 0;
+  let downloadManifest: DownloadManifest | undefined;
+  let downloadManifestLoading = false;
 
   const clearTransient = (): void => {
     errorMessage = null;
@@ -1113,9 +1125,24 @@ export function mountApp(
       generation.attempt > 0 ? `Attempt ${generation.attempt} · ${seconds}s` : 'Starting…';
   };
 
+  const ensureDownloadManifest = (): void => {
+    if (downloadManifest !== undefined || downloadManifestLoading) return;
+    downloadManifestLoading = true;
+    void loadDownloadManifest().then((manifest) => {
+      downloadManifest = manifest;
+      downloadManifestLoading = false;
+      if (overlay.kind === 'download') {
+        render(false);
+      }
+    });
+  };
+
   const openOverlay = (next: Overlay): void => {
     spaceHeld = false;
     overlay = next;
+    if (next.kind === 'download') {
+      ensureDownloadManifest();
+    }
     render(false);
   };
 
@@ -1413,6 +1440,11 @@ export function mountApp(
       menuItem('load', 'Load…', () => openOverlay({ kind: 'load' })),
       menuItem('save', 'Save…', saveGame),
       menuItem('share', 'Share…', shareGame),
+    );
+    if (!isTauri() && nativeBridge() === undefined) {
+      list.append(menuItem('download', 'Download…', () => openOverlay({ kind: 'download' })));
+    }
+    list.append(
       menuItem('settings', 'Settings', () => openOverlay({ kind: 'settings' })),
       menuItem('help', 'How to play', () => openOverlay({ kind: 'help' })),
     );
@@ -1839,6 +1871,8 @@ export function mountApp(
       <p>Auto-apply is off by default. When enabled it runs once on a newly loaded puzzle and then after each move. D0/trivial is the recommended setting; higher tiers may reveal too much. The crossings-only option never places pins: when a pin is forced it leaves it for you and keeps applying the crossings that do not depend on it. Undo reverts the move and the whole auto-applied batch together.</p>
       <h3>Saving and sharing</h3>
       <p>Save downloads a game bundle; Load opens a .kdoku level or a saved bundle. Share sends the level text. In the Android app, Save and Load use the system file picker, Share opens the share sheet, and clipboard paste is also available.</p>
+      <h3>Install and offline play</h3>
+      <p>In a web browser, use your browser’s install or Add to Home Screen option to keep Knotdoku handy and play offline. Desktop apps are available from the Download menu where offered.</p>
     `;
     sheet.append(body);
     overlayRoot.append(scrim, sheet);
@@ -1904,6 +1938,122 @@ export function mountApp(
     return overlayRoot;
   };
 
+  const renderDownload = (): HTMLElement => {
+    const overlayRoot = createElement('div', 'overlay');
+    overlayRoot.dataset['overlay'] = 'download';
+    const scrim = createElement('div', 'scrim');
+    scrim.addEventListener('click', closeOverlay);
+    const sheet = createElement('section', 'sheet download-sheet');
+    sheet.append(sheetHeader('Download Knotdoku'));
+    const body = createElement('div', 'sheet-body');
+    const externalLink = (className: string, url: string, label: string): HTMLAnchorElement => {
+      const anchor = createElement('a', className, label);
+      anchor.href = url;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      return anchor;
+    };
+
+    if (downloadManifest === undefined) {
+      body.append(createElement('p', 'sheet-note', 'Checking the latest release…'));
+    } else {
+      const manifest = downloadManifest;
+      const detected = detectClientPlatform();
+      const recommended = selectRecommendedAsset(manifest, detected);
+      if (manifest.version !== null) {
+        body.append(
+          createElement(
+            'p',
+            'sheet-note download-version',
+            `Latest release: v${manifest.version}${manifest.prerelease ? ' (pre-release)' : ''}`,
+          ),
+        );
+      }
+
+      if (detected.platform === 'ios') {
+        body.append(
+          createElement(
+            'p',
+            'download-note',
+            'On iPhone and iPad, add Knotdoku to your Home Screen from Safari’s Share menu to play offline. No download is needed.',
+          ),
+        );
+      } else if (detected.platform === 'macos' && recommended === undefined) {
+        body.append(
+          createElement(
+            'p',
+            'download-note',
+            'A macOS build is not available yet. You can keep using this web version or choose another platform below.',
+          ),
+        );
+      }
+
+      if (recommended !== undefined) {
+        body.append(
+          externalLink(
+            'primary-button download-primary',
+            recommended.url,
+            `Download for ${platformLabel(detected.platform)}`,
+          ),
+        );
+        body.append(
+          createElement(
+            'p',
+            'sheet-note download-detail',
+            `${recommended.label}${manifest.version === null ? '' : ` · v${manifest.version}`}`,
+          ),
+        );
+      } else if (detected.platform !== 'ios' && manifest.assets.length === 0) {
+        body.append(
+          createElement(
+            'p',
+            'sheet-note',
+            'No downloadable release is available yet. Check GitHub releases for updates.',
+          ),
+        );
+      } else if (detected.platform !== 'ios' && detected.platform !== 'macos') {
+        body.append(
+          createElement('p', 'sheet-note', 'Choose the download matching your platform below.'),
+        );
+      }
+
+      if (manifest.assets.length > 0) {
+        const more = button('secondary-button download-more', 'More platforms…', () => undefined);
+        const assetList = createElement('div', 'download-list');
+        assetList.hidden = true;
+        for (const asset of sortAssetsForDisplay(manifest.assets)) {
+          const option = externalLink('download-option', asset.url, '');
+          option.append(
+            createElement('span', 'download-option-label', asset.label),
+            createElement('span', 'download-option-name', asset.name),
+          );
+          assetList.append(option);
+        }
+        more.setAttribute('aria-expanded', 'false');
+        more.addEventListener('click', () => {
+          assetList.hidden = !assetList.hidden;
+          more.textContent = assetList.hidden ? 'More platforms…' : 'Hide platforms';
+          more.setAttribute('aria-expanded', String(!assetList.hidden));
+        });
+        body.append(more, assetList);
+      }
+
+      const footer = createElement('div', 'download-footer');
+      const releaseUrl = manifest.releaseUrl || DEFAULT_RELEASES_URL;
+      footer.append(externalLink('download-footer-link', releaseUrl, 'All releases on GitHub'));
+      if (manifest.checksumsUrl !== undefined) {
+        footer.append(
+          externalLink('download-footer-link', manifest.checksumsUrl, 'SHA-256 checksums'),
+        );
+      }
+      body.append(footer);
+    }
+
+    sheet.append(body);
+    overlayRoot.append(scrim, sheet);
+    return overlayRoot;
+  };
+
   const renderOverlay = (): HTMLElement | null => {
     switch (overlay.kind) {
       case 'none':
@@ -1918,6 +2068,8 @@ export function mountApp(
         return renderSettings();
       case 'help':
         return renderHelp();
+      case 'download':
+        return renderDownload();
       case 'confirm':
         return renderConfirm(overlay);
       case 'generating':
@@ -1935,7 +2087,7 @@ export function mountApp(
 
     if (overlayElement !== null) {
       const focusable = overlayElement.querySelector<HTMLElement>(
-        'button, select, input, [tabindex="0"]',
+        'button, select, input, a[href], [tabindex="0"]',
       );
       focusable?.focus();
     } else if (focusBoard) {

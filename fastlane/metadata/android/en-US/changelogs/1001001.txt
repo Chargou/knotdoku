@@ -1,0 +1,7 @@
+Knotdoku 1.1.1
+- Installable offline PWA for GitHub Pages with a Download menu for desktop
+  and Android releases.
+- Requested generation continues until found or cancelled; custom sizes >=5.
+- Review fixes: save hash checks, drag-over-pin protection, deterministic
+  explicit-seed resume, keyboard focus navigation, async rating/solution
+  analysis, and Android/desktop hardening.

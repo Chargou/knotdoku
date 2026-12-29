@@ -22,6 +22,7 @@ export const ICONS = {
   save: `<svg ${SVG_ATTRIBUTES}><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>`,
   share: `<svg ${SVG_ATTRIBUTES}><circle cx="6" cy="12" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 11l8-4M8 13l8 4"/></svg>`,
   settings: `<svg ${SVG_ATTRIBUTES}><circle cx="12" cy="12" r="3"/><path d="M12 2.8v3M12 18.2v3M4.2 7l2.6 1.5M17.2 15.5l2.6 1.5M4.2 17l2.6-1.5M17.2 8.5l2.6-1.5"/></svg>`,
+  download: `<svg ${SVG_ATTRIBUTES}><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/></svg>`,
   close: `<svg ${SVG_ATTRIBUTES}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
 } as const;
 

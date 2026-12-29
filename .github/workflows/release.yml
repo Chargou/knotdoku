@@ -1,0 +1,159 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release (e.g. v1.1.1)
+        required: true
+        type: string
+      prerelease_override:
+        description: Override release.json prerelease setting
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Validate release metadata
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate versions, changelog, and release.json
+        id: meta
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          PRERELEASE_OVERRIDE: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease_override || 'auto' }}
+        run: npx tsx scripts/release-preflight.ts "$TAG" release-notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+
+  build:
+    name: Build release assets
+    needs: preflight
+    uses: ./.github/workflows/build-platforms.yml
+    with:
+      ref: ${{ needs.preflight.outputs.tag }}
+      require_signed_android: true
+    secrets: inherit
+
+  publish:
+    name: Publish GitHub Release
+    needs: [preflight, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: knotdoku-linux
+          path: raw/linux
+      - uses: actions/download-artifact@v4
+        with:
+          name: knotdoku-windows
+          path: raw/windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: knotdoku-android
+          path: raw/android
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes
+      - name: Stage named release assets and checksums
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          find_one() {
+            local root="$1"
+            local pattern="$2"
+            local label="$3"
+            mapfile -t matches < <(find "$root" -type f -name "$pattern" | sort)
+            if [ "${#matches[@]}" -ne 1 ]; then
+              echo "Expected exactly one $label asset matching '$pattern' under $root; found ${#matches[@]}." >&2
+              exit 1
+            fi
+            echo "${matches[0]}"
+          }
+          cp "$(find_one raw/linux '*.AppImage' 'Linux AppImage')" \
+            "release-assets/Knotdoku-${VERSION}-linux-x86_64.AppImage"
+          cp "$(find_one raw/linux '*.deb' 'Linux deb')" \
+            "release-assets/Knotdoku-${VERSION}-linux-amd64.deb"
+          cp "$(find_one raw/linux '*.rpm' 'Linux rpm')" \
+            "release-assets/Knotdoku-${VERSION}-linux-x86_64.rpm"
+          cp "$(find_one raw/windows '*.exe' 'Windows installer')" \
+            "release-assets/Knotdoku-${VERSION}-windows-x64-setup.exe"
+          cp "$(find_one raw/windows '*.msi' 'Windows MSI')" \
+            "release-assets/Knotdoku-${VERSION}-windows-x64.msi"
+          release_apk=""
+          while IFS= read -r apk; do
+            if [[ "$apk" == *release*.apk ]]; then
+              release_apk="$apk"
+              if [[ "$apk" == *universal* ]]; then
+                break
+              fi
+            fi
+          done < <(find raw/android -type f -name '*.apk' | sort)
+          if [ -z "$release_apk" ]; then
+            echo "No signed release APK was found in the Android artifact." >&2
+            exit 1
+          fi
+          cp "$release_apk" "release-assets/Knotdoku-${VERSION}-android-arm64.apk"
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
+          ls -lh release-assets
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+          PRERELEASE: ${{ needs.preflight.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          title="Knotdoku ${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$title" --notes-file release-notes/release-notes.md
+            if [ "$PRERELEASE" = "true" ]; then
+              gh release edit "$TAG" --prerelease
+            else
+              gh release edit "$TAG" --prerelease=false
+            fi
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            args=(release create "$TAG" --title "$title" --notes-file release-notes/release-notes.md --verify-tag release-assets/*)
+            if [ "$PRERELEASE" = "true" ]; then
+              args+=(--prerelease)
+            fi
+            gh "${args[@]}"
+          fi
+      - name: Trigger GitHub Pages deploy
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages.yml --ref "${{ github.event.repository.default_branch }}"

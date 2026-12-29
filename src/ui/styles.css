@@ -1008,6 +1008,77 @@ body.cursor-hidden .cell.selected {
   color: var(--icon);
 }
 
+.download-sheet .download-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 4px 0 8px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.download-note {
+  margin: 0 0 12px;
+  color: var(--icon);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.download-detail {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.download-more {
+  width: 100%;
+  margin: 6px 0 10px;
+}
+
+.download-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.download-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--icon);
+  text-decoration: none;
+}
+
+.download-option:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.download-option-label {
+  font-size: 13px;
+}
+
+.download-option-name {
+  color: var(--muted);
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+
+.download-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.download-footer-link {
+  color: var(--accent);
+}
+
 .toggle-row {
   display: flex;
   align-items: center;

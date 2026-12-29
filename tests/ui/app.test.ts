@@ -736,6 +736,85 @@ describe('mountApp', () => {
     }
   });
 
+  it('shows a Download menu on web builds with detected and alternative platforms', async () => {
+    const originalFetch = globalThis.fetch;
+    const manifest = {
+      version: '1.1.1',
+      tag: 'v1.1.1',
+      releaseUrl: 'https://github.com/Chargou/knotdoku/releases/tag/v1.1.1',
+      prerelease: true,
+      assets: [
+        {
+          platform: 'windows',
+          architecture: 'x64',
+          format: 'exe',
+          label: 'Windows installer (.exe)',
+          name: 'Knotdoku-1.1.1-windows-x64-setup.exe',
+          url: 'https://example.test/windows.exe',
+        },
+        {
+          platform: 'linux',
+          architecture: 'x64',
+          format: 'AppImage',
+          label: 'Linux AppImage (x86_64)',
+          name: 'Knotdoku-1.1.1-linux-x86_64.AppImage',
+          url: 'https://example.test/linux.AppImage',
+        },
+      ],
+    };
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => manifest,
+    }) as unknown as typeof fetch;
+    Object.defineProperty(window.navigator, 'userAgent', {
+      value: 'Mozilla/5.0 (X11; Linux x86_64)',
+      configurable: true,
+    });
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+      openMenu(root);
+      const download = buttonByText(root, 'Download…');
+      download.click();
+      expect(root.querySelector<HTMLElement>('.overlay')?.dataset.overlay).toBe('download');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(root.querySelector('.download-version')?.textContent).toContain(
+        'v1.1.1 (pre-release)',
+      );
+      const primary = root.querySelector<HTMLAnchorElement>('.download-primary');
+      expect(primary?.textContent).toBe('Download for Linux');
+      expect(primary?.getAttribute('href')).toBe('https://example.test/linux.AppImage');
+      const more = root.querySelector<HTMLButtonElement>('.download-more');
+      expect(more).not.toBeNull();
+      expect(root.querySelector<HTMLElement>('.download-list')?.hidden).toBe(true);
+      more?.click();
+      expect(root.querySelector<HTMLElement>('.download-list')?.hidden).toBe(false);
+      expect(root.querySelectorAll('.download-option')).toHaveLength(2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('hides the Download menu inside the native apps', () => {
+    const bridge = { saveText: vi.fn(), openText: vi.fn(), shareText: vi.fn() };
+    window.KnotdokuNative = bridge;
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+      openMenu(root);
+      const labels = [...root.querySelectorAll<HTMLButtonElement>('.menu-item')].map((button) =>
+        button.textContent?.trim(),
+      );
+      expect(labels).not.toContain('Download…');
+    } finally {
+      delete window.KnotdokuNative;
+    }
+  });
+
   it('reports native save results', () => {
     const root = document.createElement('div');
     document.body.append(root);

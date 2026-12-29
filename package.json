@@ -1,6 +1,6 @@
 {
   "name": "knotdoku",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Knotdoku \u2014 a minimalist deduction puzzle",
@@ -39,7 +39,9 @@
     "android:build": "tsx scripts/android-build.ts",
     "android:build:debug": "tauri android build --debug --apk",
     "build:all": "bash scripts/build-all.sh",
-    "android:build:unsigned": "tsx scripts/android-build.ts --unsigned"
+    "android:build:unsigned": "tsx scripts/android-build.ts --unsigned",
+    "release:preflight": "tsx scripts/release-preflight.ts",
+    "pages:manifest": "tsx scripts/generate-downloads-manifest.ts public/downloads.json"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
