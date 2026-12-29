@@ -3,7 +3,7 @@ import type { Puzzle } from './model';
 import { solveExhaustiveFast } from './exhaustive';
 import type { UniquenessStatus } from './exhaustive';
 import { solve } from './solver';
-import type { SolverTier, Step } from './solver';
+import type { SolverTier, SolverWork, Step } from './solver';
 
 export const RATING_VERSION = 1;
 
@@ -23,6 +23,7 @@ export interface RatingResult {
 export interface RatingOptions {
   readonly assumeUnique?: boolean;
   readonly maxNodes?: number;
+  readonly work?: SolverWork;
 }
 
 function highestNumericTier(steps: readonly Step[]): SolverTier {
@@ -75,6 +76,7 @@ export function rate(puzzle: Puzzle, options: RatingOptions = {}): RatingResult 
   const result = solve(puzzle, createEmptyState(puzzle.size), {
     maxTier: 8,
     maxD8Depth: 2,
+    ...(options.work === undefined ? {} : { work: options.work }),
   });
 
   if (result.status === 'solved') {

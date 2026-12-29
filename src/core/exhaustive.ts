@@ -56,6 +56,33 @@ export function solveExhaustiveFast(
   const cap = Math.min(requested, 16);
   const colorBase = 1 << size;
   const stateStride = size + 1;
+  const allColumns = colorBase - 1;
+  const colorBits = new Int32Array(size * size);
+  for (let row = 0; row < size; row += 1) {
+    const colorRow = puzzle.colors[row];
+    if (colorRow === undefined) {
+      throw new RangeError(`Missing color row ${row}`);
+    }
+    for (let column = 0; column < size; column += 1) {
+      const color = colorRow[column];
+      if (color === undefined || !Number.isInteger(color) || color < 0 || color >= size) {
+        throw new RangeError(`Invalid color at (${row}, ${column})`);
+      }
+      colorBits[row * size + column] = 1 << color;
+    }
+  }
+  // Indexed by lastColumn + 2: -2 (none) and -1 use all columns; afterwards
+  // exclude the previous column and its neighbours.
+  const allowedColumns = new Int32Array(size + 2);
+  allowedColumns[0] = allColumns;
+  allowedColumns[1] = allColumns;
+  for (let column = 0; column < size; column += 1) {
+    let mask = allColumns;
+    if (column > 0) mask &= ~(1 << (column - 1));
+    mask &= ~(1 << column);
+    if (column + 1 < size) mask &= ~(1 << (column + 1));
+    allowedColumns[column + 2] = mask;
+  }
   const memo = new Map<number, number>();
   let nodes = 0;
   let aborted = false;
@@ -79,24 +106,15 @@ export function solveExhaustiveFast(
       return cached;
     }
 
-    const colorRow = puzzle.colors[row];
-    if (colorRow === undefined) {
-      throw new RangeError(`Missing color row ${row}`);
-    }
+    const allowed = (allowedColumns[lastColumn + 2] ?? allColumns) & ~usedColumns;
+    const rowOffset = row * size;
+    let remaining = allowed;
     let total = 0;
-    for (let column = 0; column < size; column += 1) {
-      const columnBit = 1 << column;
-      if ((usedColumns & columnBit) !== 0) {
-        continue;
-      }
-      if (row > 0 && Math.abs(column - lastColumn) <= 1) {
-        continue;
-      }
-      const color = colorRow[column];
-      if (color === undefined || !Number.isInteger(color) || color < 0 || color >= size) {
-        throw new RangeError(`Invalid color at (${row}, ${column})`);
-      }
-      const colorBit = 1 << color;
+    while (remaining !== 0) {
+      const columnBit = remaining & -remaining;
+      remaining ^= columnBit;
+      const column = 31 - Math.clz32(columnBit);
+      const colorBit = colorBits[rowOffset + column]!;
       if ((usedColors & colorBit) !== 0) {
         continue;
       }
@@ -131,17 +149,14 @@ export function solveExhaustiveFast(
       solutions.push(prefix.slice());
       return;
     }
-    const colorRow = puzzle.colors[row];
-    if (colorRow === undefined) {
-      throw new RangeError(`Missing color row ${row}`);
-    }
-    for (let column = 0; column < size; column += 1) {
-      const columnBit = 1 << column;
-      if ((usedColumns & columnBit) !== 0) continue;
-      if (row > 0 && Math.abs(column - lastColumn) <= 1) continue;
-      const color = colorRow[column];
-      if (color === undefined) continue;
-      const colorBit = 1 << color;
+    const allowed = (allowedColumns[lastColumn + 2] ?? allColumns) & ~usedColumns;
+    const rowOffset = row * size;
+    let remaining = allowed;
+    while (remaining !== 0) {
+      const columnBit = remaining & -remaining;
+      remaining ^= columnBit;
+      const column = 31 - Math.clz32(columnBit);
+      const colorBit = colorBits[rowOffset + column]!;
       if ((usedColors & colorBit) !== 0) continue;
       const nextColumns = usedColumns | columnBit;
       const nextColors = usedColors | colorBit;

@@ -4,11 +4,14 @@ import { solveExhaustiveFast } from './exhaustive';
 import type { UniquenessStatus } from './exhaustive';
 import { rate, ratingScore } from './rating';
 import type { RatingResult } from './rating';
-import { solve } from './solver';
-import type { SolverTier } from './solver';
+import { createSolverWork, solve } from './solver';
+import type { SolverTier, SolverWork } from './solver';
 
 export type GrowthMode = 'uniform' | 'varied' | 'extreme';
 export type TargetedSeedMode = 'connected' | 'wavy' | 'sprawl' | 'maze' | 'path' | 'spiral';
+
+export type GeneratorPhase = 'seed' | 'repair' | 'oracle' | 'solver' | 'rating';
+export type PhaseProfiler = (phase: GeneratorPhase, elapsedMs: number) => void;
 
 export interface GeneratorOptions {
   readonly size: number;
@@ -19,6 +22,8 @@ export interface GeneratorOptions {
   readonly rateResult?: boolean;
   /** Deterministic work budget for one generation seed (optional). */
   readonly maxWork?: number;
+  /** Optional wall-clock phase observer for benchmarks (never affects generation). */
+  readonly profile?: PhaseProfiler;
 }
 
 export interface TargetedGeneratorOptions extends GeneratorOptions {
@@ -40,6 +45,19 @@ export interface RatedGeneratorOptions extends TargetedGeneratorOptions {
 
 export type GeneratorStatus = 'found' | 'failed' | 'unsupported';
 
+export interface WorkBreakdown {
+  oracleNodes: number;
+  oracleCalls: number;
+  solverAnalyses: number;
+  solverAnalysisCells: number;
+  solverPropagations: number;
+  solverHypotheses: number;
+  solverClusterMasks: number;
+  solverD8Nodes: number;
+  solverSteps: number;
+  solverCalls: number;
+}
+
 export interface GeneratorMetrics {
   readonly attempts: number;
   readonly moves: number;
@@ -48,22 +66,82 @@ export interface GeneratorMetrics {
   readonly finalRainbow: number;
   readonly oracleNodes?: number;
   readonly work?: number;
+  readonly workBreakdown?: WorkBreakdown;
 }
 
 interface WorkCounter {
   readonly limit: number | undefined;
   used: number;
   exceeded: boolean;
+  breakdown: WorkBreakdown;
+}
+
+function emptyBreakdown(): WorkBreakdown {
+  return {
+    oracleNodes: 0,
+    oracleCalls: 0,
+    solverAnalyses: 0,
+    solverAnalysisCells: 0,
+    solverPropagations: 0,
+    solverHypotheses: 0,
+    solverClusterMasks: 0,
+    solverD8Nodes: 0,
+    solverSteps: 0,
+    solverCalls: 0,
+  };
+}
+
+function snapshotBreakdown(work: WorkCounter): WorkBreakdown {
+  return { ...work.breakdown };
 }
 
 function createWork(limit?: number): WorkCounter {
-  return { limit, used: 0, exceeded: false };
+  return { limit, used: 0, exceeded: false, breakdown: emptyBreakdown() };
 }
 
-function chargeWork(work: WorkCounter, units: number): void {
-  work.used += Math.max(0, units);
+// Operational weights calibrated from baseline wall-time profiles so solver
+// work is charged alongside oracle work instead of being effectively free.
+export const WORK_WEIGHTS: Readonly<Record<keyof WorkBreakdown, number>> = {
+  oracleNodes: 1,
+  oracleCalls: 1,
+  solverAnalyses: 2,
+  solverAnalysisCells: 0.75,
+  solverPropagations: 1,
+  solverHypotheses: 1,
+  solverClusterMasks: 1.5,
+  solverD8Nodes: 1,
+  solverSteps: 1,
+  solverCalls: 1,
+};
+
+function addWork(work: WorkCounter, field: keyof WorkBreakdown, units: number): void {
+  const value = Math.max(0, units);
+  if (value === 0) return;
+  work.breakdown[field] += value;
+  work.used += value * WORK_WEIGHTS[field];
   if (work.limit !== undefined && work.used > work.limit) {
     work.exceeded = true;
+  }
+}
+
+function mergeSolverWork(work: WorkCounter, solverWork: SolverWork): void {
+  addWork(work, 'solverAnalyses', solverWork.analyses);
+  addWork(work, 'solverAnalysisCells', solverWork.analysisCells);
+  addWork(work, 'solverPropagations', solverWork.propagations);
+  addWork(work, 'solverHypotheses', solverWork.hypotheses);
+  addWork(work, 'solverClusterMasks', solverWork.clusterMasks);
+  addWork(work, 'solverD8Nodes', solverWork.d8Nodes);
+}
+
+function timePhase<T>(profile: PhaseProfiler | undefined, phase: GeneratorPhase, run: () => T): T {
+  if (profile === undefined) {
+    return run();
+  }
+  const started = performance.now();
+  try {
+    return run();
+  } finally {
+    profile(phase, performance.now() - started);
   }
 }
 
@@ -108,9 +186,14 @@ export function deriveSeed(base: number, ...parts: number[]): number {
   return value >>> 0;
 }
 
-function rateWithWork(puzzle: Puzzle, work: WorkCounter): RatingResult {
-  const rating = rate(puzzle, { assumeUnique: true });
-  chargeWork(work, 1 + rating.steps.length);
+function rateWithWork(puzzle: Puzzle, work: WorkCounter, profile?: PhaseProfiler): RatingResult {
+  const solverWork = createSolverWork();
+  const rating = timePhase(profile, 'rating', () =>
+    rate(puzzle, { assumeUnique: true, work: solverWork }),
+  );
+  mergeSolverWork(work, solverWork);
+  addWork(work, 'solverSteps', rating.steps.length);
+  addWork(work, 'solverCalls', 1);
   return rating;
 }
 
@@ -218,6 +301,92 @@ function sourceConnected(
     }
   }
   return visited.size === cells.length;
+}
+
+function removableCells(colors: readonly (readonly number[])[], size: number): Uint8Array {
+  const total = size * size;
+  const removable = new Uint8Array(total);
+  const cellsByColor: number[][] = Array.from({ length: size }, () => []);
+  for (let row = 0; row < size; row += 1) {
+    for (let column = 0; column < size; column += 1) {
+      const color = colors[row]?.[column];
+      if (color !== undefined && color >= 0 && color < size) {
+        cellsByColor[color]!.push(row * size + column);
+      }
+    }
+  }
+
+  for (let color = 0; color < size; color += 1) {
+    const cells = cellsByColor[color];
+    if (cells === undefined || cells.length === 0) {
+      continue;
+    }
+    if (cells.length <= 2) {
+      for (const cell of cells) removable[cell] = 1;
+      continue;
+    }
+
+    const disc = new Int32Array(total).fill(-1);
+    const low = new Int32Array(total);
+    const articulation = new Uint8Array(total);
+    const components: number[][] = [];
+    let time = 0;
+
+    const visit = (cell: number, parent: number, component: number[]): void => {
+      disc[cell] = time;
+      low[cell] = time;
+      time += 1;
+      component.push(cell);
+      let children = 0;
+      const row = Math.floor(cell / size);
+      const column = cell % size;
+      const neighbours: number[] = [];
+      if (row > 0) neighbours.push((row - 1) * size + column);
+      if (row + 1 < size) neighbours.push((row + 1) * size + column);
+      if (column > 0) neighbours.push(row * size + column - 1);
+      if (column + 1 < size) neighbours.push(row * size + column + 1);
+      for (const neighbour of neighbours) {
+        if (colors[Math.floor(neighbour / size)]?.[neighbour % size] !== color) {
+          continue;
+        }
+        if (disc[neighbour] === -1) {
+          children += 1;
+          visit(neighbour, cell, component);
+          const childLow = low[neighbour] ?? 0;
+          if (childLow < (low[cell] ?? 0)) low[cell] = childLow;
+          if (parent !== -1 && childLow >= (disc[cell] ?? 0)) {
+            articulation[cell] = 1;
+          }
+        } else if (neighbour !== parent) {
+          const neighbourDisc = disc[neighbour] ?? 0;
+          if (neighbourDisc < (low[cell] ?? 0)) low[cell] = neighbourDisc;
+        }
+      }
+      if (parent === -1 && children > 1) {
+        articulation[cell] = 1;
+      }
+    };
+
+    for (const cell of cells) {
+      if (disc[cell] === -1) {
+        const component: number[] = [];
+        components.push(component);
+        visit(cell, -1, component);
+      }
+    }
+    if (components.length === 1) {
+      for (const cell of cells) {
+        removable[cell] = articulation[cell] === 1 ? 0 : 1;
+      }
+    } else if (components.length === 2) {
+      for (const component of components) {
+        if (component.length === 1 && component[0] !== undefined) {
+          removable[component[0]] = 1;
+        }
+      }
+    }
+  }
+  return removable;
 }
 
 function indexPlacements(
@@ -982,15 +1151,6 @@ interface TargetedMove {
   readonly color: number;
 }
 
-function sourceColorsAfterRemoval(
-  colors: readonly (readonly number[])[],
-  size: number,
-  row: number,
-  column: number,
-): boolean {
-  return sourceConnected(colors, size, row, column);
-}
-
 function findTargetedMove(
   colors: readonly (readonly number[])[],
   size: number,
@@ -998,49 +1158,74 @@ function findTargetedMove(
   stars: ReadonlySet<number>,
   rng: Rng,
 ): TargetedMove | undefined {
-  const candidates: TargetedMove[] = [];
+  const removable = removableCells(colors, size);
+  const coverage = new Map<number, number>();
   for (const alternative of alternatives) {
     for (let row = 0; row < size; row += 1) {
       const column = alternative[row];
-      if (column === undefined || stars.has(row * size + column)) {
-        continue;
+      if (column === undefined) continue;
+      const index = row * size + column;
+      if (!stars.has(index)) {
+        coverage.set(index, (coverage.get(index) ?? 0) + 1);
+      }
+    }
+  }
+
+  const collectCandidates = (
+    onlyAlternativeCells: boolean,
+  ): { move: TargetedMove; score: number }[] => {
+    const candidates: { move: TargetedMove; score: number }[] = [];
+    const visitCell = (row: number, column: number): void => {
+      const index = row * size + column;
+      if (stars.has(index) || removable[index] !== 1) {
+        return;
       }
       const fromColor = colors[row]?.[column];
-      if (fromColor === undefined || !sourceColorsAfterRemoval(colors, size, row, column)) {
-        continue;
+      if (fromColor === undefined) {
+        return;
       }
+      const score = coverage.get(index) ?? 0;
       for (const neighbour of orthogonalNeighbours(size, row, column)) {
         const nr = Math.floor(neighbour / size);
         const nc = neighbour % size;
         const toColor = colors[nr]?.[nc];
         if (toColor !== undefined && toColor !== fromColor) {
-          candidates.push({ row, column, color: toColor });
+          candidates.push({ move: { row, column, color: toColor }, score });
+        }
+      }
+    };
+
+    if (onlyAlternativeCells) {
+      for (const alternative of alternatives) {
+        for (let row = 0; row < size; row += 1) {
+          const column = alternative[row];
+          if (column !== undefined) visitCell(row, column);
+        }
+      }
+    } else {
+      for (let row = 0; row < size; row += 1) {
+        for (let column = 0; column < size; column += 1) {
+          visitCell(row, column);
         }
       }
     }
+    return candidates;
+  };
+
+  let candidates = collectCandidates(true);
+  if (candidates.length === 0) {
+    candidates = collectCandidates(false);
   }
   if (candidates.length === 0) {
-    for (let row = 0; row < size; row += 1) {
-      for (let column = 0; column < size; column += 1) {
-        if (stars.has(row * size + column)) {
-          continue;
-        }
-        const fromColor = colors[row]?.[column];
-        if (fromColor === undefined || !sourceColorsAfterRemoval(colors, size, row, column)) {
-          continue;
-        }
-        for (const neighbour of orthogonalNeighbours(size, row, column)) {
-          const nr = Math.floor(neighbour / size);
-          const nc = neighbour % size;
-          const toColor = colors[nr]?.[nc];
-          if (toColor !== undefined && toColor !== fromColor) {
-            candidates.push({ row, column, color: toColor });
-          }
-        }
-      }
-    }
+    return undefined;
   }
-  return candidates.length === 0 ? undefined : candidates[randomInt(rng, candidates.length)];
+  let bestScore = -1;
+  for (const candidate of candidates) {
+    if (candidate.score > bestScore) bestScore = candidate.score;
+  }
+  const best = candidates.filter((candidate) => candidate.score === bestScore);
+  const chosen = best[randomInt(rng, best.length)];
+  return chosen?.move;
 }
 
 interface TargetedRepairResult {
@@ -1057,6 +1242,7 @@ function repairTargeted(
   maxMoves: number,
   rng: Rng,
   work: WorkCounter,
+  profile?: PhaseProfiler,
 ): TargetedRepairResult {
   const current = colors.map((row) => [...row]);
   const stars = new Set<number>();
@@ -1071,9 +1257,12 @@ function repairTargeted(
   let nodes = 0;
   for (; moves < maxMoves && !work.exceeded; moves += 1) {
     const puzzle: Puzzle = { size, colors: current, connectivity: 'connected4' };
-    const result = solveExhaustiveFast(puzzle, { maxSolutions: 4, maxNodes: 10_000_000 });
+    const result = timePhase(profile, 'oracle', () =>
+      solveExhaustiveFast(puzzle, { maxSolutions: 4, maxNodes: 10_000_000 }),
+    );
     nodes += result.nodes;
-    chargeWork(work, result.nodes + 1);
+    addWork(work, 'oracleNodes', result.nodes);
+    addWork(work, 'oracleCalls', 1);
     if (result.status === 'unique') {
       return { colors: current, status: 'unique', moves, nodes };
     }
@@ -1090,7 +1279,9 @@ function repairTargeted(
     if (alternatives.length === 0) {
       return { colors: current, status: 'multiple', moves, nodes };
     }
-    const move = findTargetedMove(current, size, alternatives, stars, rng);
+    const move = timePhase(profile, 'repair', () =>
+      findTargetedMove(current, size, alternatives, stars, rng),
+    );
     if (move === undefined) {
       return { colors: current, status: 'multiple', moves, nodes };
     }
@@ -1101,10 +1292,14 @@ function repairTargeted(
 }
 
 export function generateTargeted(options: TargetedGeneratorOptions): GeneratorResult {
-  return runTargeted(options, createWork(options.maxWork));
+  return runTargeted(options, createWork(options.maxWork), options.profile);
 }
 
-function runTargeted(options: TargetedGeneratorOptions, work: WorkCounter): GeneratorResult {
+function runTargeted(
+  options: TargetedGeneratorOptions,
+  work: WorkCounter,
+  profile?: PhaseProfiler,
+): GeneratorResult {
   const size = options.size;
   if (!Number.isInteger(size) || size < 5) {
     return {
@@ -1134,15 +1329,16 @@ function runTargeted(options: TargetedGeneratorOptions, work: WorkCounter): Gene
     if (solution === undefined) {
       break;
     }
-    const seed =
+    const seed = timePhase(profile, 'seed', () =>
       seedMode === 'wavy'
         ? growWavySeed(size, solution, rng)
         : seedMode === 'maze'
           ? growMazeSeed(size, solution, rng, growthMode)
           : seedMode === 'path' || seedMode === 'spiral'
             ? growPathSeed(size, solution, rng, seedMode === 'spiral')
-            : growConnectedSeed(size, solution, rng, growthMode, seedMode === 'sprawl');
-    const repaired = repairTargeted(seed, size, solution, maxMoves, rng, work);
+            : growConnectedSeed(size, solution, rng, growthMode, seedMode === 'sprawl'),
+    );
+    const repaired = repairTargeted(seed, size, solution, maxMoves, rng, work, profile);
     moves += repaired.moves;
     nodes += repaired.nodes;
     if (repaired.status !== 'unique') {
@@ -1167,18 +1363,18 @@ function runTargeted(options: TargetedGeneratorOptions, work: WorkCounter): Gene
       oracleNodes: nodes,
     };
     if (options.rateResult === true) {
-      const rating = rateWithWork(puzzle, work);
+      const rating = rateWithWork(puzzle, work, profile);
       return {
         status: 'found',
         level,
         rating,
-        metrics: { ...baseMetrics, work: work.used },
+        metrics: { ...baseMetrics, work: work.used, workBreakdown: snapshotBreakdown(work) },
       };
     }
     return {
       status: 'found',
       level,
-      metrics: { ...baseMetrics, work: work.used },
+      metrics: { ...baseMetrics, work: work.used, workBreakdown: snapshotBreakdown(work) },
     };
   }
 
@@ -1192,6 +1388,7 @@ function runTargeted(options: TargetedGeneratorOptions, work: WorkCounter): Gene
       finalRainbow: 0,
       oracleNodes: nodes,
       work: work.used,
+      workBreakdown: snapshotBreakdown(work),
     },
     reason: work.exceeded
       ? 'work budget exceeded'
@@ -1219,9 +1416,23 @@ interface ClimbMove {
  * candidate that would need a higher tier returns `cap + 0.5` instead, so the
  * climb does not pay for D7/D8 work it is not looking for.
  */
-function searchScore(puzzle: Puzzle, cap: SolverTier, work: WorkCounter): number {
-  const result = solve(puzzle, createEmptyState(puzzle.size), { maxTier: cap, maxD8Depth: 2 });
-  chargeWork(work, 1 + result.steps.length);
+function searchScore(
+  puzzle: Puzzle,
+  cap: SolverTier,
+  work: WorkCounter,
+  profile?: PhaseProfiler,
+): number {
+  const solverWork = createSolverWork();
+  const result = timePhase(profile, 'solver', () =>
+    solve(puzzle, createEmptyState(puzzle.size), {
+      maxTier: cap,
+      maxD8Depth: 2,
+      work: solverWork,
+    }),
+  );
+  mergeSolverWork(work, solverWork);
+  addWork(work, 'solverSteps', result.steps.length);
+  addWork(work, 'solverCalls', 1);
   if (result.status === 'solved') {
     if (result.steps.some((step) => step.technique === 'D8.2')) {
       return 8.2;
@@ -1251,6 +1462,8 @@ function hillClimb(
   annealing: boolean,
   lookahead = 1,
   work: WorkCounter = createWork(),
+  profile?: PhaseProfiler,
+  initialScore?: number,
 ): HillClimbResult | undefined {
   const solution = level.solution;
   if (solution === undefined) {
@@ -1271,7 +1484,7 @@ function hillClimb(
   }
 
   const colors = level.puzzle.colors.map((row) => [...row]);
-  let score = searchScore(level.puzzle, cap, work);
+  let score = initialScore ?? searchScore(level.puzzle, cap, work, profile);
   let bestLevel: Level = {
     puzzle: { size, colors: colors.map((row) => [...row]), connectivity: 'connected4' },
     solution,
@@ -1280,7 +1493,7 @@ function hillClimb(
   let moves = 0;
   let nodes = 0;
   if (reachesTarget(score)) {
-    const rating = rateWithWork(level.puzzle, work);
+    const rating = rateWithWork(level.puzzle, work, profile);
     if (reachesTarget(ratingScore(rating))) {
       return { level, rating, moves, nodes, reached: true, bestScore: score };
     }
@@ -1293,27 +1506,32 @@ function hillClimb(
     }
     colors[move.row]![move.column] = move.color;
     const puzzle: Puzzle = { size, colors, connectivity: 'connected4' };
-    const unique = solveExhaustiveFast(puzzle, { maxNodes: 5_000_000 });
+    const unique = timePhase(profile, 'oracle', () =>
+      solveExhaustiveFast(puzzle, { maxNodes: 5_000_000 }),
+    );
     nodes += unique.nodes;
-    chargeWork(work, unique.nodes + 1);
+    addWork(work, 'oracleNodes', unique.nodes);
+    addWork(work, 'oracleCalls', 1);
     if (unique.status !== 'unique' || work.exceeded) {
       colors[move.row]![move.column] = previous;
       return undefined;
     }
-    const candidateScore = searchScore(puzzle, cap, work);
+    const candidateScore = searchScore(puzzle, cap, work, profile);
     colors[move.row]![move.column] = previous;
     return candidateScore;
   };
 
   for (let attempt = 0; attempt < maxMoves && !work.exceeded; attempt += 1) {
     const candidates: ClimbMove[] = [];
+    const removable = removableCells(colors, size);
     for (let row = 0; row < size; row += 1) {
       for (let column = 0; column < size; column += 1) {
-        if (stars.has(row * size + column)) {
+        const index = row * size + column;
+        if (stars.has(index) || removable[index] !== 1) {
           continue;
         }
         const fromColor = colors[row]?.[column];
-        if (fromColor === undefined || !sourceColorsAfterRemoval(colors, size, row, column)) {
+        if (fromColor === undefined) {
           continue;
         }
         for (const neighbour of orthogonalNeighbours(size, row, column)) {
@@ -1362,7 +1580,7 @@ function hillClimb(
         colors: colors.map((row) => [...row]),
         connectivity: 'connected4',
       };
-      const rating = rateWithWork(finalPuzzle, work);
+      const rating = rateWithWork(finalPuzzle, work, profile);
       if (reachesTarget(ratingScore(rating))) {
         return {
           level: { puzzle: finalPuzzle, solution },
@@ -1404,7 +1622,7 @@ function hillClimb(
           colors: colors.map((row) => [...row]),
           connectivity: 'connected4',
         };
-        const rating = rateWithWork(finalPuzzle, work);
+        const rating = rateWithWork(finalPuzzle, work, profile);
         if (reachesTarget(ratingScore(rating))) {
           return {
             level: { puzzle: finalPuzzle, solution },
@@ -1475,6 +1693,7 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
           attempts,
           oracleNodes: nodes,
           work: work.used,
+          workBreakdown: snapshotBreakdown(work),
         },
       };
     }
@@ -1484,7 +1703,10 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
 
     let currentLevel = candidate.level;
     const cap = Math.min(8, Math.max(0, Math.ceil(targetScore))) as SolverTier;
-    let currentScore = searchScore(candidate.level.puzzle, cap, work);
+    let currentScore =
+      candidate.rating.status === 'rated'
+        ? ratingScore(candidate.rating)
+        : searchScore(candidate.level.puzzle, cap, work, options.profile);
     if (work.exceeded) {
       break;
     }
@@ -1498,6 +1720,8 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
         options.annealing !== false,
         Math.max(1, options.lookahead ?? 6),
         work,
+        options.profile,
+        currentScore,
       );
       if (climbed === undefined) {
         break;
@@ -1521,6 +1745,7 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
             finalRainbow: 1,
             oracleNodes: nodes,
             work: work.used,
+            workBreakdown: snapshotBreakdown(work),
           },
         };
       }
@@ -1542,6 +1767,7 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
       finalRainbow: 0,
       oracleNodes: nodes,
       work: work.used,
+      workBreakdown: snapshotBreakdown(work),
     },
     reason: work.exceeded ? 'work budget exceeded' : `no level reached rating ${targetScore}`,
   };

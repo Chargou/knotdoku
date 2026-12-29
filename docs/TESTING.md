@@ -2,7 +2,7 @@
 
 The solver/generator is the highest-risk part of the project; testing is organized around a fast exhaustive oracle and differential checks against the human solver.
 
-**Current status (v1.1.1):** 143 tests across 15 files pass (`npm test`). Core tests run under Node; UI tests run with `jsdom`. Fixtures live in `tests/fixtures/` and bundled levels in `levels/`.
+**Current status (v1.1.1):** 144 tests across 15 files pass (`npm test`). Core tests run under Node; UI tests run with `jsdom`. Fixtures live in `tests/fixtures/` and bundled levels in `levels/`.
 
 ## 1. Test layers
 
@@ -71,7 +71,7 @@ Direct tests also cover each rule's minimal/no-op/contradiction cases, D2.2/D4.2
 - deterministic `maxWork` abort behavior and work metrics;
 - generator status/rating outputs.
 
-Worker scheduling and client behavior (`tests/ui/generate-client.test.ts`) cover explicit-seed portfolio selection by lowest work with spawn-order tie-break, deterministic cancel/continue of the in-flight explicit round, worker termination, and the single-attempt worker protocol. Difficulty-range acceptance is unit-tested in `tests/core/difficulty.test.ts`. Cancellation/failure contract tests and broader multi-seed production sweeps remain to be expanded.
+Worker scheduling and client behavior (`tests/ui/generate-client.test.ts`) cover explicit-seed lowest-index success with early finish, deterministic cancel/continue of the in-flight explicit round, seed-mode strategy assignments, worker termination, and the single-attempt worker protocol. Difficulty-range acceptance is unit-tested in `tests/core/difficulty.test.ts`; generator work accounting (`workBreakdown`) is covered in `tests/core/generator.test.ts`. `npm run bench:generation` provides the consistency/phase/shape benchmark harness. Cancellation/failure contract tests and broader multi-seed production sweeps remain to be expanded.
 
 ### 1.6 UI tests
 
@@ -184,7 +184,7 @@ npm run build
 npm run format:check
 ```
 
-`vitest.config.ts` keeps `passWithNoTests: true` for historical partial-milestone checkouts; the current suite has 15 test files / 143 tests. CI also builds Linux, Windows, and Android packages (see `.github/workflows/build.yml`).
+`vitest.config.ts` keeps `passWithNoTests: true` for historical partial-milestone checkouts; the current suite has 15 test files / 144 tests. CI also builds Linux, Windows, and Android packages (see `.github/workflows/build.yml`).
 
 ## 8. Definition of done for solver/generator work
 

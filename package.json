@@ -41,7 +41,8 @@
     "build:all": "bash scripts/build-all.sh",
     "android:build:unsigned": "tsx scripts/android-build.ts --unsigned",
     "release:preflight": "tsx scripts/release-preflight.ts",
-    "pages:manifest": "tsx scripts/generate-downloads-manifest.ts public/downloads.json"
+    "pages:manifest": "tsx scripts/generate-downloads-manifest.ts public/downloads.json",
+    "bench:generation": "tsx scripts/bench-generation.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

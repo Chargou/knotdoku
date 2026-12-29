@@ -1,4 +1,5 @@
 import { generateRated } from '../core/generator';
+import type { GrowthMode, TargetedSeedMode } from '../core/generator';
 import { ratingScore } from '../core/rating';
 import type { RatingResult } from '../core/rating';
 import { serializeLevel } from '../core/serialize';
@@ -14,6 +15,8 @@ export interface AttemptRequest {
   readonly difficulty: Difficulty;
   readonly seed: number;
   readonly maxWork?: number;
+  readonly seedMode?: TargetedSeedMode;
+  readonly growthMode?: GrowthMode;
 }
 
 export interface AttemptResult {
@@ -40,6 +43,8 @@ scope.onmessage = (event) => {
     targetTier: TARGET_TIER[request.difficulty],
     rateResult: true,
     ...(request.maxWork === undefined ? {} : { maxWork: request.maxWork }),
+    ...(request.seedMode === undefined ? {} : { seedMode: request.seedMode }),
+    ...(request.growthMode === undefined ? {} : { growthMode: request.growthMode }),
   });
   const work = result.metrics.work ?? 0;
   let found =

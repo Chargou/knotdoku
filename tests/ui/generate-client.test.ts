@@ -143,7 +143,7 @@ describe('generateLevel', () => {
     expect(settled).toBe(true);
   });
 
-  it('picks the least-work success among explicit-seed streams', async () => {
+  it('picks the lowest-index successful explicit stream and finishes early', async () => {
     const handle = generateLevel({
       size: 9,
       difficulty: 'tricky',
@@ -161,6 +161,10 @@ describe('generateLevel', () => {
     ) {
       throw new Error('expected two explicit streams');
     }
+    expect(request0.seedMode).toBe('connected');
+    expect(request1.seedMode).toBe('connected');
+    expect(request0.growthMode).toBe('varied');
+    expect(request1.growthMode).toBe('uniform');
 
     worker1.emit({
       type: 'attempt',
@@ -171,6 +175,13 @@ describe('generateLevel', () => {
       rating: rating(3),
       work: 300,
     });
+    let settled = false;
+    void handle.promise.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
     worker0.emit({
       type: 'attempt',
       id: request0.id,
@@ -182,12 +193,12 @@ describe('generateLevel', () => {
     });
 
     const result = await handle.promise;
-    expect(result.text).toBe('from-stream-1');
-    expect(result.seed).toBe(request1.seed);
+    expect(result.text).toBe('from-stream-0');
+    expect(result.seed).toBe(request0.seed);
     expect(ScriptedWorker.instances.every((worker) => worker.terminated)).toBe(true);
   });
 
-  it('breaks equal-work explicit ties by spawn order', async () => {
+  it('falls through to the second explicit stream when the first fails', async () => {
     const handle = generateLevel({
       size: 9,
       difficulty: 'tricky',
@@ -204,7 +215,6 @@ describe('generateLevel', () => {
     ) {
       throw new Error('expected two explicit streams');
     }
-
     worker1.emit({
       type: 'attempt',
       id: request1.id,
@@ -218,15 +228,13 @@ describe('generateLevel', () => {
       type: 'attempt',
       id: request0.id,
       seed: request0.seed,
-      status: 'found',
-      text: 'from-stream-0',
-      rating: rating(3),
+      status: 'failed',
       work: 400,
     });
 
     const result = await handle.promise;
-    expect(result.text).toBe('from-stream-0');
-    expect(result.seed).toBe(request0.seed);
+    expect(result.text).toBe('from-stream-1');
+    expect(result.seed).toBe(request1.seed);
   });
 
   it('re-runs the in-flight explicit round after cancel and continue', async () => {

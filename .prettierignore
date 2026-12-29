@@ -8,3 +8,5 @@ docs/USER_SPEC_1.md
 src-tauri/target
 src-tauri/gen
 src-tauri/icons
+
+docs/Maintainer-TODO.md

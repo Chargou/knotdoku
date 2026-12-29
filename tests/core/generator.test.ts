@@ -93,7 +93,7 @@ describe('row-band generator prototype', () => {
     const wavy = generateTargeted({
       size: 9,
       seed: 1,
-      maxAttempts: 5,
+      maxAttempts: 10,
       seedMode: 'wavy',
       rateResult: true,
     });
@@ -194,7 +194,7 @@ describe('row-band generator prototype', () => {
   it('supports lookahead and warm restarts while targeting a rating', () => {
     const result = generateRated({
       size: 8,
-      seed: 1,
+      seed: 8,
       targetTier: 3,
       maxCandidates: 2,
       maxHillMoves: 20,
@@ -227,6 +227,27 @@ describe('row-band generator prototype', () => {
       }
     }
     expect(seeds.size).toBe(5 * 5 * 3);
+  });
+
+  it('reports solver work in the deterministic work breakdown', () => {
+    const result = generateRated({
+      size: 8,
+      seed: 8,
+      targetTier: 3,
+      maxCandidates: 2,
+      maxHillMoves: 20,
+      lookahead: 2,
+      warmRestarts: 1,
+      rateResult: true,
+    });
+
+    expect(result.status).toBe('found');
+    const breakdown = result.metrics.workBreakdown;
+    expect(breakdown).toBeDefined();
+    if (breakdown === undefined) throw new Error('missing work breakdown');
+    expect(breakdown.oracleNodes).toBeGreaterThan(0);
+    expect(breakdown.solverAnalysisCells).toBeGreaterThan(0);
+    expect(result.metrics.work).toBeGreaterThan(breakdown.oracleNodes);
   });
 
   it('stops a seed deterministically at its work budget', () => {

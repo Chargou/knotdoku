@@ -72,10 +72,49 @@ export interface SolveResult {
 
 export type D8Depth = 1 | 2 | 3;
 
+export interface SolverWork {
+  analyses: number;
+  analysisCells: number;
+  propagations: number;
+  hypotheses: number;
+  clusterMasks: number;
+  d8Nodes: number;
+}
+
+export function createSolverWork(): SolverWork {
+  return {
+    analyses: 0,
+    analysisCells: 0,
+    propagations: 0,
+    hypotheses: 0,
+    clusterMasks: 0,
+    d8Nodes: 0,
+  };
+}
+
+let activeSolverWork: SolverWork | null = null;
+
+function chargeSolver(field: keyof SolverWork, units = 1): void {
+  if (activeSolverWork !== null) {
+    activeSolverWork[field] += Math.max(0, units);
+  }
+}
+
+function withSolverWork<T>(work: SolverWork | undefined, run: () => T): T {
+  const previous = activeSolverWork;
+  activeSolverWork = work ?? null;
+  try {
+    return run();
+  } finally {
+    activeSolverWork = previous;
+  }
+}
+
 export interface SolveOptions {
   readonly maxSteps?: number;
   readonly maxTier?: SolverTier;
   readonly maxD8Depth?: D8Depth;
+  readonly work?: SolverWork;
 }
 
 export interface FindStepOptions {
@@ -87,7 +126,6 @@ export interface FindStepOptions {
 
 interface UnitState {
   readonly ref: UnitRef;
-  cells: number[];
   candidates: number[];
   pins: number[];
 }
@@ -147,6 +185,34 @@ function popcount(value: number): number {
   return count;
 }
 
+function* masksWithCount(bitCount: number, minCount: number, maxCount: number): Generator<number> {
+  const upper = Math.min(maxCount, bitCount);
+  if (minCount < 1 || minCount > upper) {
+    return;
+  }
+  if (minCount === maxCount) {
+    const limit = 1 << bitCount;
+    let mask = (1 << minCount) - 1;
+    while (mask < limit) {
+      yield mask;
+      const lowBit = mask & -mask;
+      const next = mask + lowBit;
+      if (next === 0 || next >= limit) {
+        return;
+      }
+      mask = (((next ^ mask) >>> 2) / lowBit) | next;
+    }
+    return;
+  }
+  const limit = 1 << bitCount;
+  for (let mask = 1; mask < limit; mask += 1) {
+    const selectedCount = popcount(mask);
+    if (selectedCount >= minCount && selectedCount <= upper) {
+      yield mask;
+    }
+  }
+}
+
 function adjacent(size: number, left: number, right: number): boolean {
   if (left === right) {
     return false;
@@ -178,7 +244,31 @@ function neighbours8(size: number, index: number): number[] {
 }
 
 function makeUnit(ref: UnitRef): UnitState {
-  return { ref, cells: [], candidates: [], pins: [] };
+  return { ref, candidates: [], pins: [] };
+}
+
+function unitCells(puzzle: Puzzle, ref: UnitRef): number[] {
+  const size = puzzle.size;
+  const cells: number[] = [];
+  if (ref.type === 'row') {
+    for (let column = 0; column < size; column += 1) {
+      cells.push(ref.index * size + column);
+    }
+  } else if (ref.type === 'column') {
+    for (let row = 0; row < size; row += 1) {
+      cells.push(row * size + ref.index);
+    }
+  } else {
+    for (let row = 0; row < size; row += 1) {
+      const colorRow = puzzle.colors[row];
+      for (let column = 0; column < size; column += 1) {
+        if (colorRow?.[column] === ref.index) {
+          cells.push(row * size + column);
+        }
+      }
+    }
+  }
+  return cells;
 }
 
 function buildAnalysis(puzzle: Puzzle, state: BoardState): Analysis {
@@ -186,31 +276,39 @@ function buildAnalysis(puzzle: Puzzle, state: BoardState): Analysis {
   if (state.size !== size) {
     throw new RangeError(`State size ${state.size} does not match puzzle size ${size}`);
   }
+  chargeSolver('analyses');
+  chargeSolver('analysisCells', size * size);
 
   const rows = Array.from({ length: size }, (_, index) => makeUnit({ type: 'row', index }));
   const columns = Array.from({ length: size }, (_, index) => makeUnit({ type: 'column', index }));
   const colors = Array.from({ length: size }, (_, index) => makeUnit({ type: 'color', index }));
   const issues: StateIssue[] = [];
+  const allPins = new Set<number>();
 
   for (let row = 0; row < size; row += 1) {
+    const rowUnit = rows[row]!;
+    const colorRow = puzzle.colors[row];
     for (let column = 0; column < size; column += 1) {
       const index = row * size + column;
       const status = state.cells[index];
       if (status === undefined) {
         throw new RangeError(`Missing cell status at index ${index}`);
       }
-      const color = colorAt(puzzle, row, column);
-      const units = [rows[row], columns[column], colors[color]];
-      for (const unit of units) {
-        if (unit === undefined) {
-          throw new RangeError(`Missing unit for cell (${row}, ${column})`);
-        }
-        unit.cells.push(index);
-        if (status === 'pin') {
-          unit.pins.push(index);
-        } else if (status === 'unknown') {
-          unit.candidates.push(index);
-        }
+      const color = colorRow?.[column];
+      if (color === undefined) {
+        throw new RangeError(`No color at (${row}, ${column})`);
+      }
+      const columnUnit = columns[column]!;
+      const colorUnit = colors[color]!;
+      if (status === 'pin') {
+        allPins.add(index);
+        rowUnit.pins.push(index);
+        columnUnit.pins.push(index);
+        colorUnit.pins.push(index);
+      } else if (status === 'unknown') {
+        rowUnit.candidates.push(index);
+        columnUnit.candidates.push(index);
+        colorUnit.candidates.push(index);
       }
     }
   }
@@ -226,17 +324,11 @@ function buildAnalysis(puzzle: Puzzle, state: BoardState): Analysis {
     if (unit.pins.length === 0 && unit.candidates.length === 0) {
       issues.push({
         message: `${unitLabel(unit.ref)} has no candidates and no pin`,
-        cells: unit.cells.map((index) => indexToRef(puzzle, index)),
+        cells: unitCells(puzzle, unit.ref).map((index) => indexToRef(puzzle, index)),
       });
     }
   }
 
-  const allPins = new Set<number>();
-  for (const unit of units) {
-    for (const pin of unit.pins) {
-      allPins.add(pin);
-    }
-  }
   const pinList = [...allPins];
   for (let left = 0; left < pinList.length; left += 1) {
     const first = pinList[left];
@@ -255,6 +347,14 @@ function buildAnalysis(puzzle: Puzzle, state: BoardState): Analysis {
   }
 
   return { units, rows, columns, colors, issues };
+}
+
+function analysisIsSolved(analysis: Analysis): boolean {
+  if (analysis.issues.length > 0) return false;
+  for (const unit of analysis.units) {
+    if (unit.pins.length !== 1) return false;
+  }
+  return true;
 }
 
 function findD02(puzzle: Puzzle, analysis: Analysis): NextStep | undefined {
@@ -280,7 +380,7 @@ function findD02(puzzle: Puzzle, analysis: Analysis): NextStep | undefined {
 
 function findD03(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextStep | undefined {
   const pinIndices = new Set<number>();
-  for (const unit of analysis.units) {
+  for (const unit of analysis.rows) {
     for (const pin of unit.pins) {
       pinIndices.add(pin);
     }
@@ -342,13 +442,21 @@ function findD11(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
     if (colorUnit.pins.length > 0 || colorUnit.candidates.length < 2) {
       continue;
     }
-    const refs = colorUnit.candidates.map((index) => indexToRef(puzzle, index));
-    const first = refs[0];
+    const first = colorUnit.candidates[0];
     if (first === undefined) {
       continue;
     }
-    const sameRow = refs.every((cell) => cell.row === first.row);
-    const sameColumn = refs.every((cell) => cell.column === first.column);
+    const firstRow = Math.floor(first / size);
+    const firstColumn = first % size;
+    let sameRow = true;
+    let sameColumn = true;
+    for (const candidate of colorUnit.candidates) {
+      const row = Math.floor(candidate / size);
+      const column = candidate % size;
+      if (row !== firstRow) sameRow = false;
+      if (column !== firstColumn) sameColumn = false;
+      if (!sameRow && !sameColumn) break;
+    }
     if (sameRow === sameColumn) {
       continue;
     }
@@ -356,20 +464,20 @@ function findD11(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
     const crossings: number[] = [];
     if (sameRow) {
       for (let column = 0; column < size; column += 1) {
-        const index = first.row * size + column;
+        const index = firstRow * size + column;
         if (
           state.cells[index] === 'unknown' &&
-          colorAt(puzzle, first.row, column) !== colorUnit.ref.index
+          puzzle.colors[firstRow]?.[column] !== colorUnit.ref.index
         ) {
           crossings.push(index);
         }
       }
     } else {
       for (let row = 0; row < size; row += 1) {
-        const index = row * size + first.column;
+        const index = row * size + firstColumn;
         if (
           state.cells[index] === 'unknown' &&
-          colorAt(puzzle, row, first.column) !== colorUnit.ref.index
+          puzzle.colors[row]?.[firstColumn] !== colorUnit.ref.index
         ) {
           crossings.push(index);
         }
@@ -378,8 +486,8 @@ function findD11(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
 
     if (crossings.length > 0) {
       const line: UnitRef = sameRow
-        ? { type: 'row', index: first.row }
-        : { type: 'column', index: first.column };
+        ? { type: 'row', index: firstRow }
+        : { type: 'column', index: firstColumn };
       return {
         kind: 'step',
         step: makeStep(
@@ -399,22 +507,25 @@ function findD11(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
 }
 
 function findD12(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextStep | undefined {
+  const size = puzzle.size;
   for (const orientation of ['row', 'column'] as const) {
     const lineUnits = orientation === 'row' ? analysis.rows : analysis.columns;
     for (const lineUnit of lineUnits) {
       if (lineUnit.pins.length > 0 || lineUnit.candidates.length === 0) {
         continue;
       }
-      const lineColors = new Set<number>();
+      const firstCandidate = lineUnit.candidates[0];
+      if (firstCandidate === undefined) continue;
+      const colorIndex = puzzle.colors[Math.floor(firstCandidate / size)]?.[firstCandidate % size];
+      if (colorIndex === undefined) continue;
+      let singleColor = true;
       for (const index of lineUnit.candidates) {
-        const cell = indexToRef(puzzle, index);
-        lineColors.add(colorAt(puzzle, cell.row, cell.column));
+        if (puzzle.colors[Math.floor(index / size)]?.[index % size] !== colorIndex) {
+          singleColor = false;
+          break;
+        }
       }
-      if (lineColors.size !== 1) {
-        continue;
-      }
-      const colorIndex = [...lineColors][0];
-      if (colorIndex === undefined) {
+      if (!singleColor) {
         continue;
       }
       const colorUnit = analysis.colors[colorIndex];
@@ -424,11 +535,10 @@ function findD12(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
 
       const crossings: number[] = [];
       for (const index of colorUnit.candidates) {
-        const cell = indexToRef(puzzle, index);
+        const row = Math.floor(index / size);
+        const column = index % size;
         const inLine =
-          orientation === 'row'
-            ? cell.row === lineUnit.ref.index
-            : cell.column === lineUnit.ref.index;
+          orientation === 'row' ? row === lineUnit.ref.index : column === lineUnit.ref.index;
         if (!inLine && state.cells[index] === 'unknown') {
           crossings.push(index);
         }
@@ -460,14 +570,39 @@ function findD13(puzzle: Puzzle, state: BoardState, analysis: Analysis): NextSte
     if (unit.candidates.length === 0) {
       continue;
     }
+    let minRow = size;
+    let maxRow = -1;
+    let minColumn = size;
+    let maxColumn = -1;
+    for (const candidate of unit.candidates) {
+      const row = Math.floor(candidate / size);
+      const column = candidate % size;
+      if (row < minRow) minRow = row;
+      if (row > maxRow) maxRow = row;
+      if (column < minColumn) minColumn = column;
+      if (column > maxColumn) maxColumn = column;
+    }
+    // A cell adjacent to every candidate must lie in the intersection of all
+    // candidate 3x3 neighbourhoods; if the candidates span more than 3
+    // rows/columns that intersection is empty.
+    const firstRow = Math.max(0, maxRow - 1);
+    const lastRow = Math.min(size - 1, minRow + 1);
+    const firstColumn = Math.max(0, maxColumn - 1);
+    const lastColumn = Math.min(size - 1, minColumn + 1);
+    if (firstRow > lastRow || firstColumn > lastColumn) {
+      continue;
+    }
     const candidateSet = new Set(unit.candidates);
     const crossings: number[] = [];
-    for (let index = 0; index < state.cells.length; index += 1) {
-      if (state.cells[index] !== 'unknown' || candidateSet.has(index)) {
-        continue;
-      }
-      if (unit.candidates.every((candidate) => adjacent(size, index, candidate))) {
-        crossings.push(index);
+    for (let row = firstRow; row <= lastRow; row += 1) {
+      for (let column = firstColumn; column <= lastColumn; column += 1) {
+        const index = row * size + column;
+        if (state.cells[index] !== 'unknown' || candidateSet.has(index)) {
+          continue;
+        }
+        if (unit.candidates.every((candidate) => adjacent(size, index, candidate))) {
+          crossings.push(index);
+        }
       }
     }
 
@@ -519,7 +654,7 @@ function findColorCluster(
       (unit) => unit.pins.length === 0 && unit.candidates.length > 0,
     );
     const colorCount = colorUnits.length;
-    if (colorCount < 2 || colorCount >= 31) {
+    if (colorCount < minCount || colorCount >= 31) {
       continue;
     }
 
@@ -527,20 +662,16 @@ function findColorCluster(
     for (const unit of colorUnits) {
       const lines = new Set<number>();
       for (const index of unit.candidates) {
-        const cell = indexToRef(puzzle, index);
-        lines.add(orientation === 'row' ? cell.row : cell.column);
+        lines.add(orientation === 'row' ? Math.floor(index / size) : index % size);
       }
       candidateLines.set(unit.ref.index, lines);
     }
 
     const colorIndices = colorUnits.map((unit) => unit.ref.index);
-    const limit = 1 << colorCount;
 
-    for (let mask = 1; mask < limit; mask += 1) {
+    for (const mask of masksWithCount(colorCount, minCount, maxCount)) {
+      chargeSolver('clusterMasks');
       const selectedCount = popcount(mask);
-      if (selectedCount < minCount || selectedCount > maxCount) {
-        continue;
-      }
       const selectedColors = new Set<number>();
       const lineSet = new Set<number>();
       for (let bit = 0; bit < colorCount; bit += 1) {
@@ -622,21 +753,19 @@ function findLineCluster(
   minCount: number,
   maxCount: number,
 ): NextStep | undefined {
+  const size = puzzle.size;
   for (const orientation of ['row', 'column'] as const) {
     const lineUnits = (orientation === 'row' ? analysis.rows : analysis.columns).filter(
       (unit) => unit.pins.length === 0 && unit.candidates.length > 0,
     );
     const lineCount = lineUnits.length;
-    if (lineCount < 2 || lineCount >= 31) {
+    if (lineCount < minCount || lineCount >= 31) {
       continue;
     }
 
-    const limit = 1 << lineCount;
-    for (let mask = 1; mask < limit; mask += 1) {
+    for (const mask of masksWithCount(lineCount, minCount, maxCount)) {
+      chargeSolver('clusterMasks');
       const selectedCount = popcount(mask);
-      if (selectedCount < minCount || selectedCount > maxCount) {
-        continue;
-      }
 
       const selectedLines: UnitState[] = [];
       const selectedLineIndices = new Set<number>();
@@ -657,8 +786,7 @@ function findLineCluster(
       const selectedColors = new Set<number>();
       for (const line of selectedLines) {
         for (const index of line.candidates) {
-          const cell = indexToRef(puzzle, index);
-          selectedColors.add(colorAt(puzzle, cell.row, cell.column));
+          selectedColors.add(puzzle.colors[Math.floor(index / size)]?.[index % size] ?? -1);
         }
       }
       if (selectedColors.size !== selectedCount) {
@@ -672,8 +800,7 @@ function findLineCluster(
           continue;
         }
         for (const index of colorUnit.candidates) {
-          const cell = indexToRef(puzzle, index);
-          const line = orientation === 'row' ? cell.row : cell.column;
+          const line = orientation === 'row' ? Math.floor(index / size) : index % size;
           if (!selectedLineIndices.has(line) && state.cells[index] === 'unknown') {
             crossings.push(index);
           }
@@ -749,13 +876,14 @@ function nextClosureStep(
 }
 
 function propagate(puzzle: Puzzle, initial: BoardState, mode: ClosureMode): ClosureResult {
+  chargeSolver('propagations');
   let current = initial;
   for (let count = 0; count < 10_000; count += 1) {
     const analysis = buildAnalysis(puzzle, current);
     if (analysis.issues.length > 0) {
       return { state: current, issues: analysis.issues };
     }
-    if (isSolved(puzzle, current)) {
+    if (analysisIsSolved(analysis)) {
       return { state: current, issues: [] };
     }
     const step = nextClosureStep(puzzle, current, analysis, mode);
@@ -783,6 +911,7 @@ function findContradiction(
     const row = Math.floor(index / size);
     const column = index % size;
     const hypothesis = withCell(state, row, column, 'pin');
+    chargeSolver('hypotheses');
     const outcome = propagate(puzzle, hypothesis, mode);
     if (outcome.issues.length > 0) {
       return {
@@ -861,6 +990,7 @@ function d8Search(
     return { kind: 'unknown' };
   }
   budget.nodes += 1;
+  chargeSolver('d8Nodes');
 
   const closure = propagate(puzzle, state, 'd0-d5-full');
   if (closure.issues.length > 0) {
@@ -1036,7 +1166,7 @@ export function findNextStep(
   if (analysis.issues.length > 0) {
     return { kind: 'contradiction', issues: analysis.issues };
   }
-  if (isSolved(puzzle, state)) {
+  if (analysisIsSolved(analysis)) {
     return { kind: 'solved' };
   }
 
@@ -1110,7 +1240,7 @@ export function findNextStep(
 }
 
 export function applyStep(state: BoardState, step: Step): BoardState {
-  let next = state;
+  const cells = state.cells.slice();
   const touched = new Set<string>();
   for (const cell of step.placements) {
     const key = `${cell.row},${cell.column}`;
@@ -1119,10 +1249,10 @@ export function applyStep(state: BoardState, step: Step): BoardState {
     }
     touched.add(key);
     const index = cell.row * state.size + cell.column;
-    if (next.cells[index] !== 'unknown') {
+    if (cells[index] !== 'unknown') {
       throw new Error(`Cannot place a pin on a non-unknown cell ${key}`);
     }
-    next = withCell(next, cell.row, cell.column, 'pin');
+    cells[index] = 'pin';
   }
   for (const cell of step.crossings) {
     const key = `${cell.row},${cell.column}`;
@@ -1131,54 +1261,56 @@ export function applyStep(state: BoardState, step: Step): BoardState {
     }
     touched.add(key);
     const index = cell.row * state.size + cell.column;
-    if (next.cells[index] !== 'unknown') {
+    if (cells[index] !== 'unknown') {
       throw new Error(`Cannot cross a non-unknown cell ${key}`);
     }
-    next = withCell(next, cell.row, cell.column, 'crossed');
+    cells[index] = 'crossed';
   }
-  return next;
+  return { size: state.size, cells };
 }
 
 export function solve(puzzle: Puzzle, state: BoardState, options: SolveOptions = {}): SolveResult {
-  const maxSteps = options.maxSteps ?? 10_000;
-  if (!Number.isInteger(maxSteps) || maxSteps < 1) {
-    throw new RangeError('maxSteps must be a positive integer');
-  }
+  return withSolverWork(options.work, () => {
+    const maxSteps = options.maxSteps ?? 10_000;
+    if (!Number.isInteger(maxSteps) || maxSteps < 1) {
+      throw new RangeError('maxSteps must be a positive integer');
+    }
 
-  let current = state;
-  let tier: SolverTier = 0;
-  const steps: Step[] = [];
-  const findOptions: FindStepOptions = {
-    ...(options.maxTier === undefined ? {} : { maxTier: options.maxTier }),
-    ...(options.maxD8Depth === undefined ? {} : { maxD8Depth: options.maxD8Depth }),
-  };
+    let current = state;
+    let tier: SolverTier = 0;
+    const steps: Step[] = [];
+    const findOptions: FindStepOptions = {
+      ...(options.maxTier === undefined ? {} : { maxTier: options.maxTier }),
+      ...(options.maxD8Depth === undefined ? {} : { maxD8Depth: options.maxD8Depth }),
+    };
 
-  for (let stepCount = 0; stepCount < maxSteps; stepCount += 1) {
-    const next = findNextStep(puzzle, current, findOptions);
-    if (next.kind === 'solved') {
-      return { status: 'solved', tier, steps, state: current, issues: [] };
+    for (let stepCount = 0; stepCount < maxSteps; stepCount += 1) {
+      const next = findNextStep(puzzle, current, findOptions);
+      if (next.kind === 'solved') {
+        return { status: 'solved', tier, steps, state: current, issues: [] };
+      }
+      if (next.kind === 'contradiction') {
+        return {
+          status: 'contradiction',
+          tier,
+          steps,
+          state: current,
+          issues: next.issues,
+        };
+      }
+      if (next.kind === 'stuck') {
+        return { status: 'stuck', tier, steps, state: current, issues: [] };
+      }
+      if (next.kind === 'unknown') {
+        return { status: 'unknown', tier, steps, state: current, issues: [] };
+      }
+      steps.push(next.step);
+      if (next.step.tier > tier) {
+        tier = next.step.tier;
+      }
+      current = applyStep(current, next.step);
     }
-    if (next.kind === 'contradiction') {
-      return {
-        status: 'contradiction',
-        tier,
-        steps,
-        state: current,
-        issues: next.issues,
-      };
-    }
-    if (next.kind === 'stuck') {
-      return { status: 'stuck', tier, steps, state: current, issues: [] };
-    }
-    if (next.kind === 'unknown') {
-      return { status: 'unknown', tier, steps, state: current, issues: [] };
-    }
-    steps.push(next.step);
-    if (next.step.tier > tier) {
-      tier = next.step.tier;
-    }
-    current = applyStep(current, next.step);
-  }
 
-  return { status: 'unknown', tier, steps, state: current, issues: [] };
+    return { status: 'unknown', tier, steps, state: current, issues: [] };
+  });
 }

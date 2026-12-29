@@ -496,3 +496,27 @@ Current project-owned content:
 - `analysis/generated-hard/` — saved generated research samples and manifests.
 
 See `LEVEL_STATS.md`, `analysis/HARD_LEVEL_ANALYSIS.md`, and `analysis/generated-hard/` READMEs for current data.
+
+## 9. Consistency profiling after v1.1.1
+
+The production generator now includes an opt-in phase profiler and
+`npm run bench:generation` reports per-size/difficulty median, mean, p90/p99,
+max, >10×-median outlier rate, phase shares, deterministic work breakdown, and
+shape distribution metrics.
+
+Baseline profiling on a desktop Node run (n=9/11 Tricky/Hard) showed the
+memoized uniqueness oracle and solver scoring dominated wall time; the original
+work counter charged solver work only as one unit per step, undercounting
+contradiction/propagation/analysis work. The work counter now charges weighted
+solver internals and reports raw breakdown fields.
+
+Low-risk hot-path optimizations (invariant-preserving) reduced the same
+benchmark run from ~71s to ~43s total, with n=11 Tricky median dropping from
+~2.5s to ~1.0s and n=11 Hard median from ~8.3s to ~4.6s while preserving shape
+metrics. The remaining hot path is the memoized oracle, solver `buildAnalysis`,
+and solver/hill-climb scoring; further optimization should be profile-driven.
+Random scheduling now runs up to four hedged workers with difficulty-specific
+seed-mode portfolios, and explicit-seed selection is deterministic
+lowest-stream-index early finish. Budget-shape experiments (0.5×/1×/2×)
+remain noisy at small sample sizes; the default stays 1× until phone profiling
+and larger samples justify a change.

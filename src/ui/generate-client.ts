@@ -1,4 +1,5 @@
 import { deriveSeed } from '../core/generator';
+import type { GrowthMode, TargetedSeedMode } from '../core/generator';
 import type { RatingResult } from '../core/rating';
 import type { AttemptRequest, AttemptResult, Difficulty } from '../workers/generate.worker';
 
@@ -43,19 +44,58 @@ export interface GenerationHandle {
 
 const HEDGE_DELAY_MS = 1_500;
 const EXPLICIT_STREAMS = 2;
+const TARGET_RANDOM_WORKERS = 4;
 const PROGRESS_INTERVAL_MS = 250;
 
+interface GenerationStrategy {
+  readonly seedMode: TargetedSeedMode;
+  readonly growthMode: GrowthMode;
+}
+
+const STREAM_STRATEGIES: Record<Difficulty, readonly GenerationStrategy[]> = {
+  easy: [
+    { seedMode: 'connected', growthMode: 'varied' },
+    { seedMode: 'connected', growthMode: 'uniform' },
+    { seedMode: 'sprawl', growthMode: 'varied' },
+    { seedMode: 'path', growthMode: 'varied' },
+  ],
+  tricky: [
+    { seedMode: 'connected', growthMode: 'varied' },
+    { seedMode: 'connected', growthMode: 'uniform' },
+    { seedMode: 'sprawl', growthMode: 'varied' },
+    { seedMode: 'path', growthMode: 'varied' },
+  ],
+  hard: [
+    { seedMode: 'connected', growthMode: 'varied' },
+    { seedMode: 'sprawl', growthMode: 'extreme' },
+    { seedMode: 'maze', growthMode: 'varied' },
+    { seedMode: 'path', growthMode: 'varied' },
+  ],
+  expert: [
+    { seedMode: 'connected', growthMode: 'varied' },
+    { seedMode: 'maze', growthMode: 'varied' },
+    { seedMode: 'path', growthMode: 'varied' },
+    { seedMode: 'sprawl', growthMode: 'extreme' },
+  ],
+};
+
+function strategyFor(difficulty: Difficulty, streamIndex: number): GenerationStrategy {
+  const strategies = STREAM_STRATEGIES[difficulty];
+  return strategies[streamIndex % strategies.length] ?? strategies[0]!;
+}
+
+// Scaled after solver internals were added to the deterministic work counter.
 const SIZE_WORK_BASE: Record<number, number> = {
-  5: 50_000,
-  6: 100_000,
-  7: 250_000,
-  8: 500_000,
-  9: 1_000_000,
-  10: 2_000_000,
-  11: 6_000_000,
-  12: 18_000_000,
-  13: 45_000_000,
-  14: 120_000_000,
+  5: 150_000,
+  6: 300_000,
+  7: 750_000,
+  8: 1_500_000,
+  9: 3_000_000,
+  10: 6_000_000,
+  11: 18_000_000,
+  12: 54_000_000,
+  13: 135_000_000,
+  14: 360_000_000,
 };
 
 const DIFFICULTY_WORK_FACTOR: Record<Difficulty, number> = {
@@ -71,7 +111,7 @@ function sizeWorkBase(size: number): number {
     return exact;
   }
   if (size < 5) return 50_000;
-  return 120_000_000 * Math.pow(size / 14, 3);
+  return 360_000_000 * Math.pow(size / 14, 3);
 }
 
 /** Deterministic work budget per attempt; escalates slowly for later attempts. */
@@ -80,21 +120,8 @@ export function workBudgetFor(size: number, difficulty: Difficulty, phase: numbe
   return Math.round(base * (1 + Math.floor(Math.max(0, phase) / 3)));
 }
 
-function isCoarsePointer(): boolean {
-  try {
-    return window.matchMedia?.('(pointer: coarse)').matches === true;
-  } catch {
-    return false;
-  }
-}
-
 function randomWorkers(): number {
-  if (isCoarsePointer()) return 2;
-  const cores =
-    typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
-      ? navigator.hardwareConcurrency
-      : 2;
-  return Math.min(4, Math.max(2, cores - 1));
+  return TARGET_RANDOM_WORKERS;
 }
 
 export function generateLevel(options: GenerationOptions): GenerationHandle {
@@ -226,6 +253,7 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
     seed: number,
     maxWork: number,
     handle: (result: AttemptResult) => void,
+    strategy: GenerationStrategy,
   ): void => {
     const id = nextId;
     nextId += 1;
@@ -239,6 +267,8 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
       difficulty: options.difficulty,
       seed,
       maxWork,
+      seedMode: strategy.seedMode,
+      growthMode: strategy.growthMode,
     };
     worker.postMessage(request);
     // Defer the first report until generateLevel has returned its handle.
@@ -263,37 +293,38 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
       const maxWork = workBudgetFor(options.size, options.difficulty, currentRound);
       const results = new Map<number, AttemptResult>();
       const seeds = roundWorkers.map((_, index) => deriveSeed(baseSeed, index, currentRound));
-      roundWorkers.forEach((worker, index) => {
-        const seed = seeds[index] ?? baseSeed;
-        sendAttempt(worker, seed, maxWork, (result) => {
-          if (settled) return;
-          results.set(index, result);
-          if (results.size < roundWorkers.length) return;
-          let winner: { index: number; result: AttemptResult } | undefined;
-          for (const [workerIndex, candidate] of results) {
-            if (
-              candidate.status !== 'found' ||
-              candidate.text === undefined ||
-              candidate.rating === undefined
-            ) {
-              continue;
-            }
-            if (
-              winner === undefined ||
-              candidate.work < winner.result.work ||
-              (candidate.work === winner.result.work && workerIndex < winner.index)
-            ) {
-              winner = { index: workerIndex, result: candidate };
-            }
-          }
-          if (winner?.result.text !== undefined && winner.result.rating !== undefined) {
-            finishFound(winner.result.text, winner.result.rating, winner.result.seed);
+      const resolveRound = (): void => {
+        for (let index = 0; index < roundWorkers.length; index += 1) {
+          const result = results.get(index);
+          if (result === undefined) {
             return;
           }
-          round = currentRound + 1;
-          nextRound = round;
-          runRound();
-        });
+          if (
+            result.status === 'found' &&
+            result.text !== undefined &&
+            result.rating !== undefined
+          ) {
+            finishFound(result.text, result.rating, result.seed);
+            return;
+          }
+        }
+        round = currentRound + 1;
+        nextRound = round;
+        runRound();
+      };
+      roundWorkers.forEach((worker, index) => {
+        const seed = seeds[index] ?? baseSeed;
+        sendAttempt(
+          worker,
+          seed,
+          maxWork,
+          (result) => {
+            if (settled) return;
+            results.set(index, result);
+            resolveRound();
+          },
+          strategyFor(options.difficulty, index),
+        );
       });
     };
 
@@ -307,14 +338,24 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
       stream.nextAttempt += 1;
       const seed = deriveSeed(baseSeed, stream.streamIndex, attemptIndex);
       const maxWork = workBudgetFor(options.size, options.difficulty, attemptIndex);
-      sendAttempt(stream.worker, seed, maxWork, (result) => {
-        if (settled) return;
-        if (result.status === 'found' && result.text !== undefined && result.rating !== undefined) {
-          finishFound(result.text, result.rating, result.seed);
-          return;
-        }
-        runRandomAttempt(stream);
-      });
+      sendAttempt(
+        stream.worker,
+        seed,
+        maxWork,
+        (result) => {
+          if (settled) return;
+          if (
+            result.status === 'found' &&
+            result.text !== undefined &&
+            result.rating !== undefined
+          ) {
+            finishFound(result.text, result.rating, result.seed);
+            return;
+          }
+          runRandomAttempt(stream);
+        },
+        strategyFor(options.difficulty, stream.streamIndex),
+      );
     };
 
     const addStream = (streamIndex: number, attemptIndex: number): void => {
