@@ -1,4 +1,5 @@
 import type { BoardState, CellStatus, Level } from './model';
+import { hashLevel } from './serialize';
 import type { ValidationIssue } from './validation';
 
 export type SaveMode = 'place' | 'cross';
@@ -185,6 +186,13 @@ export function validateSaveForLevel(save: SaveState, level: Level): ValidationI
     issues.push({
       code: 'save-level-id-mismatch',
       message: `save levelId '${save.levelId}' does not match level id '${level.puzzle.id}'`,
+    });
+  }
+  const expectedHash = hashLevel(level);
+  if (save.levelHash !== expectedHash) {
+    issues.push({
+      code: 'save-level-hash-mismatch',
+      message: `save levelHash '${save.levelHash}' does not match level hash '${expectedHash}'`,
     });
   }
   return issues;

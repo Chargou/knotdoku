@@ -39,6 +39,17 @@ describe('serializeLevel', () => {
     expect(state.cells[1]).toBe('crossed');
   });
 
+  it('round-trips more than 26 colors', () => {
+    const size = 27;
+    const colors = Array.from({ length: size }, (_, row) => Array<number>(size).fill(row));
+    const level = {
+      puzzle: { size, colors, connectivity: 'connected4' as const },
+      solution: undefined,
+    };
+    const roundTripped = parseLevel(serializeLevel(level, 'many-colors'));
+    expect(roundTripped.puzzle.colors).toEqual(colors);
+  });
+
   it('produces a stable hash per level', () => {
     const level = parseLevel(exampleText);
     expect(hashLevel(level)).toBe(hashLevel(level));

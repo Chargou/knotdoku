@@ -2,15 +2,17 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseLevel } from '../../src/core/level';
 import { boardStateFromSave, parseSave, validateSaveForLevel } from '../../src/core/save';
+import { hashLevel } from '../../src/core/serialize';
 import { isSolved } from '../../src/core/validation';
 
 const exampleText = readFileSync(new URL('../../levels/example-5.kdoku', import.meta.url), 'utf8');
+const exampleLevel = parseLevel(exampleText);
 
 const validSave = JSON.stringify({
   format: 'knotdoku-save',
   version: 1,
   levelId: 'knot-example-5',
-  levelHash: 'sha256:example',
+  levelHash: hashLevel(exampleLevel),
   size: 5,
   cells: ['*....', '..*..', '....*', '.*...', '...*.'],
   selected: { row: 0, column: 0 },
@@ -65,17 +67,36 @@ describe('parseSave', () => {
     expect(() => parseSave(JSON.stringify(badMode))).toThrow(/mode/);
   });
 
-  it('reports a level id or size mismatch', () => {
-    const level = parseLevel(exampleText);
+  it('reports a level id, size, or hash mismatch', () => {
     const save = parseSave(validSave);
     const wrongId = { ...save, levelId: 'other' };
     const wrongSize = { ...save, size: 6 };
+    const wrongHash = { ...save, levelHash: '00000000' };
 
     expect(
-      validateSaveForLevel(wrongId, level).some((entry) => entry.code === 'save-level-id-mismatch'),
+      validateSaveForLevel(wrongId, exampleLevel).some(
+        (entry) => entry.code === 'save-level-id-mismatch',
+      ),
     ).toBe(true);
     expect(
-      validateSaveForLevel(wrongSize, level).some((entry) => entry.code === 'save-size-mismatch'),
+      validateSaveForLevel(wrongSize, exampleLevel).some(
+        (entry) => entry.code === 'save-size-mismatch',
+      ),
     ).toBe(true);
+    expect(
+      validateSaveForLevel(wrongHash, exampleLevel).some(
+        (entry) => entry.code === 'save-level-hash-mismatch',
+      ),
+    ).toBe(true);
+  });
+
+  it('allows conflicting in-progress pins in saves', () => {
+    const save = parseSave(
+      JSON.stringify({
+        ...JSON.parse(validSave),
+        cells: ['**...', '.....', '.....', '.....', '.....'],
+      }),
+    );
+    expect(validateSaveForLevel(save, exampleLevel)).toEqual([]);
   });
 });
