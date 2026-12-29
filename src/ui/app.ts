@@ -1,4 +1,3 @@
-import { solveExhaustiveFast } from '../core/exhaustive';
 import { parseLevel } from '../core/level';
 import type { CellRef, Level } from '../core/model';
 import { rate, ratingScore } from '../core/rating';
@@ -8,7 +7,9 @@ import { findNextStep } from '../core/solver';
 import type { SolverTier, Step } from '../core/solver';
 import { boardStateFromSave, parseSave, validateSaveForLevel } from '../core/save';
 import type { SaveMode, SaveState } from '../core/save';
+import { validateSolution } from '../core/validation';
 import type { BundledLevel } from '../data/bundledLevels';
+import { analyzeRating, computeSolutionAsync } from './analyze-client';
 import { createBoard } from './board';
 import { generateLevel } from './generate-client';
 import type {
@@ -186,6 +187,17 @@ function difficultyKey(rating: RatingResult | undefined): Difficulty | null {
   if (score <= 4) return 'tricky';
   if (score <= 6) return 'hard';
   return 'expert';
+}
+
+function parsePlayableLevel(text: string): Level {
+  const level = parseLevel(text);
+  if (level.solution !== undefined) {
+    const issues = validateSolution(level.puzzle, level.solution);
+    if (issues.length > 0) {
+      throw new Error(`Invalid pins: ${issues[0]?.message ?? 'solution is not valid'}`);
+    }
+  }
+  return level;
 }
 
 function isTouchDevice(): boolean {
@@ -389,7 +401,7 @@ export function mountApp(
   const bundledInfos: BundledInfo[] = [];
   for (const bundled of levels) {
     try {
-      const level = parseLevel(bundled.text);
+      const level = parsePlayableLevel(bundled.text);
       let rating: RatingResult | undefined;
       try {
         rating = rate(level.puzzle);
@@ -414,6 +426,9 @@ export function mountApp(
   let colorblind = readStoredColorblind();
   let currentSolution: readonly number[] | undefined;
   let solutionComputed = false;
+  let solutionPending = false;
+  let solutionWaiters: ((solution: readonly number[] | undefined) => void)[] = [];
+  let levelToken = 0;
   let hintStep: Step | null = null;
   let errorMessage: string | null = null;
   let noticeMessage: string | null = null;
@@ -452,17 +467,40 @@ export function mountApp(
     noticeMessage = null;
   };
 
-  const computeSolution = (level: Level): readonly number[] | undefined => {
-    if (level.solution !== undefined) return level.solution;
-    try {
-      const result = solveExhaustiveFast(level.puzzle, {
-        maxSolutions: 2,
-        maxNodes: 20_000_000,
-      });
-      return result.status === 'unique' ? result.solutions[0] : undefined;
-    } catch {
-      return undefined;
+  const requestSolution = (callback?: (solution: readonly number[] | undefined) => void): void => {
+    if (solutionComputed) {
+      callback?.(currentSolution);
+      return;
     }
+    if (callback !== undefined) {
+      solutionWaiters.push(callback);
+    }
+    if (solutionPending || session === undefined) {
+      return;
+    }
+    const token = levelToken;
+    const level = session.level;
+    solutionPending = true;
+    void computeSolutionAsync(level.puzzle).then((solution) => {
+      if (token !== levelToken) {
+        return;
+      }
+      solutionPending = false;
+      solutionComputed = true;
+      currentSolution = solution;
+      const waiters = solutionWaiters;
+      solutionWaiters = [];
+      for (const waiter of waiters) {
+        waiter(solution);
+      }
+      if (checkPins && overlay.kind === 'none' && session !== undefined) {
+        if (renderedBoard !== undefined) {
+          updateBoardAfterMove();
+        } else {
+          render(false);
+        }
+      }
+    });
   };
 
   const loadLevelObject = (
@@ -472,6 +510,8 @@ export function mountApp(
     name?: string,
     applyAuto = true,
   ): void => {
+    levelToken += 1;
+    const token = levelToken;
     session = new GameSession(level);
     session.setMode(defaultMode);
     session.setCrossingsOnlyAuto(autoCrossingsOnly);
@@ -479,16 +519,24 @@ export function mountApp(
     currentLevelName = name ?? currentLevelId;
     currentSolution = level.solution;
     solutionComputed = currentSolution !== undefined;
+    solutionPending = false;
+    solutionWaiters = [];
     currentRating = knownRating;
-    if (currentRating === undefined) {
-      try {
-        currentRating = rate(level.puzzle);
-      } catch {
-        currentRating = undefined;
-      }
-    }
     cursor = { row: 0, column: 0 };
     clearTransient();
+    if (currentRating === undefined) {
+      void analyzeRating(level.puzzle).then((rating) => {
+        if (token !== levelToken) return;
+        currentRating = rating;
+        if (session !== undefined) {
+          const subtitle = root.querySelector<HTMLElement>('.subtitle');
+          if (subtitle !== null) {
+            const size = session.level.puzzle.size;
+            subtitle.textContent = `${size}×${size} · ${friendlyDifficulty(currentRating)}`;
+          }
+        }
+      });
+    }
     if (applyAuto && autoTier !== null) {
       session.autoApply(autoTier);
     }
@@ -519,7 +567,7 @@ export function mountApp(
           if (typeof parsed.level !== 'string') {
             throw new Error('The save bundle has no level.');
           }
-          const level = parseLevel(parsed.level);
+          const level = parsePlayableLevel(parsed.level);
           const save = parseSave(JSON.stringify(parsed.save));
           const issues = validateSaveForLevel(save, level);
           if (issues.length > 0) {
@@ -569,7 +617,7 @@ export function mountApp(
     }
 
     try {
-      const level = parseLevel(trimmed);
+      const level = parsePlayableLevel(trimmed);
       loadLevelObject(level, level.puzzle.id, undefined, name ?? level.puzzle.id);
       overlay = { kind: 'none' };
       setNotice('Level loaded.');
@@ -580,17 +628,13 @@ export function mountApp(
     }
   };
 
-  const ensureSolution = (): readonly number[] | undefined => {
-    if (solutionComputed) return currentSolution;
-    solutionComputed = true;
-    currentSolution = session === undefined ? undefined : computeSolution(session.level);
-    return currentSolution;
-  };
-
   const wrongPinSet = (): Set<string> => {
     const wrong = new Set<string>();
     if (!checkPins || session === undefined) return wrong;
-    const solution = ensureSolution();
+    if (!solutionComputed) {
+      requestSolution();
+    }
+    const solution = currentSolution;
     if (solution === undefined) return wrong;
     const size = session.level.puzzle.size;
     for (let row = 0; row < size; row += 1) {
@@ -808,9 +852,9 @@ export function mountApp(
     render(true);
   };
 
-  const showSolution = (): void => {
+  const applySolution = (solution: readonly number[] | undefined): void => {
     if (session === undefined) return;
-    if (!session.showSolution(ensureSolution())) {
+    if (!session.showSolution(solution)) {
       setError('This level does not have a stored solution.');
       overlay = { kind: 'none' };
       render(false);
@@ -820,6 +864,20 @@ export function mountApp(
     overlay = { kind: 'none' };
     setNotice('Solution shown.');
     render(true);
+  };
+
+  const showSolution = (): void => {
+    if (session === undefined) return;
+    if (solutionComputed) {
+      applySolution(currentSolution);
+      return;
+    }
+    overlay = { kind: 'none' };
+    setNotice('Computing solution…');
+    render(false);
+    requestSolution((solution) => {
+      applySolution(solution);
+    });
   };
 
   const buildBundle = (): { level: string; save: SaveState; name?: string } | undefined => {
@@ -875,21 +933,12 @@ export function mountApp(
   const saveToDesktop = (fileName: string, text: string): void => {
     void (async () => {
       try {
-        const [{ save }, { invoke }] = await Promise.all([
-          import('@tauri-apps/plugin-dialog'),
-          import('@tauri-apps/api/core'),
-        ]);
-        const path = await save({
-          defaultPath: fileName,
-          filters: [{ name: 'Knotdoku save', extensions: ['json'] }],
+        const { invoke } = await import('@tauri-apps/api/core');
+        const saved = await invoke<boolean>('save_text_file', {
+          defaultName: fileName,
+          contents: text,
         });
-        if (path === null) {
-          setNotice('Save cancelled.');
-          render(false);
-          return;
-        }
-        await invoke('write_text_file', { path, contents: text });
-        setNotice('Game saved.');
+        setNotice(saved ? 'Game saved.' : 'Save cancelled.');
         render(false);
       } catch (error) {
         setError(error instanceof Error ? error.message : String(error));
@@ -1011,8 +1060,8 @@ export function mountApp(
         if (generation?.handle !== handle) return;
         generation = undefined;
         try {
-          const level = parseLevel(result.text);
-          loadLevelObject(level, level.puzzle.id, undefined, `Generated ${label}`);
+          const level = parsePlayableLevel(result.text);
+          loadLevelObject(level, level.puzzle.id, result.rating, `Generated ${label}`);
           overlay = { kind: 'none' };
           setNotice(`Generated ${label}.`);
           render(true);
@@ -1394,7 +1443,7 @@ export function mountApp(
       createElement(
         'p',
         'sheet-note',
-        'Easy D0–D2 · Tricky D3–D4 · Hard D5–D6 · Expert D7. Generation runs in the background; Expert 11×11 can take several minutes.',
+        'Easy D0–D2 · Tricky D3–D4 · Hard D5–D6 · Expert D7+. Generation runs in the background; Expert 11×11 can take several minutes.',
       ),
     );
 
@@ -1761,7 +1810,7 @@ export function mountApp(
         <p>Use the switch for the default action, the two shortcuts beside the up arrow to place a pin or cross at the cursor, and the D-pad to move.</p>
       `
       : `
-        <p>Click a cell to apply the switch's action. Right-click for the other action. Arrow keys or the D-pad move the cursor. <strong>Tab</strong> swaps pin and cross.</p>
+        <p>Click a cell to apply the switch's action. Right-click for the other action. Arrow keys or the D-pad move the cursor. <strong>M</strong> swaps pin and cross (or use <strong>1</strong>/<strong>2</strong>).</p>
         <p>Hold <strong>Space</strong> while moving with the arrow keys to paint a line. Enter applies at the cursor. The shortcuts beside the up arrow place a pin or cross at the cursor.</p>
       `;
     body.innerHTML = `
@@ -1935,9 +1984,11 @@ export function mountApp(
     if (overlay.kind !== 'none') return;
     const target = event.target;
     if (
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLSelectElement ||
-      target instanceof HTMLTextAreaElement
+      target instanceof Element &&
+      target.closest('.cell') === null &&
+      target.closest(
+        'button, a[href], input, select, textarea, [contenteditable="true"], [role="button"], [role="checkbox"], [role="combobox"], [role="menuitem"]',
+      ) !== null
     ) {
       return;
     }
@@ -1958,7 +2009,7 @@ export function mountApp(
     }
     if (event.altKey) return;
 
-    if (key === 'Tab') {
+    if (lower === 'm') {
       event.preventDefault();
       setDefaultMode(defaultMode === 'place' ? 'cross' : 'place');
       return;

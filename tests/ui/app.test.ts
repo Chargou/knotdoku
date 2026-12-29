@@ -252,14 +252,19 @@ describe('mountApp', () => {
     expect(root.querySelectorAll('.cross-icon')).toHaveLength(0);
   });
 
-  it('toggles with Tab, paints while Space is held, and shortcuts place at the cursor', () => {
+  it('toggles with M, paints while Space is held, and shortcuts place at the cursor', () => {
     const root = document.createElement('div');
     document.body.append(root);
     mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    document.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(false);
+    expect(buttonByLabel(root, 'Pin').getAttribute('aria-pressed')).toBe('true');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }));
     expect(buttonByLabel(root, 'Cross').getAttribute('aria-pressed')).toBe('true');
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' }));
     expect(buttonByLabel(root, 'Pin').getAttribute('aria-pressed')).toBe('true');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
@@ -275,6 +280,22 @@ describe('mountApp', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
     buttonByLabel(root, 'Cross out').click();
     expect(cellAt(root, 1, 2).querySelector('.cross-icon')).not.toBeNull();
+
+    const hint = buttonByLabel(root, 'Hint');
+    const enterOnButton = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    });
+    hint.dispatchEvent(enterOnButton);
+    expect(enterOnButton.defaultPrevented).toBe(false);
+    const spaceOnButton = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    });
+    hint.dispatchEvent(spaceOnButton);
+    expect(spaceOnButton.defaultPrevented).toBe(false);
   });
 
   it('flags wrong pins only when the setting is enabled', () => {
@@ -321,7 +342,7 @@ describe('mountApp', () => {
     expect(hard11).toBe(true);
   });
 
-  it('computes a solution for a level without stored pins', () => {
+  it('computes a solution for a level without stored pins', async () => {
     const noPins = exampleText.split('\npins')[0] ?? exampleText;
     const root = document.createElement('div');
     document.body.append(root);
@@ -332,6 +353,8 @@ describe('mountApp', () => {
     const show = root.querySelector<HTMLButtonElement>('.dialog .primary-button');
     if (show === null) throw new Error('show solution confirmation not found');
     show.click();
+    expect(root.querySelector('.status')?.textContent).toBe('Computing solution…');
+    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(root.querySelectorAll('.pin-icon')).toHaveLength(5);
     expect(root.querySelector('.status')?.textContent).toBe('Solved.');
@@ -824,6 +847,30 @@ describe('mountApp', () => {
     expect(root.querySelector('.status')?.textContent).toContain(
       "Unsupported save bundle version '2'",
     );
+  });
+
+  it('rates imported levels asynchronously', async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    window.knotdokuNativeOpenResult?.(exampleText, 'example.kdoku');
+    expect(root.querySelector('.subtitle')?.textContent).toBe('5×5 · Unknown');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(root.querySelector('.subtitle')?.textContent).toBe('5×5 · Easy');
+  });
+
+  it('rejects imported levels whose provided pins are not a valid solution', () => {
+    const invalidPins = exampleText.replace(
+      /pins\n[\s\S]*$/,
+      'pins\n.*...\n.*...\n....*\n...*.\n...*.\n',
+    );
+    const root = document.createElement('div');
+    document.body.append(root);
+    mountApp(root, [{ id: 'knot-example-5', name: 'Example 5×5', text: exampleText }]);
+
+    window.knotdokuNativeOpenResult?.(invalidPins, 'bad-pins.kdoku');
+    expect(root.querySelector('.status')?.textContent).toContain('Invalid pins:');
   });
 
   it('copies the game bundle instead of downloading in the Android WebView', async () => {

@@ -68,6 +68,7 @@ interface TouchGesture {
 // Gesture state lives at module scope because the board is rebuilt after every
 // painted cell; the drag has to survive those re-renders.
 let suppressClick = false;
+let suppressClickTimer: number | null = null;
 let gesture: TouchGesture | null = null;
 let activeBoard: HTMLElement | null = null;
 let activeOptions: BoardOptions | null = null;
@@ -91,6 +92,25 @@ function clearGestureTimer(): void {
     window.clearTimeout(gesture.timer);
     gesture.timer = null;
   }
+}
+
+function clearSuppressClick(): void {
+  suppressClick = false;
+  if (suppressClickTimer !== null) {
+    window.clearTimeout(suppressClickTimer);
+    suppressClickTimer = null;
+  }
+}
+
+function armSuppressClick(): void {
+  suppressClick = true;
+  if (suppressClickTimer !== null) {
+    window.clearTimeout(suppressClickTimer);
+  }
+  suppressClickTimer = window.setTimeout(() => {
+    suppressClick = false;
+    suppressClickTimer = null;
+  }, 500);
 }
 
 // Pointer events are sampled, so a fast swipe can jump several cells. Paint
@@ -118,7 +138,7 @@ function handlePointerDown(event: PointerEvent): void {
   const row = Number(cell.dataset['row']);
   const column = Number(cell.dataset['column']);
   activeOptions?.onBoardPointerDown?.();
-  suppressClick = false;
+  clearSuppressClick();
   const started: TouchGesture = {
     pointerId: event.pointerId,
     startRow: row,
@@ -136,7 +156,7 @@ function handlePointerDown(event: PointerEvent): void {
       if (gesture !== started || started.moved) return;
       started.timer = null;
       started.longPressed = true;
-      suppressClick = true;
+      armSuppressClick();
       // Apply before stamping the gesture: applyAt ignores actions for 350 ms
       // after a gesture so a synthetic click cannot toggle the cell again.
       activeOptions?.onApply(started.startRow, started.startColumn, true);
@@ -160,7 +180,7 @@ function handlePointerMove(event: PointerEvent): void {
   if (!started.moved) {
     started.moved = true;
     clearGestureTimer();
-    suppressClick = true;
+    armSuppressClick();
     // Painting rebuilds the board, which would release the implicit capture on
     // the touched cell and cancel the drag. Capture the stable body instead.
     try {
@@ -200,7 +220,7 @@ function handlePointerEnd(event: PointerEvent): void {
     // Apply on release instead of waiting for the synthetic click. Android
     // WebView can hold the click back for a couple of hundred milliseconds,
     // which makes quick taps feel laggy.
-    suppressClick = true;
+    armSuppressClick();
     activeOptions?.onApply(started.startRow, started.startColumn, false);
   }
 }
@@ -402,7 +422,7 @@ export function createBoard(options: BoardOptions): RenderedBoard {
       });
       cell.addEventListener('click', () => {
         if (suppressClick) {
-          suppressClick = false;
+          clearSuppressClick();
           return;
         }
         options.onApply(row, column, false);
