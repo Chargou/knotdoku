@@ -1,31 +1,9 @@
 import type { Level, Puzzle } from '../src/core/model';
 import { serializeLevel } from '../src/core/serialize';
 
-export type PackOrder = 'ordered' | 'unordered';
+import type { KnotdokuPack } from '../src/core/pack';
 
-export interface PackLevelEntry {
-  readonly id: string;
-  readonly name: string;
-  readonly size: number;
-  readonly rating: string;
-  readonly tags?: readonly string[];
-  readonly text: string;
-}
-
-export interface KnotdokuPack {
-  readonly format: 'knotdoku-pack';
-  readonly version: 1;
-  readonly id: string;
-  readonly title: string;
-  readonly description: string;
-  readonly order: PackOrder;
-  readonly license: 'GPL-3.0-or-later';
-  readonly generator?: {
-    readonly version?: string;
-    readonly createdAt?: string;
-  };
-  readonly levels: readonly PackLevelEntry[];
-}
+export type { KnotdokuPack, PackLevelEntry, PackOrder } from '../src/core/pack';
 
 export interface ShapeStats {
   readonly min: number;

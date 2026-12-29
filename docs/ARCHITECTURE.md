@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** implemented through v1.1.1. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 146 passing.
+**Status:** implemented through v1.1.1. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 150 passing.
 
 ## 1. Principles
 
@@ -174,7 +174,7 @@ The UI must not implement puzzle rules. It asks the core for legal/conflict stat
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck + production build
-npm run test       # Vitest (146 tests in 15 files)
+npm run test       # Vitest (150 tests in 15 files)
 npm run typecheck
 npm run lint
 npm run format
