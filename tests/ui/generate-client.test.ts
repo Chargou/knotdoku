@@ -1,7 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { RatingResult } from '../../src/core/rating';
 import { generateLevel } from '../../src/ui/generate-client';
 import type { AttemptRequest, AttemptResult } from '../../src/workers/generate.worker';
+
+function rating(value: RatingResult['rating']): RatingResult {
+  return {
+    status: 'rated',
+    rating: value,
+    max: value === 'max',
+    steps: [],
+    uniqueness: 'unique',
+    version: 1,
+  };
+}
 
 class ScriptedWorker {
   static instances: ScriptedWorker[] = [];
@@ -80,7 +92,7 @@ describe('generateLevel', () => {
       seed: request1.seed,
       status: 'found',
       text: 'from-stream-1',
-      rating: 'D3',
+      rating: rating(3),
       work: 300,
     });
     worker0.emit({
@@ -89,7 +101,7 @@ describe('generateLevel', () => {
       seed: request0.seed,
       status: 'found',
       text: 'from-stream-0',
-      rating: 'D3',
+      rating: rating(3),
       work: 500,
     });
 
@@ -123,7 +135,7 @@ describe('generateLevel', () => {
       seed: request1.seed,
       status: 'found',
       text: 'from-stream-1',
-      rating: 'D3',
+      rating: rating(3),
       work: 400,
     });
     worker0.emit({
@@ -132,12 +144,73 @@ describe('generateLevel', () => {
       seed: request0.seed,
       status: 'found',
       text: 'from-stream-0',
-      rating: 'D3',
+      rating: rating(3),
       work: 400,
     });
 
     const result = await handle.promise;
     expect(result.text).toBe('from-stream-0');
     expect(result.seed).toBe(request0.seed);
+  });
+
+  it('re-runs the in-flight explicit round after cancel and continue', async () => {
+    const handle = generateLevel({
+      size: 9,
+      difficulty: 'tricky',
+      seed: 1234,
+      explicit: true,
+    });
+    const firstRound = ScriptedWorker.requests.slice(0, 2);
+    expect(firstRound).toHaveLength(2);
+    const snapshot = handle.snapshot();
+    expect(snapshot).toEqual({ mode: 'explicit', baseSeed: 1234, round: 0 });
+
+    const cancelled = handle.promise.catch(() => undefined);
+    handle.cancel();
+    await cancelled;
+
+    const resumed = generateLevel({
+      size: 9,
+      difficulty: 'tricky',
+      seed: 1234,
+      explicit: true,
+      resume: snapshot,
+    });
+    const resumedRound = ScriptedWorker.requests.slice(2, 4);
+    expect(resumedRound.map((request) => request.seed)).toEqual(
+      firstRound.map((request) => request.seed),
+    );
+    expect(resumedRound.map((request) => request.maxWork)).toEqual(
+      firstRound.map((request) => request.maxWork),
+    );
+
+    const [worker0, worker1] = ScriptedWorker.instances.slice(2);
+    const [request0, request1] = resumedRound;
+    if (
+      worker0 === undefined ||
+      worker1 === undefined ||
+      request0 === undefined ||
+      request1 === undefined
+    ) {
+      throw new Error('expected resumed explicit streams');
+    }
+    worker0.emit({
+      type: 'attempt',
+      id: request0.id,
+      seed: request0.seed,
+      status: 'found',
+      text: 'resumed-stream-0',
+      rating: rating(3),
+      work: 100,
+    });
+    worker1.emit({
+      type: 'attempt',
+      id: request1.id,
+      seed: request1.seed,
+      status: 'failed',
+      work: 100,
+    });
+    const result = await resumed.promise;
+    expect(result.text).toBe('resumed-stream-0');
   });
 });

@@ -1,9 +1,11 @@
 import { generateRated } from '../core/generator';
 import { ratingScore } from '../core/rating';
+import type { RatingResult } from '../core/rating';
 import { serializeLevel } from '../core/serialize';
-import type { SolverTier } from '../core/solver';
+import { acceptsDifficultyRating, TARGET_TIER } from './difficulty';
+import type { Difficulty } from './difficulty';
 
-export type Difficulty = 'easy' | 'tricky' | 'hard' | 'expert';
+export type { Difficulty } from './difficulty';
 
 export interface AttemptRequest {
   readonly type: 'attempt';
@@ -20,24 +22,10 @@ export interface AttemptResult {
   readonly seed: number;
   readonly status: 'found' | 'failed';
   readonly text?: string;
-  readonly rating?: string;
+  readonly rating?: RatingResult;
   readonly work: number;
   readonly reason?: string;
 }
-
-const TARGET_TIER: Record<Difficulty, SolverTier> = {
-  easy: 0,
-  tricky: 3,
-  hard: 5,
-  expert: 7,
-};
-
-const MAX_TIER: Record<Difficulty, number> = {
-  easy: 2,
-  tricky: 4,
-  hard: 6,
-  expert: 9,
-};
 
 const scope = self as unknown as {
   postMessage: (message: unknown) => void;
@@ -57,12 +45,13 @@ scope.onmessage = (event) => {
   let found =
     result.status === 'found' && result.level !== undefined && result.rating !== undefined;
   let reason = result.reason;
-  if (found && result.rating !== undefined) {
-    const score = ratingScore(result.rating);
-    if (score > MAX_TIER[request.difficulty] && !result.rating.max) {
-      found = false;
-      reason = `rating ${score} is above the selected difficulty`;
-    }
+  if (
+    found &&
+    result.rating !== undefined &&
+    !acceptsDifficultyRating(request.difficulty, result.rating)
+  ) {
+    found = false;
+    reason = `rating ${ratingScore(result.rating)} is outside the selected difficulty`;
   }
   if (found && result.level !== undefined && result.rating !== undefined) {
     const id = `generated-${request.size}-${request.difficulty}-${request.seed}`;
@@ -72,7 +61,7 @@ scope.onmessage = (event) => {
       seed: request.seed,
       status: 'found',
       text: serializeLevel(result.level, id),
-      rating: result.rating.max ? 'max' : String(result.rating.rating),
+      rating: result.rating,
       work,
     };
     scope.postMessage(response);

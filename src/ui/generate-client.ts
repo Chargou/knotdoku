@@ -1,11 +1,12 @@
 import { deriveSeed } from '../core/generator';
+import type { RatingResult } from '../core/rating';
 import type { AttemptRequest, AttemptResult, Difficulty } from '../workers/generate.worker';
 
 export type { Difficulty };
 
 export interface GeneratedLevel {
   readonly text: string;
-  readonly rating: string;
+  readonly rating: RatingResult;
   readonly seed: number;
   readonly attempts: number;
 }
@@ -192,7 +193,7 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
     pending.clear();
   };
 
-  const finishFound = (text: string, rating: string, seed: number): void => {
+  const finishFound = (text: string, rating: RatingResult, seed: number): void => {
     if (settled) return;
     settled = true;
     clearTimers();
@@ -259,6 +260,8 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
   if (explicit) {
     const startRound = resume?.mode === 'explicit' ? resume.round : 0;
     let round = startRound;
+    // Snapshot the in-flight round: continue re-runs it with the same seeds and
+    // work budget, so cancel/resume cannot skip a pair or change the result.
     nextRound = startRound;
     const roundWorkers = Array.from({ length: EXPLICIT_STREAMS }, () => spawnWorker());
 
@@ -269,8 +272,6 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
         return;
       }
       const currentRound = round;
-      round += 1;
-      nextRound = round;
       const maxWork = workBudgetFor(options.size, options.difficulty, currentRound);
       const results = new Map<number, AttemptResult>();
       const seeds = roundWorkers.map((_, index) => deriveSeed(baseSeed, index, currentRound));
@@ -301,6 +302,8 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
             finishFound(winner.result.text, winner.result.rating, winner.result.seed);
             return;
           }
+          round = currentRound + 1;
+          nextRound = round;
           runRound();
         });
       });
