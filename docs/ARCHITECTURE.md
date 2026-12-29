@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** implemented through v1.1.1. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 163 passing.
+**Status:** implemented through v1.2.0. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 163 passing.
 
 ## 1. Principles
 

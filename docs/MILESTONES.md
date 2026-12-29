@@ -4,7 +4,7 @@ Milestones are deliberately split so solver/generator research can start early a
 
 Status legend: `planned`, `in progress`, `done`, `deferred`.
 
-**Release status:** v1.1.1 (2026-12). M0–M2 and the core of M3/M4 are complete. Remaining work is optional generator research, generated-pack/contract-test work, desktop smoke tests, PWA/iOS smoke verification, and deferred accessibility/F-Droid work.
+**Release status:** v1.2.0 (2026-12). M0–M2 and the core of M3/M4 are complete. Remaining work is optional generator research, cancellation/failure contract tests, desktop smoke tests, PWA/iOS smoke verification, and deferred accessibility/F-Droid work.
 
 ## M0 — Foundations and scaffold
 
@@ -222,7 +222,7 @@ Deliverables:
 - Accessibility: colorblind labels/patterns, keyboard, touch, focus, reduced motion, and ARIA labels are done. ✅ A formal real-device screen-reader/contrast/touch-target audit has not been done; it is deferred until an issue is reported (no full compliance claim). ⏳
 - Save migration/versioning. ✅ accepted policy: reject unsupported/invalid saves/bundles and mismatched hashes; no migration path (see `FORMAT.md`, D020).
 - Cross-platform smoke tests. ⏳ Android emulator and physical phone verified; Linux launch and Windows build/launch verified; desktop Save→Load smoke test and macOS remain.
-- Release/update strategy. ✅ signing wired to a git-ignored upload key; signed builds use local keystore/CI; GitHub Release `v1.1.1` pre-release and permanent assets published by workflow; F-Droid metadata/fork prepared but submission shelved until ~2027-05-27; update mechanism deferred to F-Droid (no self-updater). Physical-phone pass completed.
+- Release/update strategy. ✅ signing wired to a git-ignored upload key; signed builds use local keystore/CI; GitHub Release `v1.2.0` stable release prepared (previous `v1.1.1` pre-release and permanent assets published by workflow); F-Droid metadata/fork prepared but submission shelved until ~2027-05-27; update mechanism deferred to F-Droid (no self-updater). Physical-phone pass completed.
 - Web/PWA deployment. ✅ GitHub Pages workflow ran successfully, with generated service-worker precache, installable manifest/icons, and Download menu wired to GitHub Release assets (https://chargou.github.io/knotdoku/). ⏳ iPhone standalone Save/Share/storage verification.
 
 Acceptance:

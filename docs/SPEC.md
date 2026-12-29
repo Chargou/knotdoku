@@ -1,6 +1,6 @@
 # Knotdoku — Game Specification
 
-**Status:** implemented specification, current through v1.1.1. This file remains the product rule/UX specification; status details live in `MILESTONES.md` and `HANDOVER.md`.
+**Status:** implemented specification, current through v1.2.0. This file remains the product rule/UX specification; status details live in `MILESTONES.md` and `HANDOVER.md`.
 **Supersedes:** `USER_SPEC_1.md` (archived original).  
 **Milestones:** see `MILESTONES.md`.
 

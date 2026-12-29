@@ -1,9 +1,9 @@
 {
   "name": "knotdoku",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Knotdoku \u2014 a minimalist deduction puzzle",
+  "description": "Knotdoku — a minimalist deduction puzzle",
   "engines": {
     "node": ">=20"
   },

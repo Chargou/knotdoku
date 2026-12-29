@@ -1,0 +1,5 @@
+Knotdoku 1.2.0
+- New main menu: The 100, bundled Level Packs (1,435 curated levels), and Generated mode.
+- Filterable pack grids, lazy previews, completion tracking, pack import/removal, Next/Random actions, and state-only saved loading for pack levels.
+- Drag to erase marks; Show solution no longer marks a level complete.
+- Faster, more consistent generation and improved solver performance.

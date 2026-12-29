@@ -2,7 +2,7 @@
 
 The solver/generator is the highest-risk part of the project; testing is organized around a fast exhaustive oracle and differential checks against the human solver.
 
-**Current status (v1.1.1):** 163 tests across 17 files pass (`npm test`). Core tests run under Node; UI tests run with `jsdom`. Fixtures live in `tests/fixtures/` and bundled levels in `levels/`.
+**Current status (v1.2.0):** 163 tests across 17 files pass (`npm test`). Core tests run under Node; UI tests run with `jsdom`. Fixtures live in `tests/fixtures/` and bundled levels in `levels/`.
 
 ## 1. Test layers
 

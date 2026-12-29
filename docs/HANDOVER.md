@@ -1,11 +1,11 @@
 # Handover
 
 **Date:** 2026-12-29
-**Branch:** `main` (local; includes v1.1.1, PWA/GitHub Pages, and release automation)
+**Branch:** `main` (local; v1.2.0 release prep, packs/main menu, PWA/GitHub Pages, and release automation)
 
 ## Current state
 
-- **Version:** `1.1.1` (`versionCode` `1001001`); GitHub Release `v1.1.1` is published as a pre-release according to `release.json`. The v1.1.0 tag/release remains the previous stable release. GitHub Pages PWA is deployed at https://chargou.github.io/knotdoku/; iPhone standalone verification is still pending.
+- **Version:** `1.2.0` (`versionCode` `1002000`); GitHub Release `v1.2.0` is prepared as a stable release according to `release.json` (`prerelease: false`). `v1.1.1` was published as a pre-release; `v1.1.0` remains the previous stable release. GitHub Pages PWA is deployed at https://chargou.github.io/knotdoku/; iPhone standalone verification is still pending.
 - **License:** GPL-3.0-or-later (`LICENSE`, Cargo/npm metadata, Fastlane/F-Droid metadata).
 - **Core:** model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI — done. Save bundles enforce levelHash; in-progress conflicting boards are allowed. Imported levels validate provided pins and run rating/solution analysis off the UI thread.
 - **Human solver:** D0–D8, hints with contradiction ghosts, rating and maximum classification — done.
@@ -14,14 +14,14 @@
 - **Generation/UI:** custom sizes ≥5 are selectable with Easy/Tricky/Hard/Expert labels (Expert = D7 and above, including D8.1/D8.2/Max); 11+ is experimental. Progress, cancel, and continue resume the worker streams (explicit seeds re-run the in-flight round deterministically). Requested generation continues until found or cancelled (no overall timeout). D6 is practical through n=13–14, D7 corpora exist at 11×11/12×12, and D8.3+ has never appeared in generated samples (open constructive problem). Saved research samples live in `analysis/generated-hard/`.
 - **Post-review fixes:** difficulty-range filter (Expert = D7+), save levelHash validation, deterministic explicit-seed cancel/continue, full 36-color serializer, off-thread rating/solution analysis, keyboard Tab navigation with M/1/2 mode switching, async wrong-pin checks, dialog-scoped desktop save + CSP, Android bounded file reads/bridge guards, removal of automatic generation timeouts/round caps, uncapped custom sizes (minimum 5) with inline validation errors, and visible experimental-size warnings.
 - **Generation consistency pass:** solver actually accounted in deterministic work budgets (weighted analysis/propagation/D8/cluster work plus `workBreakdown`), 4-logical-stream random portfolio (rotated across fewer physical workers when hardware concurrency is lower) with difficulty-specific seed-mode strategies, deterministic lowest-index explicit streaming, solver hot-path optimizations (analysis allocation, applyStep cloning, cluster mask enumeration, D1.3 intersection, oracle bitmask traversal, removable-cell articulation cache, repair coverage scoring), and a consistency/shape benchmark (`npm run bench:generation`).
-- **Web/PWA + release pipeline:** GitHub Pages workflow builds the offline PWA with generated `sw.js` precache and `manifest.webmanifest`; release workflow publishes permanent named assets + `SHA256SUMS.txt` to GitHub Releases using curated `CHANGELOG.md` notes and `release.json` prerelease flag; Download menu detects client platform with a More platforms list; build-all/platform builds are on demand, not automatic on every push. GitHub Pages and the v1.1.1 pre-release workflow ran successfully on 2026-12-29.
+- **Web/PWA + release pipeline:** GitHub Pages workflow builds the offline PWA with generated `sw.js` precache and `manifest.webmanifest`; release workflow publishes permanent named assets + `SHA256SUMS.txt` to GitHub Releases using curated `CHANGELOG.md` notes and `release.json` prerelease flag; Download menu detects client platform with a More platforms list; build-all/platform builds are on demand, not automatic on every push. GitHub Pages and the v1.1.1 pre-release workflow ran successfully on 2026-12-29; v1.2.0 release metadata is prepared for tag `v1.2.0`.
 - **Bundled levels:** `levels/example-5.kdoku` (5×5) remains for the generated-flow sample, and curated `levels/packs/` bundles ship by default: The 100 (ordered progression ending in 13×13 D7 and 14×14 D7), Tricky 8–12 (1,000), Hard & Expert 9–14 (250 D6 + 83 D7), and Outliers (15×15 D6 and 16×16 D5). Imported `*.kdokupack` packs live in IndexedDB with localStorage fallback. The translated Meowdoku corpus was removed in v1.1.0 for asset licensing; core tests use self-generated fixtures under `tests/fixtures/`. Local reference screenshot folders under `data/` (`lvl_img_meow/`, `ui-reference/`) remain local and git-ignored.
 - **Tests:** 163 passing across 17 files. `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, and `npm run format:check` pass.
 - **Scripts:** `scripts/level_editor.py` is a Tkinter editor for translating reference screenshots; `scripts/render_level.py` renders levels to PNG previews; generator/analysis CLIs are listed in `../README.md`.
 
 ## F-Droid packaging
 
-- Prepared in `FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, and `fastlane/metadata/android/en-US/` (short/full description, 512×512 icon, five 1080×1920 screenshots, `changelogs/1001000.txt` and `changelogs/1001001.txt`).
+- Prepared in `FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, and `fastlane/metadata/android/en-US/` (short/full description, 512×512 icon, five 1080×1920 screenshots, `changelogs/1001000.txt`, `changelogs/1001001.txt`, and `changelogs/1002000.txt`).
 - A local `fdroiddata` fork at `../../fdroiddata-knotdoku` has `metadata/com.chargou.knotdoku.yml` for 1.1.0 (pinned to release commit `366ea61`). No merge request has been opened.
 - Submission is **shelved** (decision 2026-12-16): F-Droid requires at least 6 months of active public development (or a proven-users/other-app/event exception). First public commit is 2026-11-27, so eligibility is around 2027-05-27 without an exception. Keep the repo active until then.
 - The F-Droid build recipe was simulated locally from a clean copy without keystore/generated Android files/Gradle wrapper jar and produced the expected unsigned ARM64 1.1.0 APK.
@@ -47,7 +47,7 @@
 
 ## Documentation notes
 
-- Project documentation lives in `docs/` (plus the root `../README.md` entry point); folder-local READMEs remain in `analysis/`, `data/`, `levels/`, and `tests/fixtures/`. All Markdown docs were reviewed and cleaned for v1.1.1 (2026-12-29).
+- Project documentation lives in `docs/` (plus the root `../README.md` entry point); folder-local READMEs remain in `analysis/`, `data/`, `levels/`, and `tests/fixtures/`. All Markdown docs were reviewed and cleaned for v1.1.1 and updated for v1.2.0 (2026-12-29).
 - Historical research notes in `LEVEL_STATS.md`, `RESEARCH.md`, and `analysis/HARD_LEVEL_ANALYSIS.md` refer to the removed translated corpus where measurements were made against it; they are marked historical. Current bundled content is `levels/example-5.kdoku` plus curated `levels/packs/` bundles (see `analysis/PACKS_2026.md`).
 
 ## Level editor

@@ -20,9 +20,10 @@ The draft metadata is in [`fdroid/com.chargou.knotdoku.yml`](../fdroid/com.charg
   `package.json`, and the F-Droid metadata).
 - `fastlane/metadata/android/en-US/` — short/full description, 512×512 icon,
   five 1080×1920 phone screenshots, and changelogs (`1001000.txt` for 1.1.0,
-  `1001001.txt` for 1.1.1).
+  `1001001.txt` for 1.1.1, `1002000.txt` for 1.2.0).
 - `../fastlane/metadata/android/en-US/changelogs/1001000.txt` — v1.1.0 changelog
-  (under F-Droid's 500-character limit); `1001001.txt` is prepared for 1.1.1.
+  (under F-Droid's 500-character limit); `1001001.txt` and `1002000.txt` are
+  prepared for 1.1.1 and 1.2.0.
 - `fdroid/com.chargou.knotdoku.yml` — upstream copy of the F-Droid build
   metadata. A local `fdroiddata` fork at `../../fdroiddata-knotdoku` already has
   the corresponding `metadata/com.chargou.knotdoku.yml` for 1.1.0 (pinned to
@@ -31,10 +32,10 @@ The draft metadata is in [`fdroid/com.chargou.knotdoku.yml`](../fdroid/com.charg
 ## Versioning
 
 - Release version lives in `src-tauri/tauri.conf.json` (`version`, currently
-  `1.1.1`) and `bundle.android.versionCode` (currently `1001001`). Tauri's
+  `1.2.0`) and `bundle.android.versionCode` (currently `1002000`). Tauri's
   derived formula is `major * 1_000_000 + minor * 1000 + patch`.
 - `Cargo.toml`, `Cargo.lock`, `package.json`, and `package-lock.json` carry
-  `1.1.1` for consistency. The prepared F-Droid recipe/fork still pin the
+  `1.2.0` for consistency. The prepared F-Droid recipe/fork still pin the
   shelved `1.1.0` release (`1001000`) and should be refreshed when submitting.
 - Release commits are tagged `vX.Y.Z` (the shelved F-Droid recipe currently
   pins `v1.1.0`). F-Droid's `UpdateCheckMode` uses tags matching
@@ -67,8 +68,8 @@ The previously bundled translated Meowdoku levels (`levels/meow*.kdoku`) were
 removed in v1.1.0 to avoid shipping third-party level assets without permission.
 The app bundles `levels/example-5.kdoku` plus self-generated curated packs in
 `levels/packs/`; gameplay also generates levels in-app. Self-generated fixtures are under `tests/fixtures/` and generated
-research samples under `analysis/generated-hard/`. Optional generated level
-packs can be added in a later update.
+research samples under `analysis/generated-hard/`. Curated self-generated level
+packs ship in v1.2.0 under `levels/packs/`.
 
 Reference screenshots under `data/` remain git-ignored and are not shipped.
 

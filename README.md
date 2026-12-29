@@ -28,11 +28,11 @@ This repository contains the playable mobile-first UI, the D0–D8 human solver 
 
 ## Status
 
-- **Version:** `1.1.1` (`versionCode` `1001001`), GPL-3.0-or-later (`LICENSE`).
+- **Version:** `1.2.0` (`versionCode` `1002000`), GPL-3.0-or-later (`LICENSE`).
 - **Core:** model, level/save parsers, validation, conflict/win checks, exhaustive oracle, validator CLI, D0–D8 human solver, hints, rating and maximum classification — done.
 - **UI:** dark Puzzles-style mobile-first shell, main menu (The 100, Level Packs, Generated), bundled/imported `*.kdokupack` packs with lazy mini-map previews, searchable level grids, completion tracking, solved Next/Random actions, pack-level saved-state loading, pin/cross switch, stretch-to-fit board, D-pad/keyboard/tap/long-press/drag-paint-and-erase input, incremental cell updates, auto-apply D0–D7 with grouped undo, hint previews and contradiction ghosts, conflicts, solve celebration overlay, game menu, new-game presets, settings, colorblind motifs + region labels, wrong-pin checking, help, save/load/share, autosave with Resume, and worker-backed generation — done.
 - **v1.1 fixes:** incremental board updates for taps and strokes, auto-apply once at drag end, a solve-wave overlay outside the re-rendered DOM, a deterministic seed mixer, deterministic work budgets, hedged random generation, and a deterministic explicit-seed portfolio — see [`docs/V1.1_FIXES.md`](docs/V1.1_FIXES.md).
-- **Generation:** the worker UI supports custom sizes ≥5 (11+ experimental) and four difficulty labels (Easy/Tricky/Hard/Expert), with progress, cancel, and continue. Random requests use hedged workers; explicit seeds use a fixed two-stream deterministic portfolio with lowest-index success selection; attempts carry composite work budgets. Requested generation continues until found or cancelled (no overall timeout). D6 is practical through n=13–14; D7 corpora exist at 11×11 and 12×12; D8.3+ has never appeared in generated samples and remains an open constructive problem. Saved research samples live in `analysis/generated-hard/`; shape analysis is in [`analysis/HARD_LEVEL_ANALYSIS.md`](analysis/HARD_LEVEL_ANALYSIS.md).
+- **Generation:** the worker UI supports custom sizes ≥5 (11+ experimental) and four difficulty labels (Easy/Tricky/Hard/Expert), with progress, cancel, and continue. Random requests use hedged workers; explicit seeds use a fixed two-stream deterministic portfolio with lowest-index success selection; attempts carry composite work budgets. Requested generation continues until found or cancelled (no overall timeout). D6 is practical through n=13–14; D7 levels exist at 11×11–14×14 (the bundled packs include 13×13 and 14×14 D7 finales); D8.3+ has never appeared in generated samples and remains an open constructive problem. Saved research samples live in `analysis/generated-hard/`; shape analysis is in [`analysis/HARD_LEVEL_ANALYSIS.md`](analysis/HARD_LEVEL_ANALYSIS.md).
 - **Bundled levels:** the original `levels/example-5.kdoku` example remains as a generated-flow sample; self-generated curated packs in `levels/packs/` are bundled by default (The 100 ordered progression, 1,000 Tricky 8–12, 333 Hard/Expert 9–14, and 2 Outliers). The earlier translated Meowdoku corpus was removed in v1.1.0 for asset licensing; core tests use self-generated fixtures in `tests/fixtures/`. See [`analysis/PACKS_2026.md`](analysis/PACKS_2026.md).
 - **Platforms:** Tauri 2 wraps the same Vite app for Linux, Windows, and Android. Linux bundles build and launch; Windows MSI/NSIS builds are wired through CI/build-all and the binary launches; Android has a native bridge for Save/Load/Share and system back, was verified on an API 34 emulator, and received a physical-phone pass on v1.1.0. A GitHub Pages/PWA build is available from the `pages.yml` workflow with offline caching and a Download menu for permanent GitHub Release assets (including Safari Add to Home Screen on iOS); macOS is untested and a manual desktop Save→Load smoke test is still pending.
 - **F-Droid:** packaging files and metadata are prepared (`docs/FDROID.md`, `fdroid/com.chargou.knotdoku.yml`, `fastlane/metadata/android/en-US/`), including a prepared `fdroiddata` fork for 1.1.0. Submission is shelved until roughly 2027-05-27 under F-Droid's 6-month active-development policy (unless a proven-users exception is accepted).
@@ -93,17 +93,17 @@ npm run stats:shape -- --summary  # aggregate Markdown table
 
 Seed modes for `targeted`/`rated`: `connected`, `sprawl`, `maze`, `path`, `spiral`, `wavy`.
 
-The playable UI, core validation/oracle, D0–D8 solver, hints, rating, bundled example, worker-backed generation, research generator, installable offline PWA/GitHub Pages build, and GitHub Release workflow are implemented. Remaining work is optional generator research/pack work, cancellation/failure contract tests, desktop smoke tests, and localization; see `docs/MILESTONES.md`. F-Droid submission is shelved for now.
+The playable UI, core validation/oracle, D0–D8 solver, hints, rating, bundled levels and curated packs, worker-backed generation, research generator, installable offline PWA/GitHub Pages build, and GitHub Release workflow are implemented. Remaining work is optional generator research, cancellation/failure contract tests, desktop smoke tests, and localization; see `docs/MILESTONES.md`. F-Droid submission is shelved for now.
 
 ## Web/PWA and releases
 
 - GitHub Pages workflow (`.github/workflows/pages.yml`) builds with the repository base path, fetches the latest GitHub Release manifest into `public/downloads.json`, and deploys the installable offline PWA (service worker generated at build time by `vite.config.ts`).
 - Release workflow (`.github/workflows/release.yml`) runs on `v*` tags (or manual dispatch on an existing tag), validates versions + `docs/CHANGELOG.md` + `release.json`, builds Linux/Windows/Android via the reusable `build-platforms.yml`, uploads permanent named assets + `SHA256SUMS.txt`, publishes the GitHub Release, and triggers the Pages deploy.
-- `release.json` contains `{ "version": "1.1.1", "prerelease": true }`; set `prerelease` before tagging to control whether the GitHub Release is marked pre-release.
+- `release.json` contains `{ "version": "1.2.0", "prerelease": false }`; set `prerelease` before tagging to control whether the GitHub Release is marked pre-release.
 - Full platform builds are on demand (`workflow_dispatch` in `build.yml`) rather than on every push; normal push/PR CI only runs checks.
 - Local checks:
   ```bash
-  npm run release:preflight -- v1.1.1
+  npm run release:preflight -- v1.2.0
   KNOTDOKU_BASE=/knotdoku/ npm run build
   ```
 
@@ -172,8 +172,8 @@ apksigner verify --print-certs \
   src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
 ```
 
-Bump `version` in `src-tauri/tauri.conf.json` (currently `1.1.1`) and keep
-`bundle.android.versionCode` in sync (currently `1001000`; Tauri's derived
+Bump `version` in `src-tauri/tauri.conf.json` (currently `1.2.0`) and keep
+`bundle.android.versionCode` in sync (currently `1002000`; Tauri's derived
 formula is `major * 1_000_000 + minor * 1000 + patch`).
 
 The Android package is `com.chargou.knotdoku` (debug builds install as
