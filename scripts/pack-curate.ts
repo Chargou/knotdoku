@@ -183,7 +183,7 @@ export function writePack(outDir: string, pack: KnotdokuPack): void {
   );
 }
 
-export function existingCanonicalKeys(outDir: string): Set<string> {
+export function existingCanonicalKeys(outDir: string, excludePackId?: string): Set<string> {
   const keys = new Set<string>();
   if (!existsSync(outDir)) return keys;
   for (const file of [
@@ -192,6 +192,7 @@ export function existingCanonicalKeys(outDir: string): Set<string> {
     'outliers.kdokupack',
     'the-100.kdokupack',
   ]) {
+    if (excludePackId !== undefined && file === `${excludePackId}.kdokupack`) continue;
     const path = join(outDir, file);
     if (!existsSync(path)) continue;
     const pack = JSON.parse(readFileSync(path, 'utf8')) as KnotdokuPack;
@@ -206,21 +207,29 @@ function selectByTarget(
   levels: readonly StagedLevel[],
   target: Readonly<Record<string, number>>,
   used: Set<string>,
+  splitByScore: boolean,
 ): StagedLevel[] {
   const groups = new Map<string, StagedLevel[]>();
   for (const level of levels) {
     if (used.has(level.canonical)) continue;
-    const key = `${level.entry.bucketId}:D${level.score}`;
+    const key = splitByScore ? `${level.entry.bucketId}:D${level.score}` : level.entry.bucketId;
     const group = groups.get(key) ?? [];
     group.push(level);
     groups.set(key, group);
   }
   const selected: StagedLevel[] = [];
   for (const [key, group] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
-    const bucketId = key.slice(0, key.lastIndexOf(':'));
+    const bucketId = group[0]?.entry.bucketId ?? key;
     const pool = group[0]?.entry.pool ?? '';
-    const desired = target[key] ?? target[bucketId] ?? target[pool] ?? group.length;
-    group.sort((a, b) => a.entry.seed - b.entry.seed || a.entry.jobId.localeCompare(b.entry.jobId));
+    const desired = splitByScore
+      ? (target[key] ?? target[bucketId] ?? 0)
+      : (target[key] ?? target[pool] ?? group.length);
+    group.sort(
+      (a, b) =>
+        a.score - b.score ||
+        a.entry.seed - b.entry.seed ||
+        a.entry.jobId.localeCompare(b.entry.jobId),
+    );
     for (const level of group.slice(0, desired)) {
       if (used.has(level.canonical)) continue;
       used.add(level.canonical);
@@ -232,7 +241,9 @@ function selectByTarget(
 
 function buildPoolPack(options: CliOptions): KnotdokuPack {
   let levels = loadStagedLevels(options.stage);
-  const used = existingCanonicalKeys(options.outDir);
+  const packId =
+    options.pack === 'tricky' ? 'tricky-8-12' : options.pack === 'd6-d7' ? 'd6-d7' : 'outliers';
+  const used = existingCanonicalKeys(options.outDir, packId);
   if (options.pack === 'tricky') {
     levels = levels.filter(
       (level) =>
@@ -257,7 +268,7 @@ function buildPoolPack(options: CliOptions): KnotdokuPack {
   if (options.verify) {
     levels = levels.filter((level) => verifyStaged(level));
   }
-  const selected = selectByTarget(levels, options.target, used);
+  const selected = selectByTarget(levels, options.target, used, options.pack === 'd6-d7');
   if (options.pack === 'tricky') {
     selected.sort(
       (left, right) =>

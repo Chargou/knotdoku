@@ -163,7 +163,7 @@ export const BUCKETS: readonly BucketSpec[] = [
     targetTier: 0,
     difficulty: 'easy',
     modes: TRICKY_MODES,
-    budgetFactor: 4,
+    budgetFactor: 0.5,
   })),
 ];
 

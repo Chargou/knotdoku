@@ -19,6 +19,7 @@ interface CliOptions {
   readonly buckets: readonly string[] | undefined;
   readonly quotas: Readonly<Record<string, number>>;
   readonly bucketQuotas: Readonly<Record<string, number>>;
+  readonly seedBase: number;
   readonly progressMs: number;
 }
 
@@ -59,6 +60,7 @@ function parseCli(argv: string[]): CliOptions {
     buckets: bucketSpec.length === 0 ? undefined : bucketSpec.split(','),
     quotas,
     bucketQuotas,
+    seedBase: Math.max(1, Number(get('seed-base', '20261229'))),
     progressMs: Math.max(1000, Number(get('progress-seconds', '15')) * 1000),
   };
 }
@@ -119,8 +121,13 @@ function findBucket(id: string): BucketSpec | undefined {
   return BUCKETS.find((bucket) => bucket.id === id);
 }
 
-function makeJob(bucket: BucketSpec, bucketIndex: number, index: number): PackWorkerJob {
-  const seed = deriveSeed(20261229, bucketIndex + 1, index + 1);
+function makeJob(
+  bucket: BucketSpec,
+  bucketIndex: number,
+  index: number,
+  seedBase: number,
+): PackWorkerJob {
+  const seed = deriveSeed(seedBase, bucketIndex + 1, index + 1);
   const mode = bucket.modes[index % bucket.modes.length] ?? {
     seedMode: 'connected',
     growthMode: 'varied',
@@ -267,10 +274,10 @@ async function main(): Promise<void> {
         const dispatched = dispatchedByBucket.get(bucket.id) ?? 0;
         if (dispatched >= options.samples) continue;
         let index = nextIndices.get(bucket.id) ?? 0;
-        let job = makeJob(bucket, bucketIndex, index);
+        let job = makeJob(bucket, bucketIndex, index, options.seedBase);
         while (completedIds.has(job.id)) {
           index += 1;
-          job = makeJob(bucket, bucketIndex, index);
+          job = makeJob(bucket, bucketIndex, index, options.seedBase);
         }
         nextIndices.set(bucket.id, index + 1);
         dispatchedByBucket.set(bucket.id, dispatched + 1);
@@ -284,10 +291,10 @@ async function main(): Promise<void> {
         if (quota !== undefined && (counts[bucket.pool] ?? 0) >= quota) continue;
       }
       let index = nextIndices.get(bucket.id) ?? 0;
-      let job = makeJob(bucket, bucketIndex, index);
+      let job = makeJob(bucket, bucketIndex, index, options.seedBase);
       while (completedIds.has(job.id)) {
         index += 1;
-        job = makeJob(bucket, bucketIndex, index);
+        job = makeJob(bucket, bucketIndex, index, options.seedBase);
       }
       nextIndices.set(bucket.id, index + 1);
       return job;

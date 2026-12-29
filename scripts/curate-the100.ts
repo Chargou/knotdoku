@@ -165,7 +165,7 @@ function main(): void {
     .filter((stage) => stage.length > 0);
   const outDir = resolve(getArg('outdir', 'levels/packs'));
   const verify = getArg('verify', '1') !== '0';
-  const used = existingCanonicalKeys(outDir);
+  const used = existingCanonicalKeys(outDir, 'the-100');
   const byCanonical = new Map<string, StagedLevel>();
   for (const stage of stages) {
     for (const level of loadStagedLevels(stage)) {
