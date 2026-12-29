@@ -33,6 +33,8 @@ export interface TargetedGeneratorOptions extends GeneratorOptions {
 
 export interface RatedGeneratorOptions extends TargetedGeneratorOptions {
   readonly targetTier?: SolverTier;
+  /** Optional upper bound on the accepted rating score (e.g. tricky D3-D4). */
+  readonly maxScore?: number;
   readonly requireMax?: boolean;
   readonly maxCandidates?: number;
   readonly maxHillMoves?: number;
@@ -1648,6 +1650,7 @@ function hillClimb(
 export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
   const targetTier = options.targetTier ?? 0;
   const targetScore = options.requireMax === true ? 9 : targetTier;
+  const maxScore = options.maxScore ?? Number.POSITIVE_INFINITY;
   const maxCandidates = options.maxCandidates ?? 3;
   const maxHillMoves = options.maxHillMoves ?? 30;
   const seed = options.seed ?? 1;
@@ -1683,7 +1686,11 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
       continue;
     }
 
-    if (ratingScore(candidate.rating) >= targetScore) {
+    const candidateScore = ratingScore(candidate.rating);
+    if (candidateScore > maxScore) {
+      continue;
+    }
+    if (candidateScore >= targetScore) {
       return {
         status: 'found',
         level: candidate.level,
@@ -1731,7 +1738,8 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
       if (
         climbed.reached &&
         climbed.rating !== undefined &&
-        ratingScore(climbed.rating) >= targetScore
+        ratingScore(climbed.rating) >= targetScore &&
+        ratingScore(climbed.rating) <= maxScore
       ) {
         return {
           status: 'found',
@@ -1769,6 +1777,10 @@ export function generateRated(options: RatedGeneratorOptions): GeneratorResult {
       work: work.used,
       workBreakdown: snapshotBreakdown(work),
     },
-    reason: work.exceeded ? 'work budget exceeded' : `no level reached rating ${targetScore}`,
+    reason: work.exceeded
+      ? 'work budget exceeded'
+      : maxScore < Number.POSITIVE_INFINITY
+        ? `no level reached rating ${targetScore}-${maxScore}`
+        : `no level reached rating ${targetScore}`,
   };
 }

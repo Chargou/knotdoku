@@ -250,6 +250,28 @@ describe('row-band generator prototype', () => {
     expect(result.metrics.work).toBeGreaterThan(breakdown.oracleNodes);
   });
 
+  it('enforces an optional upper rating bound', () => {
+    const unbounded = generateRated({
+      size: 5,
+      seed: 1,
+      targetTier: 0,
+      maxScore: 1,
+      rateResult: true,
+    });
+    const bounded = generateRated({
+      size: 5,
+      seed: 1,
+      targetTier: 0,
+      maxScore: 0,
+      rateResult: true,
+    });
+
+    expect(unbounded.status).toBe('found');
+    expect(unbounded.rating?.rating).toBe(1);
+    expect(bounded.status).toBe('found');
+    expect(bounded.rating?.rating).toBe(0);
+  });
+
   it('stops a seed deterministically at its work budget', () => {
     const first = generateRated({
       size: 9,

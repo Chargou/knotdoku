@@ -2,7 +2,7 @@
 
 The solver/generator is the highest-risk part of the project; testing is organized around a fast exhaustive oracle and differential checks against the human solver.
 
-**Current status (v1.1.1):** 145 tests across 15 files pass (`npm test`). Core tests run under Node; UI tests run with `jsdom`. Fixtures live in `tests/fixtures/` and bundled levels in `levels/`.
+**Current status (v1.1.1):** 146 tests across 15 files pass (`npm test`). Core tests run under Node; UI tests run with `jsdom`. Fixtures live in `tests/fixtures/` and bundled levels in `levels/`.
 
 ## 1. Test layers
 
@@ -184,7 +184,7 @@ npm run build
 npm run format:check
 ```
 
-`vitest.config.ts` keeps `passWithNoTests: true` for historical partial-milestone checkouts; the current suite has 15 test files / 145 tests. CI also builds Linux, Windows, and Android packages (see `.github/workflows/build.yml`).
+`vitest.config.ts` keeps `passWithNoTests: true` for historical partial-milestone checkouts; the current suite has 15 test files / 146 tests. CI also builds Linux, Windows, and Android packages (see `.github/workflows/build.yml`).
 
 ## 8. Definition of done for solver/generator work
 
