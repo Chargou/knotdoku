@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** implemented through v1.1.1. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 144 passing.
+**Status:** implemented through v1.1.1. Core validation, D0–D8 solver/rating, generator, mobile-first vanilla TypeScript UI, and Tauri 2 desktop/Android packaging are in place. The F-Droid metadata/draft is prepared but submission is shelved. Tests: 145 passing.
 
 ## 1. Principles
 
@@ -137,7 +137,7 @@ v1.1 reliability/performance pieces:
 - **Seed mixing:** `deriveSeed(base, ...parts)` uses a deterministic 32-bit mixer, so streams/candidates do not overlap arithmetically.
 - **Composite work budget:** oracle nodes, solver internals (analyses/analysis cells, propagations, hypotheses, cluster masks, D8 nodes), solver steps/calls, and per-call charges accumulate in `GeneratorMetrics.work` with a detailed `workBreakdown`; `maxWork` deterministically aborts when exceeded. Weights are calibrated against wall-time profiles and budgets escalate by attempt/phase rather than using flat wall-clock caps.
 - **Worker protocol:** a worker performs one attempt per request (`AttemptRequest` → `AttemptResult`); the client owns pools and scheduling.
-- **Random requests:** hedged portfolio of up to 4 parallel workers with disjoint mixed seed streams and difficulty-appropriate seed-mode strategies (`connected`, `sprawl`, `maze`, `path`); first success wins; slower streams are not killed; generation continues until a level is found or the user cancels (no overall wall-clock abort).
+- **Random requests:** hedged portfolio of 4 logical streams with disjoint mixed seed streams and difficulty-appropriate seed-mode strategies (`connected`, `sprawl`, `maze`, `path`); physical workers are capped by available hardware concurrency, with remaining logical streams rotated across the worker pool; first success wins; slower streams are not killed; generation continues until a level is found or the user cancels (no overall wall-clock abort).
 - **Explicit seeds:** fixed 2-stream deterministic portfolio, quota rounds, deterministic lowest-stream-index success selection (finishes a round early when the lower-index stream succeeds), no wall-clock cutoff or fixed round cap. Cancel snapshots stream positions and continue resumes the same streams.
 - **UI flow:** generation runs in workers with progress, cancel/continue, labels Easy D0–D2 / Tricky D3–D4 / Hard D5–D6 / Expert D7+ (D7, D8.1, D8.2, Max), and custom sizes ≥5 selectable (11+ experimental). No precomputed pack path is bundled currently; generated packs are deferred.
 
@@ -174,7 +174,7 @@ The UI must not implement puzzle rules. It asks the core for legal/conflict stat
 npm install
 npm run dev        # Vite dev server
 npm run build      # typecheck + production build
-npm run test       # Vitest (144 tests in 15 files)
+npm run test       # Vitest (145 tests in 15 files)
 npm run typecheck
 npm run lint
 npm run format

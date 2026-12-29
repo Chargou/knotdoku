@@ -237,6 +237,73 @@ describe('generateLevel', () => {
     expect(result.seed).toBe(request1.seed);
   });
 
+  it('rotates four logical streams across fewer available workers', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    Object.defineProperty(window.navigator, 'hardwareConcurrency', {
+      value: 2,
+      configurable: true,
+    });
+    try {
+      const handle = generateLevel({ size: 9, difficulty: 'tricky' });
+      expect(ScriptedWorker.instances).toHaveLength(1);
+      expect(ScriptedWorker.requests).toHaveLength(1);
+      expect(ScriptedWorker.requests[0]).toMatchObject({
+        seedMode: 'connected',
+        growthMode: 'varied',
+      });
+
+      vi.advanceTimersByTime(1500);
+      expect(ScriptedWorker.instances).toHaveLength(2);
+      expect(ScriptedWorker.requests[1]).toMatchObject({
+        seedMode: 'connected',
+        growthMode: 'uniform',
+      });
+
+      vi.advanceTimersByTime(10_000);
+      expect(ScriptedWorker.instances).toHaveLength(2);
+
+      const [worker0, worker1] = ScriptedWorker.instances;
+      const [request0, request1] = ScriptedWorker.requests;
+      if (
+        worker0 === undefined ||
+        worker1 === undefined ||
+        request0 === undefined ||
+        request1 === undefined
+      ) {
+        throw new Error('expected two physical workers');
+      }
+      worker0.emit({
+        type: 'attempt',
+        id: request0.id,
+        seed: request0.seed,
+        status: 'failed',
+        work: 1,
+      });
+      expect(ScriptedWorker.requests[2]).toMatchObject({
+        seedMode: 'sprawl',
+        growthMode: 'varied',
+      });
+      worker1.emit({
+        type: 'attempt',
+        id: request1.id,
+        seed: request1.seed,
+        status: 'failed',
+        work: 1,
+      });
+      expect(ScriptedWorker.requests[3]).toMatchObject({
+        seedMode: 'path',
+        growthMode: 'varied',
+      });
+
+      const cancelled = handle.promise.catch(() => undefined);
+      handle.cancel();
+      await cancelled;
+    } finally {
+      vi.useRealTimers();
+      delete (window.navigator as { hardwareConcurrency?: number }).hardwareConcurrency;
+    }
+  });
+
   it('re-runs the in-flight explicit round after cancel and continue', async () => {
     const handle = generateLevel({
       size: 9,

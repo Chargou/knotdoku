@@ -121,7 +121,11 @@ export function workBudgetFor(size: number, difficulty: Difficulty, phase: numbe
 }
 
 function randomWorkers(): number {
-  return TARGET_RANDOM_WORKERS;
+  const cores =
+    typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
+      ? navigator.hardwareConcurrency
+      : TARGET_RANDOM_WORKERS;
+  return Math.max(1, Math.min(TARGET_RANDOM_WORKERS, cores));
 }
 
 export function generateLevel(options: GenerationOptions): GenerationHandle {
@@ -137,6 +141,20 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
         ? options.seed
         : Math.floor(Math.random() * 1_000_000) + 1;
 
+  interface RandomStream {
+    readonly streamIndex: number;
+    nextAttempt: number;
+  }
+  const initialAttempts = resume?.mode === 'random' ? resume.streamAttempts : [];
+  const randomStreams: RandomStream[] = Array.from(
+    { length: TARGET_RANDOM_WORKERS },
+    (_, streamIndex) => ({
+      streamIndex,
+      nextAttempt: initialAttempts[streamIndex] ?? 0,
+    }),
+  );
+  let nextStreamCursor = 0;
+
   const snapshot = (): GenerationResume => {
     if (explicit) {
       return { mode: 'explicit', baseSeed, round: nextRound };
@@ -144,7 +162,7 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
     return {
       mode: 'random',
       baseSeed,
-      streamAttempts: randomStreams.length > 0 ? randomStreams.map((s) => s.nextAttempt) : [0],
+      streamAttempts: randomStreams.map((stream) => stream.nextAttempt),
     };
   };
 
@@ -164,13 +182,6 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
     rejectPromise = reject;
   });
 
-  interface RandomStream {
-    readonly streamIndex: number;
-    readonly worker: Worker;
-    nextAttempt: number;
-  }
-  const randomStreams: RandomStream[] = [];
-  let nextStreamIndex = 0;
   let nextRound = 0;
 
   if (typeof Worker === 'undefined') {
@@ -331,15 +342,26 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
     runRound();
   } else {
     const maxWorkers = randomWorkers();
+    let spawnedWorkers = 0;
 
-    const runRandomAttempt = (stream: RandomStream): void => {
+    const nextRandomStream = (): RandomStream => {
+      const stream = randomStreams[nextStreamCursor % randomStreams.length];
+      nextStreamCursor = (nextStreamCursor + 1) % randomStreams.length;
+      if (stream === undefined) {
+        throw new Error('No logical generation stream is available.');
+      }
+      return stream;
+    };
+
+    const runRandomAttempt = (worker: Worker): void => {
       if (settled) return;
+      const stream = nextRandomStream();
       const attemptIndex = stream.nextAttempt;
       stream.nextAttempt += 1;
       const seed = deriveSeed(baseSeed, stream.streamIndex, attemptIndex);
       const maxWork = workBudgetFor(options.size, options.difficulty, attemptIndex);
       sendAttempt(
-        stream.worker,
+        worker,
         seed,
         maxWork,
         (result) => {
@@ -352,42 +374,34 @@ export function generateLevel(options: GenerationOptions): GenerationHandle {
             finishFound(result.text, result.rating, result.seed);
             return;
           }
-          runRandomAttempt(stream);
+          runRandomAttempt(worker);
         },
         strategyFor(options.difficulty, stream.streamIndex),
       );
     };
 
-    const addStream = (streamIndex: number, attemptIndex: number): void => {
+    const spawnRandomWorker = (): void => {
+      if (settled || spawnedWorkers >= maxWorkers) return;
+      spawnedWorkers += 1;
       const worker = spawnWorker();
-      const stream: RandomStream = { streamIndex, worker, nextAttempt: attemptIndex };
-      randomStreams.push(stream);
-      runRandomAttempt(stream);
-      nextStreamIndex = Math.max(nextStreamIndex, streamIndex + 1);
+      runRandomAttempt(worker);
     };
 
     const hedge = (): void => {
       if (settled) return;
-      if (randomStreams.length < maxWorkers) {
-        addStream(nextStreamIndex, 0);
+      if (spawnedWorkers < maxWorkers) {
+        spawnRandomWorker();
       }
-      if (randomStreams.length < maxWorkers) {
+      if (spawnedWorkers < maxWorkers) {
         timers.push(window.setTimeout(hedge, HEDGE_DELAY_MS));
       }
     };
 
-    if (resume?.mode === 'random' && resume.streamAttempts.length > 0) {
-      resume.streamAttempts.forEach((attemptIndex, streamIndex) => {
-        addStream(streamIndex, attemptIndex);
-      });
-    } else {
-      addStream(0, 0);
-    }
-    if (randomStreams.length < maxWorkers) {
+    spawnRandomWorker();
+    if (spawnedWorkers < maxWorkers) {
       timers.push(window.setTimeout(hedge, HEDGE_DELAY_MS));
     }
   }
-
   return {
     promise,
     cancel: () => {
